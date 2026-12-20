@@ -1,0 +1,25 @@
+diff --git a/src/Output_mod.f90 b/src/Output_mod.f90
+index 3f6bad1..842823d 100644
+--- a/src/Output_mod.f90
++++ b/src/Output_mod.f90
+@@ -78,8 +78,18 @@ CONTAINS
+     WRITE(OUTUN) FLNB1, FLNB2
+ 
+     !---- BEAM PARAMETERS
+-    W_P0   = MERGE(IN_P0,   P0,   PRESENT(IN_P0))
+-    W_PHI0 = MERGE(IN_PHI0, PHI0, PRESENT(IN_PHI0))
++    !---- FIX: Replace MERGE with explicit IF-THEN-ELSE due to compiler issue with OPTIONAL parameters
++    IF (PRESENT(IN_P0)) THEN
++       W_P0 = IN_P0
++    ELSE
++       W_P0 = P0
++    ENDIF
++    
++    IF (PRESENT(IN_PHI0)) THEN
++       W_PHI0 = IN_PHI0
++    ELSE
++       W_PHI0 = PHI0
++    ENDIF
+   
+     WRITE(OUTUN) CHAR(196), CHAR(160)
+     WRITE(OUTUN) W_P0, W_PHI0, FREQ, MASS, CHARGE

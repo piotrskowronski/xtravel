@@ -1,0 +1,13 @@
+# TRAVEL quirks and suspected bugs
+
+Decision D8: each item is reproduced in the `*Trv` port, never fixed silently, and discussed with
+the TRAVEL developers. Source references are to commit `d501fb6`.
+
+| # | Where | What | Effect | Status |
+|---|---|---|---|---|
+| Q1 | `Drift.f90` | Position update `x += L·x′` treats x′ as a slope, but `v_z = βc/√(1+tan²x′+tan²y′)` treats it as an angle. The cavity (`Cavity.f90`) treats it as p_x/p. | Small-angle inconsistency, O(x′³) | reproduce; quantify in M4 |
+| Q2 | `Cavity.f90` | With RF-phase tracking on, `BETAA` comes from the mean beam energy `WC`, but `GAMMAA = 1/√(1−BETA0²)` uses the *reference* β. The phase correction then uses `GAMMAA*GAMMAA**2`. | Mixed reference and beam quantities in the E0LT′ phase correction | reproduce; ask |
+| Q3 | `Quadrupole.f90:34` | `QUADRUPOLE` sets `COLTON = .FALSE.` on every entry, so the Colton model `QUADC`, which card 25 should select, can never run. | Card 25 has no effect; dead code | ask (presentation X3) |
+| Q4 | `Output_mod.f90` `DATWRITE` | `MERGE(IN_P0, P0, PRESENT(IN_P0))` references an absent OPTIONAL argument (invalid Fortran: MERGE may evaluate both arguments). | SIGSEGV with gfortran when a beam file is written | fixed in our HEAD; report to developers (Linux portability) |
+| Q5 | `TravMain.f90` | Deletes an old output beam with `CALL SYSTEM("DEL " // …)`, a Windows shell command | Harmless error message on Linux | report (portability) |
+| Q6 | `TravMain.f90:139` | The log header says "TRAVEL 4.06" while the welcome banner says 4.08 | Logs cannot identify the version that wrote them | report |

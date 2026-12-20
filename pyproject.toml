@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xtravel"
+version = "0.0.1"
+description = "TRAVEL linac physics (RF gaps, rings-of-charge space charge) for xsuite"
+authors = [{name = "Piotr Skowronski"}]
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "scipy",
+    "xobjects>=0.8.0",
+    "xtrack>=0.122.0",
+    "xfields>=0.28.2",
+]
+
+[project.optional-dependencies]
+tests = ["pytest", "pytest-xdist"]
+
+[project.entry-points.xobjects]
+include = "xtravel"
+
+[tool.setuptools.packages.find]
+include = ["xtravel*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
