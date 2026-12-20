@@ -79,10 +79,13 @@ Note: TRAVEL uses x′ inconsistently. The drift does `x += L·x′` (x′ treat
 is computed with `tan(x′)`, and the cavity treats x′ as p_x/p. The kernels copy each formula
 exactly, so this inconsistency is reproduced, and it is reported in M4.
 
-**Precision risk.** A round trip through the conversions (`px ↔ x′`, `zeta ↔ φ`) can cost
-1–2 ULP per element. M0 measures this. If it builds up to more than 1e-14 relative, the
-fallback is to carry TRAVEL's coordinates directly as extra per-particle arrays in a
-`ParticlesTrv` subclass and convert only at the boundary between `*Trv` and native elements.
+**Precision (measured in M0.5, decision D12).** A round trip through the conversions is not exact
+(the phase changes by up to 2 ULP for 17–28 % of particles), so the `*Trv` elements work in a
+**TRAVEL frame**: the `xt.Particles` slots hold TRAVEL's unconverted numbers (px = x′, zeta = φ,
+p0c = P0 in GeV/c, mass0 = MASS in GeV, charge_ratio and chi = CORD(8) and CORD(9)). The table
+above is the **native frame**, used only where a `*Trv` section meets native xsuite elements
+(`xtravel.coords`). A `ParticlesTrv` subclass, the earlier fallback, is not possible without
+changing xtrack, because every kernel is compiled against one fixed `ParticlesData` struct.
 
 ## 4. Element inventory (Phase 1 scope, from the DTL deck)
 

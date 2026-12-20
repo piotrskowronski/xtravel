@@ -2,6 +2,22 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-20 — M0.5 coordinate conversion (D12)
+
+`xtravel/coords.py`: `particles_from_beam(beam, frame)` and `beam_from_particles(p, template, frame)`.
+- Phase convention, checked in `Drift.f90`: φ grows when a particle is late,
+  `CORD(5) += 2πf·(Δt − Δt0)`, so zeta = −β0·c·φ/(2πf). With FREQ = 0, φ is a time and 2πf → 1
+  (as `RayRun` sets it). `.DAT` files store FREQ in Hz.
+- Measured round trips (`tools/m0_coordinates.py`, `validation/m0_coordinates/report.md`):
+  the TRAVEL frame is exact on the DTL, CCDTL and LINAC3 RFQ beams. The native frame is not:
+  x′ is off by 1 ULP for 0.04–0.4 % of particles and φ by up to 2 ULP for 17–28 %. The GeV↔eV
+  round trip of P0 is inexact for 6 % of random values. Hence **D12**: the `*Trv` elements work
+  in a TRAVEL frame that stores TRAVEL's numbers unconverted in the `xt.Particles` slots.
+- xsuite moves lost particles to the end of the arrays. `beam_from_particles` restores TRAVEL's
+  order by `particle_id`.
+- Consequence for the M1 kernels: never call `LocalParticle_update_p0c`, which would rescale
+  px and zeta. The cavity sets p0c, beta0 and gamma0 itself, using TRAVEL's formulas.
+
 ## 2026-12-20 — TRAVEL repo updated (27 commits, HEAD `d452ecc`)
 
 The pulled TRAVEL commits change `Cavity.f90`, `Drift.f90`, `RayRun.f90`, `Spacecharges_mod.f90`,
