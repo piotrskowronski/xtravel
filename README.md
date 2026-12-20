@@ -51,7 +51,10 @@ Paths assume `~/cern` on every machine; keep them, because docs and scripts use 
 
    Never run Python from inside `~/cern/xSuite`: the folders shadow the installed packages.
 
-3. **TRAVEL sources** in `~/cern/travel` (git; reference commits `d501fb6` and `3c720ad`).
+3. **TRAVEL sources** (reference commits `d501fb6` and `3c720ad`):
+
+       git clone ssh://git@gitlab.cern.ch:7999/skowron/travel.git ~/cern/travel
+
    The Fortran builds are not in git; rebuild them (gfortran, about 1 min each):
 
        cd ~/cern/xSuite/xtravel/reference

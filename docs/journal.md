@@ -2,6 +2,15 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-20 — hand-over (work continues on the CERN desktop)
+
+Bootstrap for a new machine: README "Bootstrap on a new machine"; working rules for Claude Code:
+`CLAUDE.md`. Claude's conversation and auto-memory stay on the machine where they were made, so
+this journal and `CLAUDE.md` are the state that moves between machines.
+**State:** M0.1, M0.2 and M0.4 done (15 tests pass). **Next:** M0.5 coordinate conversion
+TRAVEL ↔ `xt.Particles` with the round-trip precision test, then M0.6 comparison library and
+M0.2 remainder (full-precision per-element dumps).
+
 ## 2026-12-20 — M0.4 deck reader
 
 **Deck reader.** `xtravel/deck.py` ports `RMCOMMENTS`, `CHKCARD` and `ESETUP` rule for rule.
@@ -25,27 +34,6 @@ type raises `NotImplementedError`. Constants come from `xtravel/constants.py`, w
 
 Report: `validation/m0_deck_parser/report.md`. The tests in `tests/test_deck.py` check the
 tokenizer, error cases, every conversion, and bit equality with TRAVEL on a synthetic deck and the DTL.
-
-## 2026-12-20 (evening) — deck reader; session hand-over
-
-**Deck reader (M0.4, in progress).** `xtravel/deck.py` translates `RdDeck.f90` (comments, labels,
-file names, `NU` lengths, `ESETUP` unit conversions) for cards 3, 5, 7, 13, 15, 16, 20–24,
-32–34, 36–39. `xtravel/constants.py` is generated from `Params.f90` by `tools/gen_constants.py`.
-Validation: patch `0002` (build `3c720ad+dump`) makes TRAVEL write its parsed `DATA` array to
-`DECKDATA.BIN` and stop when `XTRAVEL_DUMP=DECKONLY`; `xtravel.fortran.fortran_deck_data()` reads it.
-`tools/deck_compare_all.py` runs all LINAC4/LINAC3 decks (about 10 min):
-
-- 17 decks **bit-identical** (DTL test deck, LINAC3 `mebt29.in`, L4T/e2e references, benches,
-  `chopperoff`), 0 with differences.
-- 48 skipped: card types not yet ported (4, 17, 46, 54, 82, ...), as planned.
-- 61 "Fortran did not dump": mostly not decks (readme, sample lists) or decks TRAVEL itself
-  rejects; to triage.
-- 12 Python errors: labels over 32 characters (TRAVEL's limit, but check what it does),
-  and decks with words like `FREQ`/`DRIFT` (probably variable or keyword syntax that RdDeck
-  handles elsewhere); to investigate.
-
-**Next step:** triage the 12 Python errors and 61 non-dumps, then add `tests/test_deck.py`
-(per-card unit tests and the DTL/mebt29 bit-identity check), then M0.5 coordinate conversion.
 
 ## 2026-12-20 — M0 started
 
