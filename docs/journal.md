@@ -4,6 +4,10 @@ Dated log of work and findings, newest first.
 
 ## 2026-12-20 — M0 started
 
+**Repository.** Pushed to `git@github.com:piotrskowronski/xtravel.git` (`main`). GitHub's initial commit
+(README, Python `.gitignore`, GPL-3.0 LICENSE) was merged in; the licence is Apache-2.0 (D11).
+`.gitattributes` keeps `*.patch` byte-exact, because TRAVEL sources use CRLF and `core.autocrlf=input`.
+
 **Package skeleton (M0.1).** Created `xtravel` with `pyproject.toml`, an xobjects entry point
 (`include = "xtravel"`, as xcoll does) and `tests/`. It is installed in editable mode into
 `~/.local` (`pip install --user --no-build-isolation --no-deps -e .`). License: Apache-2.0, the
