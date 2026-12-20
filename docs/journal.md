@@ -2,6 +2,20 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-20 — end of session (continue on the office desktop)
+
+**Done today:** M0.1 skeleton, M0.2 reference builds and identity (`d501fb6`, `3c720ad` and `d452ecc` give
+bit-identical DTL results), M0.4 deck reader (0 mismatches against TRAVEL's READDECK on 299 files),
+M0.5 coordinate conversion (D12 TRAVEL frame). 18 tests pass.
+**State:** reference executable is `d452ecc` (`d452ecc+dump` for deck dumps); rebuild the
+builds on a new machine (README, "Bootstrap"). xsuite install notes: `docs/INSTALL_xsuite.md`.
+**Next:**
+1. M0.2 remainder: an instrumented build that dumps every particle at full precision after each
+   element and SC step, plus P0, RFPHI and WC. TRAVEL HEAD `--debug` already writes per-element
+   files at 14 digits; we need binary dumps.
+2. M0.6: comparison library and report generator.
+3. M1: `DriftTrv` (card 3) in the TRAVEL frame, bit-compared against the dumps.
+
 ## 2026-12-20 — M0.5 coordinate conversion (D12)
 
 `xtravel/coords.py`: `particles_from_beam(beam, frame)` and `beam_from_particles(p, template, frame)`.

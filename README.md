@@ -20,14 +20,14 @@ pip3 install --user --no-build-isolation --no-deps -e ~/cern/xSuite/xtravel
 ~/cern/xSuite/xtravel/reference/build_travel.sh d452ecc
 ```
 
-The xsuite packages are installed as described in `~/cern/xSuite/INSTALL.md`.
+The xsuite packages are installed as described in `docs/INSTALL_xsuite.md` (copy of `~/cern/xSuite/INSTALL.md`).
 
 ## Bootstrap on a new machine
 
 Paths assume `~/cern` on every machine; keep them, because docs and scripts use them.
 
 1. **System packages** (Fedora/RHEL, global install, no venv). The full list with reasons is in
-   `~/cern/xSuite/INSTALL.md`; the short version:
+   `docs/INSTALL_xsuite.md` (copy of `~/cern/xSuite/INSTALL.md`); the short version:
 
        sudo dnf install gcc gcc-gfortran make git python3-devel python3-pip \
            python3-numpy python3-scipy python3-pandas python3-pytest \
