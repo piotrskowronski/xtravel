@@ -1,5 +1,7 @@
 # xtravel
 
+xSuite module with TRAVEL physics.
+
 TRAVEL linac physics (RF acceleration with space charge) as an xsuite family package.
 
 * `docs/00_PLAN.md` — implementation plan; `docs/decisions.md` — decision log
