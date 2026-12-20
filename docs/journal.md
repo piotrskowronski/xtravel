@@ -11,8 +11,7 @@ Dated log of work and findings, newest first.
 **Package skeleton (M0.1).** Created `xtravel` with `pyproject.toml`, an xobjects entry point
 (`include = "xtravel"`, as xcoll does) and `tests/`. It is installed in editable mode into
 `~/.local` (`pip install --user --no-build-isolation --no-deps -e .`). License: Apache-2.0, the
-same as the rest of xsuite, which the planned inclusion in the meta-package requires. The git
-repo is initialised; nothing is committed yet.
+same as the rest of xsuite, which the planned inclusion in the meta-package requires.
 
 **Fortran reference build (M0.2).** Added `reference/build_travel.sh <commit>`. It exports `src/`
 at that commit from `~/cern/travel` with `git archive` (never building in the working tree), and
