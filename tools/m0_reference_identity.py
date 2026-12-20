@@ -72,7 +72,8 @@ def main():
         *[f"### {k}\n\n```\n{v}```\n" for k, v in info.items()],
     ]
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "report.md").write_text("\n".join(lines))
+    name = "report.md" if BUILDS == ["d501fb6+outfix", "3c720ad"] else f"report_{BUILDS[0]}_vs_{BUILDS[1]}.md"
+    (OUT / name).write_text("\n".join(lines))
     print("\n".join(lines))
 
 
