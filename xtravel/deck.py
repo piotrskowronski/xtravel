@@ -1,0 +1,262 @@
+"""TRAVEL deck reader: a faithful translation of ``RdDeck.f90``.
+
+``read_deck(path)`` gives the cards with their raw words (deck units), labels and
+the file-name table, exactly as ``RMCOMMENTS``/``CHKCARD`` see them.
+``card_data(card)`` converts one card to TRAVEL's internal units exactly as
+``ESETUP`` does; ``deck_data(deck)`` concatenates all cards into the ``DATA``
+array that ``TRAVEL_RAYRUN`` consumes. The result is compared bit for bit with
+the array dumped by the instrumented Fortran build (patch 0002).
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from .constants import DEGREE
+
+# NU(NTYPE): length of each card in the DATA array (Nu.f90), including the type word
+NU = {1: 8, 2: 3, 3: 2, 4: 14, 5: 8, 6: 12, 7: 7, 8: 7, 9: 2, 10: 10, 11: 24,
+      12: 10, 13: 3, 14: 30, 15: 8, 16: 2, 17: 2, 18: 4, 19: 3, 20: 2, 21: 2,
+      22: 5, 23: 2, 24: 10, 25: 4, 26: 4, 27: 4, 28: 12, 29: 2, 30: 5, 31: 2,
+      32: 3, 33: 3, 34: 3, 35: 5, 36: 3, 37: 3, 38: 3, 39: 3}
+NU.update({k: 6 for k in range(40, 60)})
+NU.update({k: 11 for k in range(60, 70)})
+NU.update({70: 2, 71: 6, 72: 6, 80: 2, 81: 3, 82: 5, 83: 5, 84: 2, 85: 4, 86: 2, 87: 2,
+           88: 3, 90: 2, 91: 2, 95: 2, 96: 6, 97: 8, 98: 2, 99: 3})
+# card types whose ESETUP conversion card_data() implements
+SUPPORTED = {3, 5, 7, 13, 15, 16, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39}
+
+
+class DeckError(ValueError):
+    pass
+
+
+@dataclass
+class Card:
+    index: int            # 1-based card number (NCARD)
+    words: list[float]    # DATUM(1:NWORD), deck units; words[0] is the card type
+    label: str            # label between double quotes, or 'UNNAMED CARD'
+    line: int             # 1-based line number where the card starts
+
+    @property
+    def ntype(self) -> int:
+        return nint(self.words[0])
+
+    @property
+    def nword(self) -> int:
+        return len(self.words)
+
+    def w(self, i: int) -> float:
+        """WORK(i) with Fortran 1-based indexing; 0 beyond NWORD (DATUM is cleared)."""
+        return self.words[i - 1] if i <= len(self.words) else 0.0
+
+
+@dataclass
+class Deck:
+    cards: list[Card]
+    files: list[str] = field(default_factory=list)   # LIST(1:NBFILE)%NAME
+
+    def file(self, number: float) -> str:
+        return self.files[int(number) - 1]
+
+
+def nint(x: float) -> int:
+    """Fortran NINT: round half away from zero."""
+    return int(math.copysign(math.floor(abs(x) + 0.5), x))
+
+
+def _upcase(text: str) -> str:
+    """UPCASE (Commons.f90): drop leading blanks/tabs, a–z → A–Z, tab → space."""
+    t = text.lstrip(" \t")
+    return "".join(c.upper() if "a" <= c <= "z" else (" " if c == "\t" else c) for c in t)
+
+
+def _fortran_float(tok: str) -> float:
+    """List-directed READ of one real: accepts D exponents."""
+    try:
+        return float(tok.replace("D", "E").replace("d", "e"))
+    except ValueError:
+        raise DeckError(f"cannot read number {tok!r}") from None
+
+
+def read_deck(path: str | Path) -> Deck:
+    lines = Path(path).read_text(encoding="latin-1").splitlines()
+    lines = [ln[:1024] for ln in lines]          # READ(4,'(1024A)')
+    files: list[str] = []
+    cards: list[Card] = []
+    k = 0
+    while k < len(lines):
+        up = _upcase(lines[k])
+        if up[:8] == "SENTINEL":
+            break
+        if up[:1] == "C" or up[:3] == "REM" or not up.strip():
+            k += 1
+            continue
+        start = k
+        ncard = len(cards) + 1
+        label = None
+        cline = ""            # the card's characters, words separated by one tab
+        chr_ = "#"
+        while chr_ != ";":    # READCARD: raw lines (not upper-cased), until ';'
+            if k >= len(lines):
+                return Deck(cards, files)          # EOF inside a card: card dropped
+            text = lines[k].rstrip(" ")
+            k += 1
+            if text[:1] == "C" or text[:3] == "REM":
+                continue
+            tlen = len(text.rstrip(" "))
+            buf = ""
+            n = 0
+            while n < tlen:
+                chr_ = text[n]
+                if chr_ == "(":                     # comment up to ')'
+                    while chr_ != ")":
+                        n += 1
+                        if n >= tlen:
+                            raise DeckError(f"line {k}: comments not closed, missing (")
+                        chr_ = text[n]
+                    n += 1
+                    chr_ = text[n] if n < tlen else " "
+                elif chr_ == "'":                   # file name -> 3-digit file number
+                    n += 1
+                    end = text.find("'", n)
+                    if end < 0 or end >= tlen:
+                        raise DeckError(f"line {k}: filename not closed")
+                    fname = text[n:end]
+                    n = end + 1
+                    if not fname.strip():
+                        raise DeckError(f"line {k}: no filename inside quotes")
+                    fname = fname.rstrip(" ")
+                    if fname not in files:
+                        files.append(fname)
+                    nfile = files.index(fname) + 1
+                    buf = _sep(buf, cline) + f"{nfile:03d}\t"
+                    chr_ = "#"
+                elif chr_ == '"':                   # label
+                    n += 1
+                    end = text.find('"', n)
+                    if end < 0 or end >= tlen:
+                        raise DeckError(f'line {k}: label not closed, missing "')
+                    label = text[n:end]
+                    if len(label) > 32:
+                        raise DeckError(f"line {k}: label longer than 32 characters")
+                    n = end + 1
+                    chr_ = text[n] if n < tlen else " "
+                elif chr_ in " \t":
+                    buf = _sep(buf, cline)
+                    while chr_ in " \t":
+                        n += 1
+                        if n >= tlen:
+                            break
+                        chr_ = text[n]
+                elif chr_ == ";":
+                    break
+                else:
+                    buf = _sep(buf, cline)
+                    while chr_ not in "\"'( ;\t":
+                        buf += chr_
+                        n += 1
+                        if n >= tlen:
+                            break
+                        chr_ = text[n]
+            cline += buf.rstrip(" ")
+        words = [_fortran_float(t) for t in cline.split("\t") if t]
+        cards.append(Card(ncard, words, (label or "UNNAMED CARD").rstrip(), start + 1))
+    return Deck(cards, files)
+
+
+def _sep(buf: str, cline: str) -> str:
+    """Append one tab unless the last character (of buf, else of the card) is blank/tab."""
+    last = buf.rstrip(" ")[-1:] if buf.rstrip(" ") else (cline[-1:] if cline else " ")
+    return buf.rstrip(" ") + ("\t" if last not in (" ", "\t") else "")
+
+
+def card_data(card: Card) -> np.ndarray:
+    """DATA(I:I+NU-1) for one card, as ESETUP computes it (TRAVEL internal units)."""
+    t = card.ntype
+    if t not in SUPPORTED:
+        raise NotImplementedError(f"card type {t} (card {card.index}, line {card.line})")
+    w, nw = card.w, card.nword
+    d = np.zeros(NU[t])
+    d[0] = t
+    if t == 3:                                    # drift: length [m]
+        d[1] = w(2)
+    elif t == 5:                                  # quadrupole
+        d[1] = w(2)                               # length [m]
+        d[2] = w(3) * 0.1                         # pole-tip field kG -> T
+        d[3] = w(4) * 0.01                        # aperture cm -> m
+        if nw >= 5:
+            d[4:8] = [w(5), w(6), w(7), w(8)]     # fringe flags and steps
+    elif t == 7:                                  # shift
+        d[1:7] = [w(2) * 0.01, w(3) * 0.001, w(4) * 0.01, w(5) * 0.001,
+                  w(6) * DEGREE, w(7) * 0.01]
+    elif t == 13:                                 # aperture flags
+        d[1] = w(2)
+        d[2] = w(3) if nw == 3 else 0.0
+    elif t == 15:                                 # aperture definition (squared radii)
+        a = w(2) * 0.01
+        d[1] = a * a
+        if nw >= 3:
+            a = w(3) * 0.01; d[2] = a * a
+        if nw >= 4:
+            a = w(4) * 0.01; d[3] = a * a
+        if nw >= 5:
+            a = w(5) * 0.01; d[4] = 0.5 * (a * a)
+        if nw >= 6:
+            d[5] = abs(w(6) * 0.01)
+        if nw >= 7:
+            d[6] = abs(w(7) * 0.01)
+        if nw >= 8:
+            d[7] = int(w(8))
+    elif t in (16, 20):                           # RF phase coupler / beam rotation [deg -> rad]
+        d[1] = w(2) * DEGREE
+    elif t == 21:                                 # RF phase calculation flag
+        d[1] = w(2)
+    elif t == 22:                                 # buncher cavity
+        d[1] = w(2) * 1.0e6                       # MV -> V
+        d[2] = w(3) * DEGREE                      # deg -> rad
+        d[3] = nint(abs(w(4)))                    # harmonic
+        if nw >= 4:
+            d[4] = w(5)                           # E0 L T' (sic: NWORD >= 4, WORK(5))
+    elif t == 23:                                 # step size
+        d[1] = nint(abs(w(2)))
+    elif t == 24:                                 # space charge
+        d[1] = w(2) * 1.0e-3                      # mA -> A
+        if d[1] < 0 and nw >= 3:
+            d[2] = abs(0.01 * w(3))
+        if d[1] > 0:
+            if nw >= 3:
+                d[2] = abs(0.01 * w(3))
+            if nw >= 4:
+                d[3] = abs(0.01 * w(4))
+            d[4] = 10
+            if nw >= 5 and nint(abs(w(5))) > 0:
+                d[4] = nint(abs(w(5)))
+            d[5] = 20
+            if nw >= 6 and nint(abs(w(6))) > 0:
+                d[5] = nint(abs(w(6)))
+            if nw >= 7:
+                d[6] = nint(abs(w(7)))
+            if nw >= 8:
+                d[7] = w(8)
+            if nw >= 9:
+                d[8] = abs(0.001 * w(9))
+            if nw == 10:
+                d[9] = w(10)
+    elif t in (32, 33, 34):                       # output on/off + file number
+        d[1] = w(2)
+        d[2] = int(w(3))
+    elif t in (36, 37, 38, 39):                   # beam output: file number + option
+        d[1] = int(w(2))
+        if nw >= 2:
+            d[2] = w(3)
+    else:
+        raise NotImplementedError(f"card type {t} (card {card.index}, line {card.line})")
+    return d
+
+
+def deck_data(deck: Deck) -> np.ndarray:
+    return np.concatenate([card_data(c) for c in deck.cards]) if deck.cards else np.zeros(0)

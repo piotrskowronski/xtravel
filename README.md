@@ -9,3 +9,15 @@ TRAVEL linac physics (RF acceleration with space charge) as an xsuite family pac
 * `reference/` — build and run scripts for the Fortran TRAVEL reference
 
 Install (system Python, no venv): `pip install --user --no-build-isolation --no-deps -e .`
+
+## Setup
+
+```sh
+git clone git@github.com:piotrskowronski/xtravel ~/cern/xSuite/xtravel
+git clone ssh://git@gitlab.cern.ch:7999/skowron/travel.git ~/cern/travel   # TRAVEL Fortran sources (reference)
+pip3 install --user --no-build-isolation --no-deps -e ~/cern/xSuite/xtravel
+~/cern/xSuite/xtravel/reference/build_travel.sh d501fb6     # needs PATCHES=reference/patches/0001-*.patch to run
+~/cern/xSuite/xtravel/reference/build_travel.sh 3c720ad
+```
+
+The xsuite packages are installed as described in `~/cern/xSuite/INSTALL.md`.

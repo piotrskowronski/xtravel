@@ -6,6 +6,7 @@ files (field maps, ...) are copied there and TRAVEL is started inside it.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import time
@@ -39,11 +40,12 @@ class TravelRun:
 
 def run_travel(exe: Path | str, beam: Path | str, deck: Path | str,
                workdir: Path | str, extra_files=(), debug: bool = False,
-               timeout: float | None = None) -> TravelRun:
+               timeout: float | None = None, env: dict | None = None) -> TravelRun:
     """Run TRAVEL on ``beam`` with ``deck`` inside a fresh ``workdir``.
 
     The output beam is written to ``workdir/BEAMT.DAT``; every file TRAVEL
-    creates is listed in ``TravelRun.outputs``.
+    creates is listed in ``TravelRun.outputs``. ``env`` adds environment
+    variables, e.g. ``{"XTRAVEL_DUMP": "DECKONLY"}`` for an instrumented build.
     """
     exe, beam, deck, workdir = (Path(p).resolve() for p in (exe, beam, deck, workdir))
     if workdir.exists():
@@ -59,10 +61,30 @@ def run_travel(exe: Path | str, beam: Path | str, deck: Path | str,
         "BEAM_IN.DAT", "DECK.TXT", "BEAMT.DAT"]
     t0 = time.perf_counter()
     proc = subprocess.run(args, cwd=workdir, stdin=subprocess.DEVNULL,
-                          capture_output=True, text=True, timeout=timeout)
+                          capture_output=True, text=True, timeout=timeout,
+                          env={**os.environ, **(env or {})})
     seconds = time.perf_counter() - t0
     (workdir / "stdout.txt").write_text(proc.stdout + proc.stderr)
     outputs = {p.name: p for p in workdir.iterdir()
                if p.name not in before and p.name != "stdout.txt"}
     return TravelRun(workdir, proc.returncode, seconds,
                      proc.stdout + proc.stderr, outputs)
+
+
+def fortran_deck_data(deck: Path | str, beam: Path | str, workdir: Path | str,
+                      commit: str = "3c720ad+dump"):
+    """The DATA array of ``deck`` as TRAVEL's own READDECK builds it.
+
+    Uses a build with patch 0002 (``XTRAVEL_DUMP=DECKONLY``): TRAVEL reads the
+    beam and the deck, writes DECKDATA.BIN and stops before tracking.
+    """
+    import numpy as np
+    run = run_travel(travel_executable(commit), beam, deck, workdir,
+                     env={"XTRAVEL_DUMP": "DECKONLY"}, timeout=120)
+    f = Path(workdir) / "DECKDATA.BIN"
+    if not f.exists():
+        raise RuntimeError(f"TRAVEL did not dump the deck (rc={run.returncode}):\n"
+                           + run.stdout[-2000:])
+    raw = f.read_bytes()
+    n = int(np.frombuffer(raw, "<i4", 1)[0])
+    return np.frombuffer(raw, "<f8", n, 4).copy()

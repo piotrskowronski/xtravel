@@ -2,6 +2,30 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-20 — M0.4 deck reader
+
+**Deck reader.** `xtravel/deck.py` ports `RMCOMMENTS`, `CHKCARD` and `ESETUP` rule for rule.
+It covers comments (`C`/`REM` lines, `( … )`), `"labels"`, `'file names'` turned into 3-digit file
+numbers, cards spanning several lines, text after `;` ignored, `SENTINEL`, and Fortran `NINT`. Unit
+conversions are implemented for cards 3, 5, 7, 13, 15, 16, 20–24, 32–34 and 36–39; any other card
+type raises `NotImplementedError`. Constants come from `xtravel/constants.py`, which
+`tools/gen_constants.py` generates verbatim from `Params.f90` (e.g. the truncated `DEGREE`).
+
+**Validated against TRAVEL itself.** Patch `0002-xtravel-dump-deck-data.patch` (build
+`3c720ad+dump`) writes TRAVEL's `DATA` array to `DECKDATA.BIN` after `READDECK`. With
+`XTRAVEL_DUMP=DECKONLY` it stops there (0.06 s). `tools/m0_deck_parser.py` compared all 299
+`*.txt`/`*.in` files in the TRAVEL tests, the LINAC4 repository and the LINAC3 model:
+- **31 decks bit-identical**, including Linac4 DTL/DTL2015, CCDTL, PIMS, chopper-off, the e2e
+  references and LINAC3 `mebt29.in`;
+- **47 partial**: the ported cards are bit-identical; the transfer lines need cards 4, 17, 70, 90/91,
+  and the MEBT measurement decks need 82;
+- **17 refused by both** for the same reason;
+- **204 refused by TRAVEL only**: not decks (field maps, tables, readmes);
+- **0 mismatches.**
+
+Report: `validation/m0_deck_parser/report.md`. The tests in `tests/test_deck.py` check the
+tokenizer, error cases, every conversion, and bit equality with TRAVEL on a synthetic deck and the DTL.
+
 ## 2026-12-20 — M0 started
 
 **Repository.** Pushed to `git@github.com:piotrskowronski/xtravel.git` (`main`). GitHub's initial commit
