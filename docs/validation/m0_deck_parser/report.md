@@ -1,6 +1,6 @@
 # M0.4: deck reader vs TRAVEL READDECK
 
-Generated 2026-12-20 by `tools/m0_deck_parser.py`, against the TRAVEL build `3c720ad+dump` (HEAD plus patch 0002, which dumps the parsed DATA array and stops before tracking).
+Generated 2026-12-20 by `tools/m0_deck_parser.py`, against the TRAVEL build `d452ecc+dump` (HEAD plus patch 0002, which dumps the parsed DATA array and stops before tracking).
 
 Every `*.txt` and `*.in` file under the TRAVEL tests, the LINAC4 repository and the LINAC3 model is tried (files over 2 MB are text beam files and are skipped). Many are not decks; TRAVEL rejects those.
 
@@ -10,7 +10,7 @@ Every `*.txt` and `*.in` file under the TRAVEL tests, the LINAC4 repository and 
 | identical | 31 |
 | partial | 47 |
 | both reject | 17 |
-| TRAVEL rejects | 204 |
+| TRAVEL rejects | 203 |
 
 - **identical**: every card bit-identical to TRAVEL's DATA array.
 - **partial**: the cards whose conversion is ported are bit-identical; the others are listed.
@@ -23,13 +23,13 @@ Every `*.txt` and `*.in` file under the TRAVEL tests, the LINAC4 repository and 
 | File | Detail |
 |---|---|
 | `TRAVEL tests/dtl/DTL.txt` | 469 cards; 469 ported cards bit-identical |
-| `TRAVEL tests/test_card_03/deck.txt` | 4 cards; 4 ported cards bit-identical |
-| `TRAVEL tests/test_card_05/deck.txt` | 4 cards; 4 ported cards bit-identical |
+| `TRAVEL tests/test_card_03/deck.txt` | 8 cards; 8 ported cards bit-identical |
+| `TRAVEL tests/test_card_05/deck.txt` | 6 cards; 6 ported cards bit-identical |
 | `TRAVEL tests/test_card_22/deck.txt` | 5 cards; 5 ported cards bit-identical |
+| `TRAVEL tests/test_card_24/deck.txt` | 1 cards; 1 ported cards bit-identical |
 | `TRAVEL tests/test_cavity/deck.txt` | 4 cards; 4 ported cards bit-identical |
 | `TRAVEL tests/test_cavity/deck_extended.txt` | 8 cards; 8 ported cards bit-identical |
-| `TRAVEL tests/test_drift_2m/deck.txt` | 7 cards; 7 ported cards bit-identical |
-| `TRAVEL tests/test_drift_2m/drift.txt` | 9 cards; 9 ported cards bit-identical |
+| `TRAVEL tests/test_drift_20cm/deck.txt` | 8 cards; 8 ported cards bit-identical |
 | `TRAVEL tests/test_drift_simple.txt` | 3 cards; 3 ported cards bit-identical |
 | `TRAVEL tests/test_dtl/deck.txt` | 55 cards; 55 ported cards bit-identical |
 | `TRAVEL tests/test_dtl/deck_minimal.txt` | 4 cards; 4 ported cards bit-identical |
@@ -130,13 +130,13 @@ Every `*.txt` and `*.in` file under the TRAVEL tests, the LINAC4 repository and 
 
 ## TRAVEL rejects
 
-204 files, e.g.:
+203 files, e.g.:
 
 - `TRAVEL tests/test_drift_2m/debug_output/0001.DRIFT.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1
 - `TRAVEL tests/test_drift_2m/fo/0001.DRIFT.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1
 - `TRAVEL tests/test_drift_2m/fortran/0001.DRIFT.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1
 - `TRAVEL tests/test_drift_2m/py/0001.DRIFT_1.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1
 - `TRAVEL tests/test_drift_2m/python/0001.DRIFT.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1
-- `TRAVEL tests/test_drift_2m/run_fortran_inputs.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1
 - `TRAVEL tests/test_dtl/CCDTL_in.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1
 - `TRAVEL tests/test_dtl/debug_output/0001.DRIFT.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1
+- `TRAVEL tests/test_dtl/debug_output/0002.CAVITY.txt`: - FATAL: ERROR COUNTING ARGS ON CARD   1

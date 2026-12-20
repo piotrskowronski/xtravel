@@ -25,7 +25,7 @@ SOURCES = {
     "L3": HOME / "cern/acc-models-linac3/sections",
 }
 BEAM = HOME / "cern/travel/tests/dtl/DTL_IN.DAT"
-COMMIT = "3c720ad+dump"
+COMMIT = "d452ecc+dump"
 
 
 def candidates():

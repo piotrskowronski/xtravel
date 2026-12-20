@@ -11,7 +11,7 @@ from xtravel.fortran import REFERENCE_DIR, fortran_deck_data, travel_executable
 
 DATA = Path(__file__).parent / "data"
 SYNTH = DATA / "synthetic_deck.txt"
-DUMP_BUILD = "3c720ad+dump"
+DUMP_BUILD = "d452ecc+dump"
 BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
 
 

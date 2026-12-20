@@ -17,7 +17,7 @@ git clone git@github.com:piotrskowronski/xtravel ~/cern/xSuite/xtravel
 git clone ssh://git@gitlab.cern.ch:7999/skowron/travel.git ~/cern/travel   # TRAVEL Fortran sources (reference)
 pip3 install --user --no-build-isolation --no-deps -e ~/cern/xSuite/xtravel
 ~/cern/xSuite/xtravel/reference/build_travel.sh d501fb6     # needs PATCHES=reference/patches/0001-*.patch to run
-~/cern/xSuite/xtravel/reference/build_travel.sh 3c720ad
+~/cern/xSuite/xtravel/reference/build_travel.sh d452ecc
 ```
 
 The xsuite packages are installed as described in `~/cern/xSuite/INSTALL.md`.
@@ -51,7 +51,7 @@ Paths assume `~/cern` on every machine; keep them, because docs and scripts use 
 
    Never run Python from inside `~/cern/xSuite`: the folders shadow the installed packages.
 
-3. **TRAVEL sources** (reference commits `d501fb6` and `3c720ad`):
+3. **TRAVEL sources** (reference commits `d501fb6` and `d452ecc` (current; `3c720ad` was the earlier HEAD)):
 
        git clone ssh://git@gitlab.cern.ch:7999/skowron/travel.git ~/cern/travel
 
@@ -60,8 +60,8 @@ Paths assume `~/cern` on every machine; keep them, because docs and scripts use 
        cd ~/cern/xSuite/xtravel/reference
        P=$PWD/patches
        PATCHES=$P/0001-Output_mod-replace-MERGE-of-OPTIONAL-args.patch SUFFIX=+outfix ./build_travel.sh d501fb6
-       ./build_travel.sh 3c720ad
-       PATCHES=$P/0002-xtravel-dump-deck-data.patch SUFFIX=+dump ./build_travel.sh 3c720ad
+       ./build_travel.sh d452ecc
+       PATCHES=$P/0002-xtravel-dump-deck-data.patch SUFFIX=+dump ./build_travel.sh d452ecc
 
 4. **Lattice models** (read-only): LINAC4 in `/box/Public/L4/Repository_al_oct2012`,
    LINAC3 in `~/cern/acc-models-linac3`.

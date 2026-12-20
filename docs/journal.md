@@ -2,6 +2,18 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-20 — TRAVEL repo updated (27 commits, HEAD `d452ecc`)
+
+The pulled TRAVEL commits change `Cavity.f90`, `Drift.f90`, `RayRun.f90`, `Spacecharges_mod.f90`,
+`Output_mod.f90`, `TravMain.f90` and `Interface.f90`, plus new Makefiles and Python files.
+Reading the diff, the Fortran changes are debug output only. The cavity RFPHI formula is split
+into named temporaries (`DBG_PHASE_DENOM`, `DBG_PHASE_CORR`) without changing the arithmetic.
+**Checked:** on the full DTL deck, `3c720ad` and `d452ecc` give bit-identical output beams and
+identical `AvgOut`/`RMSOut`/`DEADRAY`
+(`validation/m0_reference_identity/report_3c720ad_vs_d452ecc.md`). Patch 0002 applies unchanged.
+The deck reader validation was regenerated against `d452ecc+dump`: still 0 mismatches.
+**Reference executable from now on: `d452ecc`** (`d452ecc+dump` for deck dumps).
+
 ## 2026-12-20 — hand-over (work continues on the CERN desktop)
 
 Bootstrap for a new machine: README "Bootstrap on a new machine"; working rules for Claude Code:

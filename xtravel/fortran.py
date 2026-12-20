@@ -72,7 +72,7 @@ def run_travel(exe: Path | str, beam: Path | str, deck: Path | str,
 
 
 def fortran_deck_data(deck: Path | str, beam: Path | str, workdir: Path | str,
-                      commit: str = "3c720ad+dump"):
+                      commit: str = "d452ecc+dump"):
     """The DATA array of ``deck`` as TRAVEL's own READDECK builds it.
 
     Uses a build with patch 0002 (``XTRAVEL_DUMP=DECKONLY``): TRAVEL reads the
