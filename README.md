@@ -8,32 +8,68 @@ TRAVEL linac physics (RF acceleration with space charge) as an xsuite family pac
 * `docs/journal.md` — dated work log; `docs/presentation_notes.md` — points for the developers' meeting
 * `reference/` — build and run scripts for the Fortran TRAVEL reference
 
-Install (system Python, no venv): `pip install --user --no-build-isolation --no-deps -e .`
+Install (no venv): `python3 -m pip install --user --no-build-isolation --no-deps -e .`
+
+Throughout this file `python3` means a Python 3.11 to 3.14 interpreter. If the default `python3`
+is older (RHEL 9 ships 3.9), use the versioned name, e.g. `python3.11`, in every command,
+including `python3.11 -m pip`.
+
+## Requirements
+
+**System tools** (any OS package manager): C compiler (gcc), Fortran compiler (gfortran, for
+the TRAVEL reference only), make, git, OpenMP runtime (libgomp), and the Python development
+headers for the chosen interpreter.
+
+**Python packages.** Install each one from the OS package manager if it provides it for the
+chosen interpreter at the required version, otherwise with `python3 -m pip install --user`.
+"—" means no minimum is declared, by xtravel or by the xsuite packages at the versions below.
+
+| package | min version | needed by |
+|---|---|---|
+| python | 3.11 (< 3.15) | xtravel, xtrack, xsuite |
+| numpy | 1.0 | all |
+| scipy | — | xobjects, xtrack, xfields |
+| pandas | 2.0 | xtrack |
+| cffi | — | xobjects, madng-tpsa |
+| setuptools | 77 | build of xtravel, xobjects, xtrack, xfields |
+| setuptools-scm | 8 | build of xsuite |
+| wheel | — | build of xdeps |
+| Cython | — | build of xdeps |
+| poetry-core | 2.2 | build of xcoll |
+| meson | — | xcoll |
+| lark | — | xdeps |
+| ruamel.yaml | 0.17.31 | xcoll |
+| pyyaml | — | xwakes |
+| tqdm | — | xtrack |
+| requests | — | xtrack |
+| rich | — | madng-tpsa |
+| madng-tpsa | 1.0.0 | xtrack |
+| pip | 22 | editable install of xcoll |
+| pytest | — | tests |
+| pytest-mock | — | tests (xobjects, xtrack) |
+| pytest-xdist | — | tests |
+| h5py | — | tests (xfields) |
+
+The xsuite packages themselves, as pinned by xsuite v0.72.0 (2026-12-20): xobjects 0.8.0,
+xdeps 0.11.2, xtrack 0.122.0, xpart 0.23.26, xfields 0.28.2, xcoll 0.13.3; also xwakes 0.2.13.
+`docs/INSTALL_xsuite.md` has the notes from the original Fedora 44 install (optional extras,
+OpenCL, smoke test).
 
 ## Setup
 
 ```sh
 git clone git@github.com:piotrskowronski/xtravel ~/cern/xSuite/xtravel
 git clone ssh://git@gitlab.cern.ch:7999/skowron/travel.git ~/cern/travel   # TRAVEL Fortran sources (reference)
-pip3 install --user --no-build-isolation --no-deps -e ~/cern/xSuite/xtravel
+python3 -m pip install --user --no-build-isolation --no-deps -e ~/cern/xSuite/xtravel
 ~/cern/xSuite/xtravel/reference/build_travel.sh d501fb6     # needs PATCHES=reference/patches/0001-*.patch to run
 ~/cern/xSuite/xtravel/reference/build_travel.sh d452ecc
 ```
-
-The xsuite packages are installed as described in `docs/INSTALL_xsuite.md` (copy of `~/cern/xSuite/INSTALL.md`).
 
 ## Bootstrap on a new machine
 
 Paths assume `~/cern` on every machine; keep them, because docs and scripts use them.
 
-1. **System packages** (Fedora/RHEL, global install, no venv). The full list with reasons is in
-   `docs/INSTALL_xsuite.md` (copy of `~/cern/xSuite/INSTALL.md`); the short version:
-
-       sudo dnf install gcc gcc-gfortran make git python3-devel python3-pip \
-           python3-numpy python3-scipy python3-pandas python3-pytest \
-           python3-Cython python3-wheel python3-lark python3-ruamel-yaml \
-           python3-poetry-core meson python3-setuptools_scm python3-rich \
-           python3-pytest-mock python3-pytest-xdist python3-h5py
+1. **Requirements:** install everything in "Requirements" above (no venv).
 
 2. **Repositories** (forks of xtrack, xfields, xsuite; upstream for the rest):
 
@@ -44,10 +80,12 @@ Paths assume `~/cern` on every machine; keep them, because docs and scripts use 
            git -C $r remote add upstream https://github.com/xsuite/$r
        done
        git clone git@github.com:piotrskowronski/xtravel
-       pip3 install --user --no-deps madng-tpsa
        for r in xobjects xdeps xpart xtrack xfields xwakes xcoll xsuite xtravel; do
-           pip3 install --user --no-build-isolation --no-deps -e $r
+           python3 -m pip install --user --no-build-isolation --no-deps -e $r
        done
+
+   `--no-deps` keeps pip from replacing the packages installed in step 1;
+   `--no-build-isolation` makes the builds use them.
 
    Never run Python from inside `~/cern/xSuite`: the folders shadow the installed packages.
 
