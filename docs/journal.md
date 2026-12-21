@@ -2,6 +2,16 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - Suggested TRAVEL fixes for Q11-Q14
+
+At the user's request, `travel_quirks.md` has a section "Suggested improvements" with a proposed fix,
+an alternative and the effect on existing results for Q11-Q14 (Q12 includes Q10). Deck scan (LINAC4
+repository, LINAC3 repository, `~/cern/travel/tests`; 18 decks with cards 13/21/22): no production deck
+hits Q11 or Q13; four test decks in `~/cern/travel/tests/test_dtl/` hit Q11 (drift between card 21 and
+the first gap). Summary added to `presentation_notes.md`. No code change.
+
+**Next:** unchanged, M1 tests 1f/1g (space charge).
+
 ## 2026-12-21 - M1 tests 1d/1e: CavityTrv and RF phase tracking, 0 ULP
 
 **Elements.** `xtravel/beam_elements/cavity_trv.py`: `TrvState` (RFPH, RFPHI, WC), `CavityTrv`

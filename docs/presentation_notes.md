@@ -114,4 +114,9 @@ every SC kick (53 snapshots).
 * TRAVEL pitfalls found (`travel_quirks.md`): card 21 must come directly before the first gap or the
   gap's phase is ignored (Q11); one NaN particle turns the whole run into NaN through WC (Q12); a one-shot
   aperture before a gap does nothing (Q13).
+* Suggested fixes (`travel_quirks.md`, "Suggested improvements"): an explicit first-gap flag instead of
+  the `RFPHI == 0` test (no change for correctly written decks such as `DTL.txt`); kill particles with
+  non-finite coordinates and stop on a non-finite WC/P0; apply the aperture at the gap. A scan of the
+  LINAC4 and LINAC3 decks found no production deck affected by Q11 or Q13, but four test decks in
+  `~/cern/travel/tests/test_dtl/` run with the first gap's phase ignored.
 
