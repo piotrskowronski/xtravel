@@ -102,7 +102,8 @@ Paths assume `~/cern` on every machine; keep them, because docs and scripts use 
        ./build_travel.sh d452ecc
        PATCHES="$P/0002-xtravel-dump-deck-data.patch $P/0003-xtravel-dump-tracking.patch" SUFFIX=+dump ./build_travel.sh d452ecc
 
-4. **Lattice models** (read-only): LINAC4 in `/box/Public/L4/Repository_al_oct2012`,
+4. **Lattice models** (read-only): LINAC4 in `/box/Public/L4/Repository_al_oct2012` (CERNBox; on
+   machines where it is synced to an external disk: `/mnt/boxext/Public/L4/Repository_al_oct2012`, `~/box`),
    LINAC3 in `~/cern/acc-models-linac3`.
 
 5. **Check** (from any folder outside `~/cern/xSuite`; `python3.11` where `python3` is older):

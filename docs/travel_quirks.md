@@ -69,9 +69,12 @@ would change existing results.
 Deck scan (2026-12-21, `read_deck` over the LINAC3 repository and `~/cern/travel/tests`; 18 decks with
 cards 13/21/22): no LINAC3 deck hits Q11 or Q13; four test decks in `~/cern/travel/tests/test_dtl/`
 hit Q11 (`deck_minimal.txt`, `deck_no_sc.txt`, `deck_rf_drift_only.txt`, `deck_simple.txt`: card 21
-is followed by a drift, so the first gap's phase DPHI is never used). **The LINAC4 repository
-(`/box/Public/L4/Repository_al_oct2012`, 17 decks with card 21) was not reachable on this machine;
-the LINAC4 part of the scan is still to do.**
+is followed by a drift, so the first gap's phase DPHI is never used).
+LINAC4 repository (`Repository_al_oct2012`, scanned 2026-12-21 via `/mnt/boxext`): 61 decks, 47 with
+card 21, 60 with card 24: **no deck hits Q11** (every card 21 that is followed by a gap sits directly
+before it, or a later card 21 resets RFPHI first; the cards 21 after the last gap of PIMS have no gap
+after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **none gives a mesh on card
+24** (Q15).
 
 ### Q1-Q10
 
@@ -188,7 +191,7 @@ the LINAC4 part of the scan is still to do.**
 * Alternative (documentation only): state in the manual that DR and DZ are computed from the beam and
   drop words 3-4, or print a warning when the card gives them.
 * Effect: none for decks with `DR = DZ = 0` (`DTL.txt`, LINAC3 ITM, all but one deck in
-  `~/cern/travel/tests`; LINAC4 repository not reachable, to scan); decks that give a mesh
+  `~/cern/travel/tests`, all 60 LINAC4 decks with card 24); decks that give a mesh
   (`tests/test_card_24/deck.txt`: 0.001 cm) would start using it, which changes their results.
 
 **Q16 - a NaN coordinate crashes SCHEFF.**

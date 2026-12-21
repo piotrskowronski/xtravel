@@ -2,6 +2,21 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - LINAC4 repository reachable; LINAC4 deck scan
+
+The LINAC4 repository is on CERNBox, synced on this machine to the external disk
+`/mnt/boxext/Public/L4/` (`~/box`). It appeared first as `Model_Repository_al_oct2012` only; after the
+user let CERNBox sync, `Repository_al_oct2012` is there too. `tools/repo_manifest.py compare`: both
+folders identical (565 files, same size and SHA-256 each, same 43 folders); one copy can be deleted
+(user, via the web interface). **Correction:** an earlier entry said the repository was not on the
+external disk either; it was not synced yet.
+
+Scan of the 61 LINAC4 decks (same rules as the LINAC3 scan, refined: a later card 21 before the gap
+resets RFPHI; a card 21 with no gap after it does not count): no deck hits Q11, Q9/Q13 or Q15. Recorded
+in `travel_quirks.md` and `presentation_notes.md`.
+
+**Next:** M3 (LINAC4 core), decks now reachable.
+
 ## 2026-12-21 - M2: simple MeV proton lattice, bit-identical, also as one xt.Line
 
 **Done.** `tests/m2_cases.py` (lattice from DTL cards 10-22, field signs flipped for protons, card 21
