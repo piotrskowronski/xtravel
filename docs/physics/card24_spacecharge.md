@@ -41,7 +41,7 @@ NMAXR/Z, BOX, NBUNCHES, DTADJ, DISTADJBEAM, DCBEAM, DR, DZ, LASTP0 and the table
 1. `ADJOURNINDX`; `AVGOUTPUT` (XC, YC, DPHIC, WC); `RMSOUTPUT` (X2C, Y2C). Sums over INDX in row
    order, sequential (`np.add.accumulate`), divided by NGOOD. `ENVOUTPUT` and `REFOUTPUT` only print.
    TRAVEL's dump record "before SC" (kind 2) is written here.
-2. `CHECKMESH`: NUMMAX = max(INT(0.954 NGOOD), 1); RMAX = sqrt of the NUMMAX-th smallest x²+y²
+2. `CHECKMESH`: NUMMAX = max(INT(0.954 NGOOD), 1); RMAX = sqrt of the NUMMAX-th smallest x^2+y^2
    (not centred), DPHIMAX = NUMMAX-th smallest |phi - DPHIC| (TRAVEL's QUICKSORT ascending; the port
    uses `np.partition`, which gives the same order statistic). DR1 = 1.5 RMAX/NMAXR,
    DZ1 = 1.5 * 2 DPHIMAX |DZDPHI| / NMAXZ. If DR1 or DZ1 differs by more than 5 % from DR, DZ, or
@@ -50,27 +50,27 @@ NMAXR/Z, BOX, NBUNCHES, DTADJ, DISTADJBEAM, DCBEAM, DR, DZ, LASTP0 and the table
 
 ## SCHEFFINIT (C, `trv_scheffinit`)
 
-Mesh in the beam frame: radial nodes `RM(i) = (i-1) DR`, ring radii² `RSSQ(i) = DR² (i² - i + 0.5)`,
+Mesh in the beam frame: radial nodes `RM(i) = (i-1) DR`, ring radii^2 `RSSQ(i) = DR^2 (i^2 - i + 0.5)`,
 longitudinal nodes `ZM(j) = (j-1) GAMMA0 DZ`, ZZS (phase centres). For every ring K, longitudinal
 offset JZ and radial node IR the field of a unit ring (`FLDS`: complete elliptic integrals by
 Cody's Chebyshev fit `EINT`, plus NBUNCHES adjacent bunches on each side at DISTADJBEAM), or with
 BOX of a uniformly charged toroid (`GAUS`, 2-6 point Legendre-Gauss per direction chosen from
-GAMMA0 DZ / DR), times C1 = RQ Q0 C0/pi (BOX: 2 RQ Q0 C0/(pi GAMMA0 DZ) / (RM(K+1)² - RM(K)²)),
+GAMMA0 DZ / DR), times C1 = RQ Q0 C0/pi (BOX: 2 RQ Q0 C0/(pi GAMMA0 DZ) / (RM(K+1)^2 - RM(K)^2)),
 with C0 = 1e-16 CLIGHT**2/Q0. Tables ERS, EZS of NMAXR (NMAXR+1) NMAXZ values, filled in TRAVEL's
 loop order.
 
 ## SCHEFF (C, `trv_scheff`)
 
-* Elliptic beam: EPSQ = sqrt(VARX/VARY) (VARX = X2C - XC², 1 if a variance is 0); normalized radius
-  RSQ1 = (x-XC)² /EPSQ + (y-YC)² EPSQ.
+* Elliptic beam: EPSQ = sqrt(VARX/VARY) (VARX = X2C - XC^2, 1 if a variance is 0); normalized radius
+  RSQ1 = (x-XC)^2 /EPSQ + (y-YC)^2 EPSQ.
 * Deposition: each particle inside the mesh (R1 < RMAX, |phi - DPHIC| < |PHIOFFSET|) adds its charge
-  state to 4 mesh cells, bilinear in r² and phase. TOTCHARGE is an INTEGER (Fortran
+  state to 4 mesh cells, bilinear in r^2 and phase. TOTCHARGE is an INTEGER (Fortran
   `TOTCHARGE = TOTCHARGE + CHARGESTATE` truncates every addition; the C port does the same).
 * Field at the nodes: superposition of the tabulated ring fields with ISMAX/IEMAX limits, in
   TRAVEL's loop order (EZ sign flips for rings ahead).
 * Kick per particle (INDX order): inside the mesh bilinear interpolation of ER, EZ with
   `MOD(RB, 1)`; outside the mesh the field of the total charge RQ Q0 TOTCHARGE as a point charge
-  (plus adjacent bunches). CRP = DLEN/BG0² VAL ER (VAL = q Q0/m), CEN = DLEN q Q0 EZ.
+  (plus adjacent bunches). CRP = DLEN/BG0^2 VAL ER (VAL = q Q0/m), CEN = DLEN q Q0 EZ.
   Bunched beam: if W + CEN <= 0 the particle is killed (KILLPARTICLE, NELM of the element), otherwise
   x' and y' scaled by DEVN = 1 - CEN/(GAMMA0 (GAMMA0+1) W) plus CRP XOR, YOR, and
   dp = (AMOMENT(W + CEN) - P0)/P0. DC beam: transverse kick only.

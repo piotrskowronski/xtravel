@@ -21,7 +21,7 @@ the TRAVEL developers. Source references are to commit `d501fb6`.
 | Q14 | `Cavity.f90:68` | `IF (NGOOD <= 0) RETURN`: with no particle alive, P0 is not updated, so the reference energy after the gap depends on whether particles survive. | Only in fully lost runs | reproduced (not tested); fix suggested below |
 | Q15 | `Spacecharges_mod.f90` CHECKMESH, `RayRun.f90` card 24 | `LASTP0` starts at 0, so the CHECKMESH called by card 24 always sees a P0 change and replaces DR and DZ with values from the beam (1.5 x the 95.4 % radius / NMAXR, likewise in phase). The mesh sizes on the card (words 3, 4) never have an effect; a "fixed mesh" does not exist. Afterwards the mesh follows the beam with a 5 % hysteresis and is rebuilt after every P0 change. | Card words 3-4 are dead input; `24 62.44 0.05 0.5 ...` and `24 62.44 0 0 ...` give bit-identical results | reproduced (tests `fixed_*` = `dyn_*`); fix suggested below |
 | Q16 | `Spacecharges_mod.f90:830-837` SCHEFF | The mesh filter `R1 >= RMAX .OR. ...` lets NaN through (comparisons with NaN are false). One alive particle with a NaN coordinate (never lost, Q10) makes XC NaN, so every R1 is NaN, `IR = INT(NaN)+1 = -2**31+1`, and `RSSQ(IR)` is read far out of bounds. | SIGSEGV (seen with the boundary beam) | port raises `RuntimeError` instead (test `test_sc_nan_refused`); fix suggested below |
-| Q17 | `Spacecharges_mod.f90` SCHEFFINIT vs SCHEFF | The field table uses `C0 = 1D-16*CLIGHT**2/Q0`, the kick `C0 = 1D-16*CLIGHT2/Q0` with the literal `CLIGHT2 = 8.98755178736818E16`, which is not CLIGHT**2 (3.6e-16 relative). `TOTCHARGE` is an INTEGER: every `TOTCHARGE + CHARGESTATE` is truncated. | Last-bit level (c²); TOTCHARGE wrong only for non-integer charge states | reproduced; fix suggested below |
+| Q17 | `Spacecharges_mod.f90` SCHEFFINIT vs SCHEFF | The field table uses `C0 = 1D-16*CLIGHT**2/Q0`, the kick `C0 = 1D-16*CLIGHT2/Q0` with the literal `CLIGHT2 = 8.98755178736818E16`, which is not CLIGHT**2 (3.6e-16 relative). `TOTCHARGE` is an INTEGER: every `TOTCHARGE + CHARGESTATE` is truncated. | Last-bit level (c^2); TOTCHARGE wrong only for non-integer charge states | reproduced; fix suggested below |
 | Q18 | `RFPhase.f90` | RFPHASE advances RFPHI with BETA0 computed from the *reference* momentum P0, although its own comment says "AVERAGE BETA" and the manual (section 21) says "beam average particle velocity". | Phase slip between gaps uses the reference, not the beam-average velocity (they differ when the beam centroid energy differs from P0) | reproduced (M1 1e, 0 ULP); ask which is intended |
 
 ## Comparison with the TRAVEL manual
@@ -45,7 +45,7 @@ formulas were read from the PDF). Checked 2026-12-21.
 | Q11 RFPHI == 0 sentinel | section 21: after "21 n" before a buncher, the following gaps are calculated from *its* phase (master phase) | **contradicts** when an element sits between 21 and the first gap |
 | Q13 aperture at gap | section 15: the aperture is applied to the following *physical element* (the gap is one) | **contradicts** (consumed, not applied) |
 | Q15 card mesh ignored | section 24: mesh "recalculated as the beam size changes automatically", 95.4 % of particles inside, "kept until its size has changed by more than 20 %" | partly documented; **threshold contradicts (code 5 %)**; the mesh is 1.5 x the 95.4 % extent, so nearly all particles are inside |
-| Q17 c², TOTCHARGE | - | undocumented, last bits |
+| Q17 c^2, TOTCHARGE | - | undocumented, last bits |
 | Q18 RFPHASE beta | section 21: beam-average beta0 | **contradicts** |
 
 **Manual errors or gaps found on the way (code looks right or the intent is unclear):**
@@ -204,7 +204,7 @@ the LINAC4 part of the scan is still to do.**
   and in the gap correction (see Q2).
 * Effect: changes RFPHI where the mean energy and P0 differ; to size on the DTL in M4.
 
-**Q17 - two values of c², integer TOTCHARGE.**
+**Q17 - two values of c^2, integer TOTCHARGE.**
 * Fix: use `CLIGHT2` (or `CLIGHT**2`) in both places, and declare `TOTCHARGE` REAL.
-* Effect: c²: last bits only (one bit of C0; up to 3e4 ULP after the DTL cells, far below any physics
+* Effect: c^2: last bits only (one bit of C0; up to 3e4 ULP after the DTL cells, far below any physics
   effect). TOTCHARGE: none for integer charge states (H- beams, ion beams).

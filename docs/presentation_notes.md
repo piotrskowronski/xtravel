@@ -135,12 +135,12 @@ every SC kick (53 snapshots).
   order of the rms spread per 0.1 m, so this is a strong test, not a near no-op.
 * What it takes: the same order of every sum (centroids and moments summed left to right; numpy's
   pairwise sum of XC alone moves results by up to 6.5 million ULP after 4 cells), the same constants
-  (TRAVEL uses two different c², 3.6e-16 apart; swapping them moves results by 3e4 ULP), and the RF
+  (TRAVEL uses two different c^2, 3.6e-16 apart; swapping them moves results by 3e4 ULP), and the RF
   phase advanced section by section, not per element (invisible in the particles, caught only by
   comparing RFPHI at the SC snapshots).
 * TRAVEL findings (`travel_quirks.md`): the mesh size on card 24 is never used, CHECKMESH always
   replaces it from the beam (Q15); one NaN particle crashes SCHEFF with an out-of-bounds read (Q16);
-  two c² values and an INTEGER total charge (Q17). Suggested fixes are in `travel_quirks.md`.
+  two c^2 values and an INTEGER total charge (Q17). Suggested fixes are in `travel_quirks.md`.
 * Scope: the Coulomb-law model (negative current) stays out (X1).
 * For xsuite: SCHEFF as an `xt.Line` element needs collective elements between half steps; a native
   xfields version (M4) will be compared with the D14 tolerance.

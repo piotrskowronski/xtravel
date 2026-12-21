@@ -2,6 +2,13 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - ASCII-only docs and sources
+
+At the user's request: the only non-ASCII character in the repository was the superscript two
+(19 times, in 4 Markdown files), replaced by `^2`. Sources and comments were already ASCII. New
+rule in `CLAUDE.md`, enforced by `tests/test_ascii.py` (tracked text files). The untracked TRAVEL
+source copies in `reference/build/*/src/Drift.f90` contain non-ASCII and are left as they are.
+
 ## 2026-12-21 - TRAVEL manual checked against the code and the quirks
 
 Read `~/cern/travel/doc/Travel Manual.pdf` (formulas from the PDF; the txt extraction drops them).
@@ -25,7 +32,7 @@ D19, quirks Q15-Q17 with suggested fixes, presentation notes. Full suite: 137 pa
 **Found on the way.** RFPHASE must run after each section's SC kick: with one RFPhaseTrv per element
 the particles were 0 ULP but RFPHI was wrong at the SC snapshots (caught by the scalar check). The card's
 mesh never matters (Q15): fixed and dynamic decks are bit-identical. TRAVEL crashes on the boundary
-beam's NaN particle (Q16). Mutations: XC with np.sum 6.5e6 ULP, c² swapped 3e4 ULP.
+beam's NaN particle (Q16). Mutations: XC with np.sum 6.5e6 ULP, c^2 swapped 3e4 ULP.
 
 **Housekeeping.** /tmp filled up (TRAVEL outputs of the probes and pytest temp dirs, ~5 GB): deleted
 my own run directories; the M1 test now deletes each case's TRAVEL output after the comparison.

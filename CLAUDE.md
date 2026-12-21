@@ -22,6 +22,8 @@ native xsuite elements and report to the xsuite and TRAVEL developers.
 - `~/cern/travel` is the user's tree: never build in it, never modify it; use `reference/build_travel.sh`.
 - Commit and push xtravel freely. Do not push to the xtrack/xfields/xsuite forks or open
   upstream PRs without asking.
+- Plain ASCII only in Markdown files and in source code, comments included (write ^2, x', deg, mu;
+  checked by `tests/test_ascii.py`).
 - Licence is Apache-2.0 (D11). Use only the author name "Piotr Skowronski", no email.
 - Parked question for the user: LINAC3 IH tanks and the ITL input beam. Ask only when M3 reaches LINAC3.
 
