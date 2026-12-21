@@ -19,7 +19,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-tests = ["pytest", "pytest-xdist"]
+tests = ["pytest", "pytest-xdist", "matplotlib"]
+reports = ["matplotlib"]
 
 [project.entry-points.xobjects]
 include = "xtravel"

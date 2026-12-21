@@ -2,6 +2,43 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - M0.6 comparison library and report generator
+
+**Library** `xtravel/compare.py`, on TRAVEL-unit `cord` arrays (row i = same particle on both
+sides; TRAVEL dumps directly, xsuite via `beam_from_particles`):
+- exact ULP distance (`ulp_distance`: ordered-integer keys in uint64, no overflow; +0/-0 = 1 ULP;
+  NaN = max), relative difference, ULP histogram (0, 1, 2, 3-4, 5-8, ... powers of 2);
+- per snapshot and coordinate: max ULP, max abs, max rel, **max |difference| / rms** (`max_norm`),
+  bit-identical fraction, worst particle; loss set (lost only in ref / only in test / different
+  card); ULP of P0, RFPHI, WC; centroids, rms, rms emittances (x, y, z = phi/dp);
+- `compare_runs` pairs snapshots by (card, kind, SC step), lists missing ones, and keeps only one
+  pair in memory; `passes(max_ulp=, max_rel=, max_norm=)` (missing snapshots or loss-set
+  differences always fail);
+- `write_report`: `report.md`, `steps.csv` (one row per snapshot), and PNGs (max ULP and max
+  |diff|/rms by snapshot per coordinate, moments by plane, ULP histogram of the last snapshot).
+  matplotlib is an optional extra (`tests`, `reports`).
+`tests/test_compare.py`: 8 tests with known answers (nextafter steps, sign crossing, extremes,
+located perturbation, loss sets, analytic emittances, pairing and criteria, report files).
+
+**Validation on TRAVEL** (`tools/m0_compare.py`, first DTL cell, 89 204 particles, SC on, 53 snapshots):
+- `docs/validation/m0_compare_determinism/`: two identical runs agree to **0 ULP at every snapshot**
+  (PASS max_ulp = 0).
+- `docs/validation/m0_compare_1ulp/`: input x of every particle +1 ULP. The difference spreads to all
+  six coordinates at the **first SC kick** (the mesh couples every particle). Per particle it reaches
+  1.3e6 ULP and relative 2.3e-10, but the max absolute difference is 4e-18 m in x: the large
+  per-particle numbers come from coordinates near zero. At the scale of the beam (|diff| / rms) it
+  stays <= 5e-12 over the cell (2e-13 at the end); rms sizes stay bit-identical, emittances within
+  1e-15.
+
+**Question for the user (D10):** D10 sets "<= 1e-13 relative" for space charge. Per particle that
+cannot be met even by TRAVEL against a 1-ULP change of its own input (2.3e-10). Proposal: express
+the SC criterion as max |difference| / rms (TRAVEL's own 1-ULP noise floor here: 5e-12), e.g.
+<= 1e-11 on one cell, plus moments within 1e-13. Not changed until confirmed.
+
+**State:** M0 complete (M0.1-M0.6). **Next:** M1 test 1a, `DriftTrv` (card 3) in the TRAVEL frame,
+NS = 1 and 4, compared with `compare_runs` against TRAVEL dumps (criterion 0 ULP). Open: Fedora
+fingerprints; D10 SC metric.
+
 ## 2026-12-21 - M0.2 remainder: full-precision tracking dumps (D13)
 
 **Patch 0003** (`reference/patches/0003-xtravel-dump-tracking.patch`, CRLF kept): module
