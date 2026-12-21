@@ -99,7 +99,7 @@ Paths assume `~/cern` on every machine; keep them, because docs and scripts use 
        P=$PWD/patches
        PATCHES=$P/0001-Output_mod-replace-MERGE-of-OPTIONAL-args.patch SUFFIX=+outfix ./build_travel.sh d501fb6
        ./build_travel.sh d452ecc
-       PATCHES=$P/0002-xtravel-dump-deck-data.patch SUFFIX=+dump ./build_travel.sh d452ecc
+       PATCHES="$P/0002-xtravel-dump-deck-data.patch $P/0003-xtravel-dump-tracking.patch" SUFFIX=+dump ./build_travel.sh d452ecc
 
 4. **Lattice models** (read-only): LINAC4 in `/box/Public/L4/Repository_al_oct2012`,
    LINAC3 in `~/cern/acc-models-linac3`.

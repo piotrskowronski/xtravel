@@ -2,6 +2,36 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - M0.2 remainder: full-precision tracking dumps (D13)
+
+**Patch 0003** (`reference/patches/0003-xtravel-dump-tracking.patch`, CRLF kept): module
+`XTRAVELDUMP_MOD` at the top of `Spacecharges_mod.f90` (compiled after `Beam_mod`, before `RayRun`;
+no Makefile change). Hooks: `RayRun` before the element loop (initial beam) and at the end of every
+loop pass (after every card, next to `WRITEDEBUGFILE`; the loop has no `CYCLE`), and `SPACECHARGES`
+just before and just after the kick (covers drift, quad, fringe, bend, ... in one place).
+File `TRACKDUMP.BIN`: header `XTRDUMP1`, version, 9 scalars, 9 coordinates; per record kind, seq,
+NCARD, NTYPE, SC step in the card, NORAYS, NGOOD, then P0 PHI0 RFPHI WC FREQ MASS CHARGE TIME TOTLEN
+and `CORD(1:9,1:NORAYS)` as real*8, all rows (dead ones keep `CORD(7)` = card of loss).
+Opt-in: `XTRAVEL_DUMP` containing `ELEM` and/or `SC`; `XTRAVEL_DUMP_CARDS=first:last`.
+`d452ecc+dump` is now built with 0002 + 0003 (README). Reader: `xtravel.fortran.read_trackdump`
+(memory-mapped).
+
+**Checked (full DTL deck, gfortran 11.5):** plain `d452ecc`, `+dump` with dumps off, and `+dump` with
+`ELEM,SC` on cards 440-469 give bit-identical `BEAMT.DAT`, `CCDTL_in.dat` and byte-identical
+`AvgOut`/`RMSOut`/`DEADRAY`. The dump's alive rows after the last card equal `BEAMT.DAT` bit for bit;
+the initial record equals `DTL_IN.DAT`. Size: 6.4 MB per record at 89 204 particles; cards 440-469
+gave 199 records, 1.3 GB; the whole DTL with SC would be ~20 GB, so use the card filter.
+**Found:** `TIME` advances only in drifts and is never read (quirk Q7).
+**Tests:** `tests/data/dtl_first_cell.txt` (first DTL cell: SC 62.44 mA, NS = 4, drift, cavity, quad,
+CRLF) and `tests/test_trackdump.py` (2000-particle subsample): dumps do not change results; first
+and last records exact; record sequence (4 SC steps per drift and quad, P0 changes only at cavities);
+card filter gives the same records. 22 tests pass.
+
+**State:** M0.2 done. **Next:** M0.6 comparison library and report generator (per coordinate max
+abs/rel difference and ULP histogram, loss set, centroids/rms/emittances, element-by-element curves;
+it should read `TRACKDUMP.BIN` records directly). Still open: identity fingerprints on the Fedora
+machine (gfortran 16.2) vs this one.
+
 ## 2026-12-21 - bootstrap on the CERN desktop (RHEL 9, gfortran 11.5)
 
 **Machine incident.** The first `xsuite-prebuild regenerate` here ran without `-n`: 12 parallel

@@ -96,7 +96,7 @@ def _have_dump_build():
 
 needs_fortran = pytest.mark.skipif(
     not _have_dump_build() or not BEAM.exists(),
-    reason="instrumented TRAVEL build (reference/build_travel.sh with patch 0002) not available")
+    reason="instrumented TRAVEL build d452ecc+dump (README, Bootstrap) not available")
 
 
 @needs_fortran
