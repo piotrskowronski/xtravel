@@ -70,7 +70,7 @@ Deck scan (2026-12-21, `read_deck` over the LINAC3 repository and `~/cern/travel
 cards 13/21/22): no LINAC3 deck hits Q11 or Q13; four test decks in `~/cern/travel/tests/test_dtl/`
 hit Q11 (`deck_minimal.txt`, `deck_no_sc.txt`, `deck_rf_drift_only.txt`, `deck_simple.txt`: card 21
 is followed by a drift, so the first gap's phase DPHI is never used).
-LINAC4 repository (`Repository_al_oct2012`, scanned 2026-12-21 via `/mnt/boxext`): 61 decks, 47 with
+LINAC4 repository (`Model_Repository_al_oct2012`, scanned 2026-12-21 via `/mnt/boxext`): 61 decks, 47 with
 card 21, 60 with card 24: **no deck hits Q11** (every card 21 that is followed by a gap sits directly
 before it, or a later card 21 resets RFPHI first; the cards 21 after the last gap of PIMS have no gap
 after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **none gives a mesh on card

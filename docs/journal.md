@@ -15,6 +15,11 @@ Scan of the 61 LINAC4 decks (same rules as the LINAC3 scan, refined: a later car
 resets RFPHI; a card 21 with no gap after it does not count): no deck hits Q11, Q9/Q13 or Q15. Recorded
 in `travel_quirks.md` and `presentation_notes.md`.
 
+The user deleted `Repository_al_oct2012` and kept `Model_Repository_al_oct2012`. References updated;
+new `xtravel.repos.linac4_repository()` (tries `/box/Public/L4` and `/mnt/boxext/Public/L4`, override
+`XTRAVEL_LINAC4_REPO`), used by `tools/m0_deck_parser.py` and `tools/m0_coordinates.py` instead of a
+hard-coded `/box` path.
+
 **Next:** M3 (LINAC4 core), decks now reachable.
 
 ## 2026-12-21 - M2: simple MeV proton lattice, bit-identical, also as one xt.Line

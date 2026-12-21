@@ -16,12 +16,22 @@ import numpy as np
 
 from xtravel.deck import NU, SUPPORTED, DeckError, card_data, read_deck
 from xtravel.fortran import REFERENCE_DIR, fortran_deck_data
+from xtravel.repos import linac4_repository
 
 ROOT = Path(__file__).resolve().parent.parent
 HOME = Path.home()
+
+
+def _l4():
+    try:
+        return linac4_repository()
+    except FileNotFoundError:
+        return Path("/box/Public/L4/Model_Repository_al_oct2012")   # reported as missing
+
+
 SOURCES = {
     "TRAVEL tests": HOME / "cern/travel/tests",
-    "L4": Path("/box/Public/L4/Repository_al_oct2012"),
+    "L4": _l4(),
     "L3": HOME / "cern/acc-models-linac3/sections",
 }
 BEAM = HOME / "cern/travel/tests/dtl/DTL_IN.DAT"

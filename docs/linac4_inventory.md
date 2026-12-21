@@ -1,6 +1,8 @@
 # LINAC4 model: card inventory
 
-*2026-12-20, source: `/box/Public/L4/Repository_al_oct2012` (565 files, read-only)*
+*2026-12-20, source: `/box/Public/L4/Repository_al_oct2012` (565 files, read-only). Since 2026-12-21 the
+repository is `Model_Repository_al_oct2012` (identical copy; the other one was deleted), found by
+`xtravel.repos.linac4_repository()`.*
 
 Card counts come from parsing every deck that a `Run*.bat` passes to `travel.exe`. The parser
 script is kept in the session scratchpad; it will be added to `xtravel/tools/` in M0.

@@ -9,11 +9,21 @@ import numpy as np
 
 from xtravel.coords import beam_from_particles, particles_from_beam
 from xtravel.io import read_dat
+from xtravel.repos import linac4_repository
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _l4():
+    try:
+        return linac4_repository()
+    except FileNotFoundError:
+        return Path("/box/Public/L4/Model_Repository_al_oct2012")   # reported as missing
+
+
 BEAMS = {
     "Linac4 DTL input (H-)": Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT",
-    "Linac4 CCDTL input": Path("/box/Public/L4/Repository_al_oct2012/5.CCDTL/CCDTL_in.dat"),
+    "Linac4 CCDTL input": _l4() / "5.CCDTL/CCDTL_in.dat",
     "LINAC3 RFQ output (Pb29+)": Path.home() / "cern/acc-models-linac3/sections/ITM/RFQ_out29.dat",
 }
 COLS = ["x", "x'", "y", "y'", "phase", "delta", "lost", "charge", "mass"]
