@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from m1_cases import APERTURE, DRIFT, QUAD
+from m1_cases import APERTURE, CAVITY, DRIFT, QUAD, RFPHASE
 from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
 from xtravel.fortran import travel_executable
@@ -41,7 +41,10 @@ def beams(tmp_path_factory):
 CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpicked")]
          + [("1b", k, v[1], b) for k, v in QUAD.items() for b in ("dtl", "handpicked")]
          + [("1c", k, v[1], b) for k, v in APERTURE.items()
-            for b in ("dtl", "handpicked", "boundary")])
+            for b in ("dtl", "handpicked", "boundary")]
+         + [("1d", k, v[1], b) for k, v in CAVITY.items()
+            for b in ("dtl", "handpicked", "boundary")]
+         + [("1e", k, v[1], b) for k, v in RFPHASE.items() for b in ("dtl", "handpicked")])
 
 
 @needs_travel
@@ -51,7 +54,8 @@ def test_bit_identical(test, name, body, beam_name, beams, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body, f"M1 {test} {name}")
     cmp = run_case(deck, beams[beam_name], tmp_path / "trv")
     assert cmp.passes(max_ulp=0), (cmp.max_ulp, cmp.missing_in_test, cmp.missing_in_ref,
-                                   cmp.loss_sets_equal, cmp.dead_rows_identical)
+                                   cmp.loss_sets_equal, cmp.dead_rows_identical,
+                                   cmp.max_scalar_ulp)
     assert len(cmp.steps) == len(read_deck(deck).cards) + 1
 
 

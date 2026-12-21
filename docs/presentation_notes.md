@@ -99,3 +99,19 @@ every SC kick (53 snapshots).
   (Q9); apertures are checked only at element entry and exit; a lost particle's CORD(7) is the
   physical-element counter, not the card number; a NaN particle is never lost (Q10).
 
+## Bit-exact RF gap and RF phase tracking (M1 1d, 1e)
+
+*Details: `physics/card21_22_cavity.md`, `validation/m1_1d_cavity/`, `validation/m1_1e_rfphase/`.*
+
+* `CavityTrv` reproduces TRAVEL's buncher gap **to 0 ULP**, together with P0, the RF phase RFPHI and
+  the mean energy WC after every card, including the first 4 DTL gaps with RF phase tracking, phase
+  wrapping, stopped particles and NaN propagation. The earlier Python port agreed only to ~1e-4 on a
+  single cavity.
+* **Last bits can hide in beam-level quantities:** summing WC with numpy's pairwise `np.sum` instead of
+  TRAVEL's left-to-right loop leaves every particle at 0 ULP but WC 17 ULP off. Only comparing the
+  scalars caught it. The momentum written as sqrt(W^2 + 2mW) instead of sqrt(W(2m + W)) changes dp of
+  12 % of the particles by up to 850 000 ULP (dp is a small difference of large numbers).
+* TRAVEL pitfalls found (`travel_quirks.md`): card 21 must come directly before the first gap or the
+  gap's phase is ignored (Q11); one NaN particle turns the whole run into NaN through WC (Q12); a one-shot
+  aperture before a gap does nothing (Q13).
+

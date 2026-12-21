@@ -2,6 +2,29 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - M1 tests 1d/1e: CavityTrv and RF phase tracking, 0 ULP
+
+**Elements.** `xtravel/beam_elements/cavity_trv.py`: `TrvState` (RFPH, RFPHI, WC), `CavityTrv`
+(collective: synchronous particle and RF phase in Python, IEEE-safe; per-particle kernel
+`CavityTrvKick`, `elements_src/cavity_trv.h`; raw `_p0c` write), `RFPhaseTrv` (RFPHASE per section),
+`AvgOutTrv` (WC, sequential sum), `RFSwitchTrv` (card 21). Kill helper moved to
+`headers/trv_particles.h` (shared with ApertureTrv). `xtravel.lattice`: cards 21, 22; WC after every
+physical card and before the first; RFPHASE in drifts/quads; card 22 ends a one-shot aperture.
+`docs/physics/card21_22_cavity.md`; D18; quirks Q11-Q14; Q2 reproduced.
+
+**Found on the way.** `Particles.p0c[:] = v` is not a raw write (update_p0c skips lost particles and NaN):
+the first NaN test kept the old P0. Fortran's SQRT(-x), COS(inf), x/0 give NaN/inf where Python raises:
+wrappers. gfortran INT(NaN/inf/huge) = -2^31 (checked with a test program): `fortran_int`.
+
+**Compare.** `passes(max_ulp=0)` requires P0, RFPHI, WC at 0 ULP (`max_scalar_ulp`); the reports have a column
+for it. Mutation checks: pairwise WC sum -> WC 17 ULP, particles 0 ULP (caught only by the scalar check);
+AMOMENT as sqrt(W^2+2mW) -> dp 12.3 % of particles, up to 853 749 ULP.
+
+**Result** (`docs/validation/m1_1d_cavity/`, `m1_1e_rfphase/`): 1d 6 decks x 3 beams, 1e 5 decks x 2 beams,
+all 0 ULP with identical scalars, loss sets and dead rows: **PASS**. All M1 reports regenerated: 72 cases PASS.
+
+**Next:** M1 tests 1f/1g, space charge (card 24) in drift and quadrupole, criterion D14.
+
 ## 2026-12-21 - M1 test 1c: ApertureTrv, identical losses
 
 **Element.** `xtravel.ApertureTrv` (`beam_elements/aperture_trv.py`, kernel

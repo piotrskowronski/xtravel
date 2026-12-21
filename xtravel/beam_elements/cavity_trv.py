@@ -1,0 +1,230 @@
+# copyright ################################# #
+# This file is part of the Xtravel package.   #
+# Licensed under the Apache License 2.0.      #
+# ########################################### #
+"""Card 22 (buncher cavity) and TRAVEL's beam-level RF state (card 21, RFPHI, WC).
+
+TRAVEL keeps P0, RFPHI (RF phase tracking, card 21) and WC (mean kinetic energy, AVGOUTPUT
+after every physical element) as global state; the cavity reads all three. Here:
+
+* ``TrvState``: RFPH, RFPHI, WC and the beam constants (MASS, CHARGE, FREQ) of one tracking.
+* ``CavityTrv``: collective element. Computes CAVITY's synchronous quantities in Python with
+  TRAVEL's order of operations (Python floats are IEEE doubles; math.* is the same libm the
+  Fortran calls), runs the per-particle kernel ``CavityTrvKick``, then sets P0 = NEWP0 for
+  every particle.
+* ``RFPhaseTrv``: RFPHASE(DLEN) for each section of a drift or quadrupole (RFPHI only).
+* ``AvgOutTrv``: AVGOUTPUT's WC after every physical element.
+* ``RFSwitchTrv``: card 21.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+import xobjects as xo
+import xtrack as xt
+
+from ..constants import CLIGHT, TWOPI
+
+
+@dataclass
+class TrvState:
+    mass: float                # REFVALUES MASS [GeV]
+    charge: float              # REFVALUES CHARGE
+    freq: float                # PARAMS FREQ [Hz]
+    rfph: float = 0.0          # RFVALUES_MOD RFPH (card 21)
+    rfphi: float = 0.0         # RFVALUES_MOD RFPHI [rad]
+    wc: float = 0.0            # CENTERVALUES_MOD WC [GeV]
+
+    @property
+    def wavel(self) -> float:
+        # RayRun: WAVEL = CLIGHT / FREQ, or 0 if FREQ == 0 (TRAVEL_RAYRUN overrides TravMain)
+        return CLIGHT / self.freq if self.freq != 0 else 0.0
+
+
+# IEEE semantics for the scalar arithmetic, as in the Fortran: NaN or +-inf instead of Python
+# exceptions (math.sqrt(-1), math.cos(inf), x / 0.0). sqrt, cos, sin are libm's, as gfortran's.
+def _sqrt(x):
+    return math.sqrt(x) if x >= 0 else (x if math.isnan(x) else math.nan)
+
+
+def _cos(x):
+    return math.cos(x) if math.isfinite(x) else math.nan
+
+
+def _sin(x):
+    return math.sin(x) if math.isfinite(x) else math.nan
+
+
+def _div(a, b):
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return float(np.float64(a) / np.float64(b))
+
+
+def fortran_int(v: float) -> int:
+    """gfortran's INT() to a default (4-byte) INTEGER on x86-64: truncation toward zero;
+    NaN, infinities and values out of range give -2**31 (cvttsd2si), checked with gfortran
+    11.5 at -O2."""
+    if not math.isfinite(v):
+        return -2**31
+    i = int(v)
+    return i if -2**31 <= i < 2**31 else -2**31
+
+
+def _p0(particles) -> float:
+    return float(particles._context.nparray_from_context_array(particles.p0c)[0])
+
+
+def _alive_sorted(particles, name):
+    """``name`` of the alive particles in TRAVEL's row order (INDX: ascending particle_id)."""
+    ctx = particles._context
+    get = lambda n: np.asarray(ctx.nparray_from_context_array(getattr(particles, n)))
+    order = np.argsort(get("particle_id"), kind="stable")
+    alive = get("state")[order] > 0
+    return get(name)[order][alive]
+
+
+class CavityTrvKick(xt.BeamElement):
+    """Per-particle part of TRAVEL's CAVITY (loop RAYCALC22); use through ``CavityTrv``."""
+
+    _xofields = {
+        'newp0': xo.Float64,
+        'gvolt': xo.Float64,
+        'harm': xo.Int64,
+        'phase_offset': xo.Float64,
+        'beta0': xo.Float64,
+        'cay2': xo.Float64,
+        'twopie0t': xo.Float64,
+        'nelm': xo.Int64,
+    }
+
+    isthick = False
+    behaves_like_drift = False
+    allow_loss_refinement = False
+    has_backtrack = False
+    allow_rot_and_shift = False
+    allow_kernel_compilation = True      # see DriftTrv (D15)
+
+    _extra_c_sources = [
+        '#include "xtravel/beam_elements/elements_src/cavity_trv.h"',
+    ]
+
+
+class CavityTrv:
+    """TRAVEL card 22, thin buncher gap (SUBROUTINE CAVITY), bit-exact port (D10).
+
+    volt [V], dphi [rad], harm, e0ltp as RdDeck stores them; ``state`` is shared with the
+    other elements of the same tracking; ``nelm`` is the physical-element number (loss flag).
+    """
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, volt, dphi, harm, e0ltp, state: TrvState, nelm: int):
+        self.volt, self.dphi, self.harm, self.e0ltp = float(volt), float(dphi), int(harm), float(e0ltp)
+        self.state, self.nelm = state, int(nelm)
+        self._kick = None
+        self.last = {}               # synchronous quantities of the last call (for reports)
+
+    def track(self, particles):
+        st = self.state
+        if len(_alive_sorted(particles, "x")) <= 0:          # IF (NGOOD <= 0) RETURN
+            return
+        p0, mass, charge = _p0(particles), st.mass, st.charge
+        beta0 = _div(p0, _sqrt(p0 * p0 + mass * mass))          # BETA0
+        bg0 = _div(p0, mass)                                       # BG0
+        gamma0 = _sqrt(bg0 * bg0 + 1.0)                    # GAMMA0
+        wsync = mass * (gamma0 - 1.0)                          # WSYNC
+        gvolt = self.volt * 1.0e-9                             # GVOLT = VOLT * 1.D-9
+
+        if st.rfph != 0 and st.rfphi == 0:                     # first cavity after card 21
+            st.rfphi = self.dphi
+        elif st.rfph != 0:
+            wc = st.wc
+            betaa = _div(_sqrt(wc * wc + 2 * wc * mass), wc + mass)   # BETAAA from WC
+            gammaa = _div(1.0, _sqrt(1 - beta0 * beta0))                    # from BETA0 (Q2)
+            rfphi = st.rfphi - TWOPI * st.rfph                           # RFPHI - TWOPI*RFPH
+            # 1000 * MASS * BETAA**2 * GAMMAA * GAMMAA**2
+            denom = 1000.0 * mass * (betaa * betaa) * gammaa * (gammaa * gammaa)
+            rfphi = rfphi + _div(self.e0ltp * _sin(rfphi), denom)
+            rfphi = rfphi - TWOPI * float(fortran_int(_div(rfphi, TWOPI)))    # INT(RFPHI / TWOPI)
+            st.rfphi = rfphi
+        alpha = st.rfphi if st.rfph != 0 else self.dphi
+
+        newsync = wsync + charge * gvolt * _cos(alpha)     # NEWSYNC
+        newgamma0 = _div(newsync, mass) + 1.0
+        newbg0 = _sqrt(newgamma0 * newgamma0 - 1.0)
+        newp0 = newbg0 * mass                                  # NEWP0
+        bl0 = beta0 * st.wavel                                 # BL0 = BETA0 * WAVEL
+        harm = float(self.harm)
+        e0t = _div(harm * gvolt, bl0)                               # E0T = HARM * GVOLT / BL0
+        twopie0t = TWOPI * e0t
+        t = _div(harm * TWOPI, bl0)
+        cay2 = t * t                                           # (HARM * TWOPI / BL0)**2
+
+        kick = CavityTrvKick(newp0=newp0, gvolt=gvolt, harm=self.harm,
+                             phase_offset=alpha if st.rfph != 0 else self.dphi,
+                             beta0=beta0, cay2=cay2, twopie0t=twopie0t, nelm=self.nelm,
+                             _context=particles._context)
+        kick.track(particles)
+        # P0 = NEWP0, raw, for every row: Particles.p0c[:] = ... would go through update_p0c,
+        # which skips lost particles and NaN values and recomputes beta0/gamma0
+        particles._p0c[:] = newp0
+        self.last = dict(p0_in=p0, newp0=newp0, alpha=alpha, rfphi=st.rfphi)
+
+
+class RFPhaseTrv:
+    """RFPHASE(DLEN) called once per section (``n`` sections of length ``dlen``) of a drift or
+    quadrupole while RFPH /= 0: RFPHI = RFPHI + TWOPI*FREQ*DELTAZ/(BETA0*CLIGHT)."""
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, dlen: float, n: int, state: TrvState):
+        self.dlen, self.n, self.state = float(dlen), int(n), state
+
+    def track(self, particles):
+        st = self.state
+        p0 = _p0(particles)
+        beta0 = _div(p0, _sqrt(p0 * p0 + st.mass * st.mass))
+        deltaphi = _div(TWOPI * st.freq * self.dlen, beta0 * CLIGHT)
+        for _ in range(self.n):
+            st.rfphi = st.rfphi + deltaphi
+
+
+class AvgOutTrv:
+    """WC of AVGOUTPUT: sum of ENERGY(NR) over INDX in order, divided by NGOOD (0 if none)."""
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, state: TrvState):
+        self.state = state
+
+    def track(self, particles):
+        p0 = _p0(particles)
+        dp = _alive_sorted(particles, "delta")
+        m = _alive_sorted(particles, "chi")
+        if len(dp) == 0:
+            self.state.wc = 0.0
+            return
+        p1 = p0 * (1.0 + dp)
+        with np.errstate(all="ignore"):
+            energy = np.sqrt(m * m + p1 * p1) - m              # ENERGY(NR), element-wise
+        total = float(np.add.accumulate(energy)[-1])           # sequential, like the DO loop
+        self.state.wc = _div(total, float(len(dp)))
+
+
+class RFSwitchTrv:
+    """Card 21: RFPH = DATA(I+1); RFPHI = 0."""
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, rfph: float, state: TrvState):
+        self.rfph, self.state = float(rfph), state
+
+    def track(self, particles):
+        self.state.rfph = self.rfph
+        self.state.rfphi = 0.0

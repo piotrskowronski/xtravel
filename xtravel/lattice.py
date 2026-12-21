@@ -11,21 +11,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .beam_elements import ApertureTrv, DriftTrv, QuadrupoleTrv, twopifreq_from_freq
+from .beam_elements import (ApertureTrv, AvgOutTrv, CavityTrv, DriftTrv, QuadrupoleTrv,
+                            RFPhaseTrv, RFSwitchTrv, TrvState, twopifreq_from_freq)
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .deck import Card, Deck, card_data
 from .io import TravelBeam
 
 NO_BEAM_EFFECT = {33, 34}      # output on/off switches (AvgOut, RMSOut): no effect on the beam
-PORTED = {3, 5, 13, 15, 23} | NO_BEAM_EFFECT
-PHYSICAL = {3, 5}              # ported cards for which ISPHYSICAL (Nu.f90) is true
+PORTED = {3, 5, 13, 15, 21, 22, 23} | NO_BEAM_EFFECT
+PHYSICAL = {3, 5, 22}          # ported cards for which ISPHYSICAL (Nu.f90) is true
 
 
 @dataclass
 class CardEntry:
     card: Card
     elements: list             # *Trv elements tracked for this card, in order (empty: state only)
+    state: TrvState            # TRAVEL's beam-level state (RFPH, RFPHI, WC), shared by the deck
 
 
 class _ApertureState:
@@ -62,19 +64,26 @@ class _ApertureState:
         """RayRun for a physical card: IF (CAP) APPLYAPERTURE; body; IF (CAP) APPLYAPERTURE,
         then (OPTIONS block) IF (CAP .AND. .NOT. KEEPAP) CAP = .FALSE."""
         if not self.cap:
-            return [body]
-        out = [ApertureTrv.from_qap(self.qap, nelm), body, ApertureTrv.from_qap(self.qap, nelm)]
-        if not self.keepap:
-            self.cap = False
+            return list(body)
+        out = [ApertureTrv.from_qap(self.qap, nelm), *body, ApertureTrv.from_qap(self.qap, nelm)]
+        self.end_physical()
         return out
+
+    def end_physical(self):
+        """OPTIONS block after every physical card (also the cavity, which applies no aperture)."""
+        if self.cap and not self.keepap:
+            self.cap = False
 
 
 def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     ns = 1                                     # TravMain: NSI = 1
     nelm = 0                                   # POSITION_MOD: physical elements so far
+    rfph = 0.0                                 # RFVALUES_MOD RFPH, known from the card order
     twopifreq = twopifreq_from_freq(beam.freq)
+    state = TrvState(mass=beam.mass, charge=beam.charge, freq=beam.freq)
     aper = _ApertureState()
     entries = []
+    add = lambda card, els: entries.append(CardEntry(card, els, state))
     for card in deck.cards:
         t = card.ntype
         if t not in PORTED:
@@ -87,38 +96,55 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             ns = int(data[1])                  # RayRun: NS = DATA(I+1) (INTEGER)
             if ns < 1:
                 raise ValueError(f"card {card.index}: NS = {ns}")
-            entries.append(CardEntry(card, []))
+            add(card, [])
         elif t == 13:
             aper.card13(data)
-            entries.append(CardEntry(card, []))
+            add(card, [])
         elif t == 15:
             aper.card15(card, data)
-            entries.append(CardEntry(card, []))
-        elif t == 3:
-            # RayRun shortens FLL next to quadrupoles with fringe fields; fringes are out of
-            # scope (X2) and refused at card 5, so FLL is the card value.
-            body = DriftTrv(length=float(data[1]), ns=ns, twopifreq=twopifreq)
-            entries.append(CardEntry(card, aper.wrap(body, nelm)))
-        elif t == 5:
-            # data: FLL [m], BSTRENGTH [T], PAPER [m], entry flag, entry steps, exit flag, steps
-            if data[4] != 0 or data[6] != 0:
-                raise NotImplementedError(
-                    f"card {card.index}: quadrupole fringe fields are out of scope (X2)")
-            body = QuadrupoleTrv(length=float(data[1]), bstrength=float(data[2]),
-                                 raper=float(data[3]), ns=ns, twopifreq=twopifreq)
-            entries.append(CardEntry(card, aper.wrap(body, nelm)))
+            add(card, [])
+        elif t == 21:
+            rfph = float(data[1])              # RFPH = DATA(I+1); RFPHI = 0
+            add(card, [RFSwitchTrv(rfph, state)])
+        elif t in (3, 5):
+            length = float(data[1])
+            if t == 3:
+                # RayRun shortens FLL next to quadrupoles with fringe fields; fringes are out
+                # of scope (X2) and refused at card 5, so FLL is the card value.
+                body = [DriftTrv(length=length, ns=ns, twopifreq=twopifreq)]
+            else:
+                # data: FLL [m], BSTRENGTH [T], PAPER [m], entry flag, steps, exit flag, steps
+                if data[4] != 0 or data[6] != 0:
+                    raise NotImplementedError(
+                        f"card {card.index}: quadrupole fringe fields are out of scope (X2)")
+                body = [QuadrupoleTrv(length=length, bstrength=float(data[2]),
+                                      raper=float(data[3]), ns=ns, twopifreq=twopifreq)]
+            if rfph != 0:                      # RFPHASE(D2) between the halves of each section
+                body.append(RFPhaseTrv(length / ns, ns, state))
+            add(card, aper.wrap(body, nelm) + [AvgOutTrv(state)])
+        elif t == 22:
+            # VOLT [V], DPHI [rad], HARM, E0LTP; no aperture (RayRun card 22), MULTVOLT needs
+            # card 99, which is not ported
+            cav = CavityTrv(volt=data[1], dphi=data[2], harm=int(data[3]), e0ltp=data[4],
+                            state=state, nelm=nelm)
+            aper.end_physical()
+            add(card, [cav, AvgOutTrv(state)])
         else:
-            entries.append(CardEntry(card, []))
+            add(card, [])
     return entries
 
 
 def track_cards(entries: list[CardEntry], particles, template: TravelBeam) -> list[Snapshot]:
     """Track ``particles`` (TRAVEL frame) card by card; snapshot the initial beam and the beam
     after every card, keyed (ncard, kind, 0) with kind 0 = initial, 1 = after card."""
+    state = entries[0].state if entries else TrvState(template.mass, template.charge,
+                                                      template.freq)
+
     def snap(key, ntype):
         b = beam_from_particles(particles, template)
-        return Snapshot(key, b.cord, {"p0": b.p0}, ntype)
+        return Snapshot(key, b.cord, {"p0": b.p0, "rfphi": state.rfphi, "wc": state.wc}, ntype)
 
+    AvgOutTrv(state).track(particles)          # TravMain: ADJOURNINDX; AVGOUTPUT
     snaps = [snap((0, 0, 0), 0)]
     for e in entries:
         for el in e.elements:

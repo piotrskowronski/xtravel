@@ -4,16 +4,16 @@
 
 Criterion (D10): 0 ULP in every coordinate (and charge state, mass) of every particle after every card, identical loss set, same snapshots. Input beams go through `flag_dead` (TRAVEL's FLAGDEAD on input).
 
-Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) must be bit-identical too.
+Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) and the beam scalars P0, RFPHI and WC must be bit-identical too.
 
-| deck | beam | snapshots | max ULP | loss set | alive/total | result | details |
-|---|---|---|---|---|---|---|---|
-| drift 0.5 m, NS = 1 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [ns1_dtl](ns1_dtl/report.md) |
-| drift 0.5 m, NS = 4 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [ns4_dtl](ns4_dtl/report.md) |
-| 4 drifts (0.1, 0.37, 1.234, 0.0071 m), NS = 1 (default), 4, 4, 3, output card between | Linac4 DTL input, 89 204 particles | 8 | 0 | identical | 89204/89204 | **PASS** | [chain_dtl](chain_dtl/report.md) |
-| drift 0.5 m, NS = 1 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [ns1_handpicked](ns1_handpicked/report.md) |
-| drift 0.5 m, NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [ns4_handpicked](ns4_handpicked/report.md) |
-| 4 drifts (0.1, 0.37, 1.234, 0.0071 m), NS = 1 (default), 4, 4, 3, output card between | 23 hand-picked particles (`xtravel.beams`) | 8 | 0 | identical | 21/23 | **PASS** | [chain_handpicked](chain_handpicked/report.md) |
+| deck | beam | snapshots | max ULP | P0/RFPHI/WC max ULP | loss set | alive/total | result | details |
+|---|---|---|---|---|---|---|---|---|
+| drift 0.5 m, NS = 1 | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [ns1_dtl](ns1_dtl/report.md) |
+| drift 0.5 m, NS = 4 | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [ns4_dtl](ns4_dtl/report.md) |
+| 4 drifts (0.1, 0.37, 1.234, 0.0071 m), NS = 1 (default), 4, 4, 3, output card between | Linac4 DTL input, 89 204 particles | 8 | 0 | 0 | identical | 89204/89204 | **PASS** | [chain_dtl](chain_dtl/report.md) |
+| drift 0.5 m, NS = 1 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [ns1_handpicked](ns1_handpicked/report.md) |
+| drift 0.5 m, NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [ns4_handpicked](ns4_handpicked/report.md) |
+| 4 drifts (0.1, 0.37, 1.234, 0.0071 m), NS = 1 (default), 4, 4, 3, output card between | 23 hand-picked particles (`xtravel.beams`) | 8 | 0 | 0 | identical | 21/23 | **PASS** | [chain_handpicked](chain_handpicked/report.md) |
 
 Overall: **PASS**
 

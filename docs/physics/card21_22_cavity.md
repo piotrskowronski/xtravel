@@ -1,0 +1,74 @@
+# Cards 21 and 22 - buncher cavity and RF phase tracking (`CavityTrv`)
+
+Port of TRAVEL's `SUBROUTINE CAVITY` (`src/Cavity.f90`), `RFPHASE` (`src/RFPhase.f90`), the
+WC part of `AVGOUTPUT` (`src/AvgOut.f90`) and RayRun cards 21 and 22, commit `d452ecc`.
+Code: `xtravel/beam_elements/cavity_trv.py` (Python: synchronous particle and beam state),
+`elements_src/cavity_trv.h` (C: per-particle loop). Validation: `docs/validation/m1_1d_cavity/`,
+`docs/validation/m1_1e_rfphase/` (0 ULP, M1 tests 1d and 1e).
+
+## Beam-level state
+
+The cavity reads three global quantities that other parts of TRAVEL change:
+
+| TRAVEL | changed by | xtravel |
+|---|---|---|
+| `P0` (REFVALUES_MOD) | every cavity: `P0 = NEWP0` | `particles._p0c` (all rows, raw write) |
+| `RFPHI`, `RFPH` (RFVALUES_MOD) | card 21 (`RFPH = DATA`, `RFPHI = 0`); each drift and quadrupole section `RFPHASE(D2)` while `RFPH /= 0`; each cavity | `TrvState.rfph`, `.rfphi` |
+| `WC` (CENTERVALUES_MOD) | `AVGOUTPUT` before the first card and after every physical card | `TrvState.wc` |
+
+`xtravel.lattice` creates one `TrvState` per tracking and adds, per card:
+card 21 -> `RFSwitchTrv`; drift/quad -> `[aperture], body, RFPhaseTrv (if RFPH /= 0), [aperture],
+AvgOutTrv`; card 22 -> `CavityTrv, AvgOutTrv`. The snapshots carry P0, RFPHI and WC, and a
+bit-exact comparison (`passes(max_ulp=0)`) requires them to be identical to TRAVEL's dump.
+
+* `RFPHASE(DLEN)`: `RFPHI = RFPHI + TWOPI*FREQ*DLEN / (BETA0*CLIGHT)`, BETA0 from P0, once per
+  section (between the two halves; the order relative to the particle push does not matter,
+  RFPHI does not touch particles).
+* `WC = (sum of ENERGY(NR) over alive particles, in row order) / NGOOD`, ENERGY =
+  `SQRT(CORD(9)**2 + P1**2) - CORD(9)`. The sum must be sequential
+  (`np.add.accumulate`); numpy's pairwise `np.sum` changes WC by up to 17 ULP on the DTL beam.
+
+## CAVITY: the synchronous particle (Python, `CavityTrv.track`)
+
+```
+IF (NGOOD <= 0) RETURN                      ! P0 unchanged if nothing is alive
+BETA0 = P0/SQRT(P0**2+MASS**2); BG0 = P0/MASS; GAMMA0 = SQRT(BG0**2+1); WSYNC = MASS*(GAMMA0-1)
+GVOLT = VOLT*1.D-9
+IF (RFPH /= 0 .AND. RFPHI == 0)  RFPHI = DPHI          ! "first" cavity after card 21
+ELSE IF (RFPH /= 0):
+   BETAA = SQRT(WC**2 + 2*WC*MASS)/(WC+MASS); GAMMAA = 1/SQRT(1-BETA0**2)       (Q2)
+   RFPHI = RFPHI - TWOPI*RFPH
+   RFPHI = RFPHI + E0LTP*SIN(RFPHI) / (1000*MASS*BETAA**2*GAMMAA*GAMMAA**2)
+   RFPHI = RFPHI - TWOPI*INT(RFPHI/TWOPI)
+ALPHA = RFPHI (RFPH /= 0) or DPHI
+NEWSYNC = WSYNC + CHARGE*GVOLT*COS(ALPHA); NEWGAMMA0 = NEWSYNC/MASS + 1
+NEWBG0 = SQRT(NEWGAMMA0**2 - 1); NEWP0 = NEWBG0*MASS
+BL0 = BETA0*WAVEL; E0T = HARM*GVOLT/BL0; TWOPIE0T = TWOPI*E0T; CAY2 = (HARM*TWOPI/BL0)**2
+```
+
+Python floats are IEEE doubles and `math.cos/sin/sqrt` are the libm functions gfortran calls;
+the order of operations is the Fortran one. Fortran does not trap: `SQRT` of a negative number,
+`COS(inf)` and division by zero give NaN/inf, which the Python wrappers `_sqrt`, `_cos`, `_sin`,
+`_div` reproduce instead of raising. `INT()` is emulated as gfortran does it on x86-64
+(`fortran_int`: truncation; NaN, inf and out-of-range values give -2^31, checked with gfortran).
+
+## CAVITY: the particles (C, `CavityTrvKick`, loop RAYCALC22)
+
+Per alive particle, with the old P0 still in `p0c`:
+`P1 = P0(1+dp)`, `W1 = ENERGY`, `BG = P1/M1`, `BGX = BG x'`, `BGY = BG y'`,
+`ALPHA = HARM*phi + (RFPHI or DPHI)`, `ARG = 0.25 CAY2 (x^2+y^2)`,
+`XI0 = 1 + ARG(1 + ARG(0.25 + ARG/36))`, `DW = Q GVOLT COS(ALPHA) XI0`, `WF = W1 + DW`;
+`WF <= 0`: KILLPARTICLE ('STOPPED IN BUNCHER CAVITY', CORD(7) = NELM); otherwise
+`BGF = SQRT(WFM(2+WFM))`, `BETAV` from `W1 + DW/2`, `CON = TWOPIE0T Q/M1`,
+`XI1OKR = 0.5 + ARG(0.25 + ARG/24)`, `DEL = -CON SIN(ALPHA) XI1OKR (1 - BETAV BETA0)/BETAV`,
+`x' = (BGX + DEL x)/BGF`, `y' = (BGY + DEL y)/BGF`, `P1 = SQRT(WF(2 M1 + WF))` (AMOMENT),
+`dp = (P1 - NEWP0)/NEWP0`. Then `P0 = NEWP0`. Position and phase do not change (thin gap).
+
+Writing `P1 = SQRT(WF**2 + 2 M1 WF)` instead (algebraically equal) changes dp of 12.3 % of the
+DTL particles by up to 853 749 ULP: dp is a difference of nearly equal numbers.
+
+## Interaction with apertures and output
+
+Card 22 applies no aperture (RayRun calls no APPLYAPERTURE there) but is a physical card, so
+RayRun's OPTIONS block still switches a one-shot aperture (`13 1`) off: the cavity "uses up" the
+aperture (test `aperture_consumed`). MULTVOLT (card 99) is not ported (card refused).

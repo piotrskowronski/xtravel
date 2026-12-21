@@ -4,24 +4,24 @@
 
 Criterion (D10): 0 ULP in every coordinate (and charge state, mass) of every particle after every card, identical loss set, same snapshots. Input beams go through `flag_dead` (TRAVEL's FLAGDEAD on input).
 
-Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) must be bit-identical too.
+Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) and the beam scalars P0, RFPHI and WC must be bit-identical too.
 
-| deck | beam | snapshots | max ULP | loss set | alive/total | result | details |
-|---|---|---|---|---|---|---|---|
-| quad 45 mm, +31.4 T/m, NS = 1 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [qpos_ns1_dtl](qpos_ns1_dtl/report.md) |
-| quad 45 mm, +31.4 T/m, NS = 4 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [qpos_ns4_dtl](qpos_ns4_dtl/report.md) |
-| quad 45 mm, -53.1 T/m, NS = 1 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [qneg_ns1_dtl](qneg_ns1_dtl/report.md) |
-| quad 45 mm, -53.1 T/m, NS = 4 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [qneg_ns4_dtl](qneg_ns4_dtl/report.md) |
-| weak quad 1e-4 T/m (FOCUS Taylor branch, |K2| < 0.001), NS = 4 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [qweak_dtl](qweak_dtl/report.md) |
-| quad with zero field (FOCUS K2 = 0 branch), NS = 2 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [qzero_dtl](qzero_dtl/report.md) |
-| drift-quad-drift-quad-drift-quad, first DTL cells without cavities, NS = 4, then 1 | Linac4 DTL input, 89 204 particles | 9 | 0 | identical | 89204/89204 | **PASS** | [cell_dtl](cell_dtl/report.md) |
-| quad 45 mm, +31.4 T/m, NS = 1 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [qpos_ns1_handpicked](qpos_ns1_handpicked/report.md) |
-| quad 45 mm, +31.4 T/m, NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [qpos_ns4_handpicked](qpos_ns4_handpicked/report.md) |
-| quad 45 mm, -53.1 T/m, NS = 1 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [qneg_ns1_handpicked](qneg_ns1_handpicked/report.md) |
-| quad 45 mm, -53.1 T/m, NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [qneg_ns4_handpicked](qneg_ns4_handpicked/report.md) |
-| weak quad 1e-4 T/m (FOCUS Taylor branch, |K2| < 0.001), NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [qweak_handpicked](qweak_handpicked/report.md) |
-| quad with zero field (FOCUS K2 = 0 branch), NS = 2 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [qzero_handpicked](qzero_handpicked/report.md) |
-| drift-quad-drift-quad-drift-quad, first DTL cells without cavities, NS = 4, then 1 | 23 hand-picked particles (`xtravel.beams`) | 9 | 0 | identical | 21/23 | **PASS** | [cell_handpicked](cell_handpicked/report.md) |
+| deck | beam | snapshots | max ULP | P0/RFPHI/WC max ULP | loss set | alive/total | result | details |
+|---|---|---|---|---|---|---|---|---|
+| quad 45 mm, +31.4 T/m, NS = 1 | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [qpos_ns1_dtl](qpos_ns1_dtl/report.md) |
+| quad 45 mm, +31.4 T/m, NS = 4 | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [qpos_ns4_dtl](qpos_ns4_dtl/report.md) |
+| quad 45 mm, -53.1 T/m, NS = 1 | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [qneg_ns1_dtl](qneg_ns1_dtl/report.md) |
+| quad 45 mm, -53.1 T/m, NS = 4 | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [qneg_ns4_dtl](qneg_ns4_dtl/report.md) |
+| weak quad 1e-4 T/m (FOCUS Taylor branch, |K2| < 0.001), NS = 4 | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [qweak_dtl](qweak_dtl/report.md) |
+| quad with zero field (FOCUS K2 = 0 branch), NS = 2 | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [qzero_dtl](qzero_dtl/report.md) |
+| drift-quad-drift-quad-drift-quad, first DTL cells without cavities, NS = 4, then 1 | Linac4 DTL input, 89 204 particles | 9 | 0 | 0 | identical | 89204/89204 | **PASS** | [cell_dtl](cell_dtl/report.md) |
+| quad 45 mm, +31.4 T/m, NS = 1 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [qpos_ns1_handpicked](qpos_ns1_handpicked/report.md) |
+| quad 45 mm, +31.4 T/m, NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [qpos_ns4_handpicked](qpos_ns4_handpicked/report.md) |
+| quad 45 mm, -53.1 T/m, NS = 1 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [qneg_ns1_handpicked](qneg_ns1_handpicked/report.md) |
+| quad 45 mm, -53.1 T/m, NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [qneg_ns4_handpicked](qneg_ns4_handpicked/report.md) |
+| weak quad 1e-4 T/m (FOCUS Taylor branch, |K2| < 0.001), NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [qweak_handpicked](qweak_handpicked/report.md) |
+| quad with zero field (FOCUS K2 = 0 branch), NS = 2 | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [qzero_handpicked](qzero_handpicked/report.md) |
+| drift-quad-drift-quad-drift-quad, first DTL cells without cavities, NS = 4, then 1 | 23 hand-picked particles (`xtravel.beams`) | 9 | 0 | 0 | identical | 21/23 | **PASS** | [cell_handpicked](cell_handpicked/report.md) |
 
 Overall: **PASS**
 

@@ -17,20 +17,7 @@
 
 #include <math.h>
 #include "xtravel/headers/trv_common.h"
-
-#define XTRAVEL_LOST_TRV (-380)   // xtravel.coords.LOST_TRV
-
-
-GPUFUN
-void ApertureTrv_kill(LocalParticle* part, int64_t const nelm){
-    LocalParticle_set_px(part, 0.0);       // CORD(2,NR) = 0.0D0
-    LocalParticle_set_py(part, 0.0);       // CORD(4,NR) = 0.0D0
-    LocalParticle_set_zeta(part, 0.0);     // CORD(5,NR) = 0.0D0
-    LocalParticle_set_delta(part, -1.0);   // CORD(6,NR) = -1.0D0
-    LocalParticle_set_state(part, XTRAVEL_LOST_TRV);   // CORD(7,NR) = NELM
-    LocalParticle_set_at_element(part, nelm);
-}
-
+#include "xtravel/headers/trv_particles.h"
 
 GPUFUN
 void ApertureTrv_track_local_particle(ApertureTrvData el, LocalParticle* part0){
@@ -60,7 +47,7 @@ void ApertureTrv_track_local_particle(ApertureTrvData el, LocalParticle* part0){
             if (!lost && w > 0 && fabs(x) > w) lost = 1;
             // horizontal slit: ABS(CORD(3,NR)) > H
             if (!lost && h > 0 && fabs(y) > h) lost = 1;
-            if (lost) ApertureTrv_kill(part, nelm);
+            if (lost) TrvParticle_kill(part, nelm);
         }
     END_PER_PARTICLE_BLOCK;
 }

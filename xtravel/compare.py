@@ -268,6 +268,12 @@ class RunComparison:
         return all(s.loss_set_equal for s in self.steps)
 
     @property
+    def max_scalar_ulp(self) -> int:
+        """Largest ULP distance of the beam scalars (P0, RFPHI, WC) over all snapshots where
+        both sides have them."""
+        return max((u for st in self.steps for (_, _, u) in st.scalars.values()), default=0)
+
+    @property
     def dead_rows_identical(self) -> bool:
         """Lost particles: every CORD value (TRAVEL resets x', y', phase, dp on a loss)
         bit-identical, at every snapshot."""
@@ -283,6 +289,7 @@ class RunComparison:
         ok = self.loss_sets_equal and not self.missing_in_test and not self.missing_in_ref
         if max_ulp is not None:
             ok &= self.max_ulp <= max_ulp
+            ok &= self.max_scalar_ulp <= max_ulp
         if max_ulp == 0:
             ok &= self.dead_rows_identical
         if max_rel is not None:
@@ -557,6 +564,7 @@ def write_report(cmp: RunComparison, outdir: Path | str, title: str, description
           f"{cmp.n_out} particle-coordinate values outside over all snapshots; worst excess "
           f"{cmp.max_excess:.3g} (<= 1 is within)",
           f"- Loss sets identical at every snapshot: {'yes' if cmp.loss_sets_equal else '**no**'}",
+          f"- Beam scalars (P0, RFPHI, WC), max ULP over all snapshots: {cmp.max_scalar_ulp}",
           f"- Lost particles' rows bit-identical at every snapshot: "
           f"{'yes' if cmp.dead_rows_identical else '**no**'}",
           f"- Particles: {last.n}; alive at the end: reference {last.n_alive_ref}, "

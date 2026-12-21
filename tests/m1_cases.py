@@ -50,3 +50,53 @@ APERTURE = {
                   '3 0.5 "d3";\n13 1;\n15 0.2;\n3 0.1 "d4";\n3 0.5 "d5";'),
     "no_shape": ("aperture on without any card 15: no effect", '13 1 1;\n3 0.5 "d1";'),
 }
+
+
+def cav(mv, deg, harm=1, e0ltp=-8.55058179645806E-02, label="cav"):
+    return f'22 {mv} {deg} {harm} {e0ltp} "{label}";'
+
+
+# first DTL cells (tests/dtl/DTL.txt, cards 9-20), cavities with their E0LT'
+_DTL_CELLS = ('23 4;\n3 0.034315 "d1";\n21 1;\n' + cav(-0.160165, -35, label="c1")
+              + '\n3 0.012095 "d2";\n' + quad(313.752) + '\n3 0.01223 "d3";\n'
+              + cav(-0.164987, -34.7, 1, -8.54262832460478E-02, "c2")
+              + '\n3 0.01284 "d4";\n' + quad(503.308) + '\n3 0.012955 "d5";\n'
+              + cav(-0.169952, -34.4, 1, -8.51980755626359E-02, "c3")
+              + '\n3 0.013545 "d6";\n' + quad(-530.998) + '\n3 0.013735 "d7";\n'
+              + cav(-0.174753, -34.1, 1, -8.53073809763169E-02, "c4"))
+
+# M1 1d: buncher cavity (card 22) without RF phase tracking: phase = HARM*phi + DPHI.
+CAVITY = {
+    "dtl_gap": ("first DTL gap (-0.16 MV, -35 deg, h = 1)", cav(-0.160165, -35)),
+    "harm2": ("h = 2, +0.4 MV, +60 deg", cav(0.4, 60, 2)),
+    "chain": ("drift-gap-drift-gap-drift, NS = 3 (P0 changes between drifts)",
+              '23 3;\n3 0.05 "d1";\n' + cav(-0.160165, -35, label="c1") + '\n3 0.04 "d2";\n'
+              + cav(-0.3, -20, label="c2") + '\n3 0.05 "d3";'),
+    "stopping": ("+5 MV at -60 deg: the reference keeps 0.5 MeV, particles near the crest stop "
+                 "(WF <= 0) and are lost",
+                 cav(5.0, -60) + '\n3 0.01 "d";\n' + cav(-0.1, -30, label="c2")),
+    "reference_stopped": ("+3.02 MV at 0 deg: the reference stops too, NEWGAMMA0 < 1, P0 = NaN "
+                          "(SQRT of a negative number): NaN propagates identically",
+                          cav(3.02, 0) + '\n3 0.01 "d";'),
+    "aperture_consumed": ("one-shot aperture (13 1) before a gap: the gap applies no aperture "
+                          "but switches it off, so the drift after is not limited",
+                          '13 1;\n15 0.1;\n' + cav(-0.160165, -35) + '\n3 0.3 "d";'),
+}
+
+# M1 1e: RF phase tracking (card 21): RFPHI advanced by drifts and quadrupoles (RFPHASE),
+# corrected in each gap with WC and E0LT'.
+RFPHASE = {
+    "first_gap": ("21 1 then a gap: RFPHI = DPHI", '21 1;\n' + cav(-0.160165, -35)),
+    "dtl_cells": ("first 4 DTL gaps with drifts and quadrupoles, as in DTL.txt", _DTL_CELLS),
+    "long_drift_wrap": ("0.3 m drift between gaps: RFPHI wraps (INT(RFPHI/2pi) /= 0)",
+                        '21 1;\n' + cav(-0.160165, -35, label="c1") + '\n23 2;\n3 0.3 "d";\n'
+                        + cav(-0.164987, -34.7, 1, -8.54262832460478E-02, "c2")),
+    "drift_before_first": ("drift between 21 and the first gap: RFPHI /= 0 there, so DPHI is "
+                           "never used (Q11)",
+                           '21 1;\n3 0.02 "d0";\n' + cav(-0.160165, -35, label="c1")
+                           + '\n3 0.05 "d1";\n' + cav(-0.164987, -34.7, label="c2")),
+    "rfph2_then_off": ("21 2 (two periods per cell), then 21 0: back to DPHI",
+                       '21 2;\n' + cav(-0.160165, -35, label="c1") + '\n3 0.1 "d1";\n'
+                       + cav(-0.2, -30, label="c2") + '\n21 0;\n3 0.05 "d2";\n'
+                       + cav(-0.2, -25, label="c3")),
+}

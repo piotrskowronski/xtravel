@@ -4,36 +4,36 @@
 
 Criterion (D10): 0 ULP in every coordinate (and charge state, mass) of every particle after every card, identical loss set, same snapshots. Input beams go through `flag_dead` (TRAVEL's FLAGDEAD on input).
 
-Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) must be bit-identical too.
+Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) and the beam scalars P0, RFPHI and WC must be bit-identical too.
 
 Aperture of the boundary beam (`xtravel.beams.APERTURE_CM`, cm): r = 0.25, a = 0.3, b = 0.2, c = 0.2, w = 0.15, h = 0.1
 
-| deck | beam | snapshots | max ULP | loss set | alive/total | result | details |
-|---|---|---|---|---|---|---|---|
-| circle r = 2.5 mm, one-shot (13 1): applies to the first drift only | Linac4 DTL input, 89 204 particles | 5 | 0 | identical | 75013/89204 | **PASS** | [circ_once_dtl](circ_once_dtl/report.md) |
-| circle r = 2.5 mm kept (13 1 1) through drift-quad-drift, NS = 4 | Linac4 DTL input, 89 204 particles | 7 | 0 | identical | 3860/89204 | **PASS** | [circ_keep_dtl](circ_keep_dtl/report.md) |
-| ellipse a = 3 mm, b = 2 mm kept, quad between drifts | Linac4 DTL input, 89 204 particles | 6 | 0 | identical | 30470/89204 | **PASS** | [ellipse_dtl](ellipse_dtl/report.md) |
-| hyperbola c = 2 mm (lost if abs(x*y) > c^2/2) kept, two drifts | Linac4 DTL input, 89 204 particles | 5 | 0 | identical | 33688/89204 | **PASS** | [hyperbola_dtl](hyperbola_dtl/report.md) |
-| slits w = 1.5 mm, h = 1 mm kept, two drifts | Linac4 DTL input, 89 204 particles | 5 | 0 | identical | 7636/89204 | **PASS** | [slits_dtl](slits_dtl/report.md) |
-| all shapes at once kept, drift-quad-drift | Linac4 DTL input, 89 204 particles | 6 | 0 | identical | 20963/89204 | **PASS** | [all_dtl](all_dtl/report.md) |
-| on, redefined, off and on again: 15 after 13, 13 0, 15 replacing 15, 13 without keep | Linac4 DTL input, 89 204 particles | 12 | 0 | identical | 4635/89204 | **PASS** | [switching_dtl](switching_dtl/report.md) |
-| aperture on without any card 15: no effect | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [no_shape_dtl](no_shape_dtl/report.md) |
-| circle r = 2.5 mm, one-shot (13 1): applies to the first drift only | 23 hand-picked particles (`xtravel.beams`) | 5 | 0 | identical | 12/23 | **PASS** | [circ_once_handpicked](circ_once_handpicked/report.md) |
-| circle r = 2.5 mm kept (13 1 1) through drift-quad-drift, NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 7 | 0 | identical | 7/23 | **PASS** | [circ_keep_handpicked](circ_keep_handpicked/report.md) |
-| ellipse a = 3 mm, b = 2 mm kept, quad between drifts | 23 hand-picked particles (`xtravel.beams`) | 6 | 0 | identical | 7/23 | **PASS** | [ellipse_handpicked](ellipse_handpicked/report.md) |
-| hyperbola c = 2 mm (lost if abs(x*y) > c^2/2) kept, two drifts | 23 hand-picked particles (`xtravel.beams`) | 5 | 0 | identical | 16/23 | **PASS** | [hyperbola_handpicked](hyperbola_handpicked/report.md) |
-| slits w = 1.5 mm, h = 1 mm kept, two drifts | 23 hand-picked particles (`xtravel.beams`) | 5 | 0 | identical | 7/23 | **PASS** | [slits_handpicked](slits_handpicked/report.md) |
-| all shapes at once kept, drift-quad-drift | 23 hand-picked particles (`xtravel.beams`) | 6 | 0 | identical | 7/23 | **PASS** | [all_handpicked](all_handpicked/report.md) |
-| on, redefined, off and on again: 15 after 13, 13 0, 15 replacing 15, 13 without keep | 23 hand-picked particles (`xtravel.beams`) | 12 | 0 | identical | 8/23 | **PASS** | [switching_handpicked](switching_handpicked/report.md) |
-| aperture on without any card 15: no effect | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | identical | 21/23 | **PASS** | [no_shape_handpicked](no_shape_handpicked/report.md) |
-| circle r = 2.5 mm, one-shot (13 1): applies to the first drift only | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 5 | 0 | identical | 26/35 | **PASS** | [circ_once_boundary](circ_once_boundary/report.md) |
-| circle r = 2.5 mm kept (13 1 1) through drift-quad-drift, NS = 4 | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 7 | 0 | identical | 2/35 | **PASS** | [circ_keep_boundary](circ_keep_boundary/report.md) |
-| ellipse a = 3 mm, b = 2 mm kept, quad between drifts | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 6 | 0 | identical | 8/35 | **PASS** | [ellipse_boundary](ellipse_boundary/report.md) |
-| hyperbola c = 2 mm (lost if abs(x*y) > c^2/2) kept, two drifts | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 5 | 0 | identical | 30/35 | **PASS** | [hyperbola_boundary](hyperbola_boundary/report.md) |
-| slits w = 1.5 mm, h = 1 mm kept, two drifts | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 5 | 0 | identical | 10/35 | **PASS** | [slits_boundary](slits_boundary/report.md) |
-| all shapes at once kept, drift-quad-drift | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 6 | 0 | identical | 6/35 | **PASS** | [all_boundary](all_boundary/report.md) |
-| on, redefined, off and on again: 15 after 13, 13 0, 15 replacing 15, 13 without keep | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 12 | 0 | identical | 16/35 | **PASS** | [switching_boundary](switching_boundary/report.md) |
-| aperture on without any card 15: no effect | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 3 | 0 | identical | 35/35 | **PASS** | [no_shape_boundary](no_shape_boundary/report.md) |
+| deck | beam | snapshots | max ULP | P0/RFPHI/WC max ULP | loss set | alive/total | result | details |
+|---|---|---|---|---|---|---|---|---|
+| circle r = 2.5 mm, one-shot (13 1): applies to the first drift only | Linac4 DTL input, 89 204 particles | 5 | 0 | 0 | identical | 75013/89204 | **PASS** | [circ_once_dtl](circ_once_dtl/report.md) |
+| circle r = 2.5 mm kept (13 1 1) through drift-quad-drift, NS = 4 | Linac4 DTL input, 89 204 particles | 7 | 0 | 0 | identical | 3860/89204 | **PASS** | [circ_keep_dtl](circ_keep_dtl/report.md) |
+| ellipse a = 3 mm, b = 2 mm kept, quad between drifts | Linac4 DTL input, 89 204 particles | 6 | 0 | 0 | identical | 30470/89204 | **PASS** | [ellipse_dtl](ellipse_dtl/report.md) |
+| hyperbola c = 2 mm (lost if abs(x*y) > c^2/2) kept, two drifts | Linac4 DTL input, 89 204 particles | 5 | 0 | 0 | identical | 33688/89204 | **PASS** | [hyperbola_dtl](hyperbola_dtl/report.md) |
+| slits w = 1.5 mm, h = 1 mm kept, two drifts | Linac4 DTL input, 89 204 particles | 5 | 0 | 0 | identical | 7636/89204 | **PASS** | [slits_dtl](slits_dtl/report.md) |
+| all shapes at once kept, drift-quad-drift | Linac4 DTL input, 89 204 particles | 6 | 0 | 0 | identical | 20963/89204 | **PASS** | [all_dtl](all_dtl/report.md) |
+| on, redefined, off and on again: 15 after 13, 13 0, 15 replacing 15, 13 without keep | Linac4 DTL input, 89 204 particles | 12 | 0 | 0 | identical | 4635/89204 | **PASS** | [switching_dtl](switching_dtl/report.md) |
+| aperture on without any card 15: no effect | Linac4 DTL input, 89 204 particles | 3 | 0 | 0 | identical | 89204/89204 | **PASS** | [no_shape_dtl](no_shape_dtl/report.md) |
+| circle r = 2.5 mm, one-shot (13 1): applies to the first drift only | 23 hand-picked particles (`xtravel.beams`) | 5 | 0 | 0 | identical | 12/23 | **PASS** | [circ_once_handpicked](circ_once_handpicked/report.md) |
+| circle r = 2.5 mm kept (13 1 1) through drift-quad-drift, NS = 4 | 23 hand-picked particles (`xtravel.beams`) | 7 | 0 | 0 | identical | 7/23 | **PASS** | [circ_keep_handpicked](circ_keep_handpicked/report.md) |
+| ellipse a = 3 mm, b = 2 mm kept, quad between drifts | 23 hand-picked particles (`xtravel.beams`) | 6 | 0 | 0 | identical | 7/23 | **PASS** | [ellipse_handpicked](ellipse_handpicked/report.md) |
+| hyperbola c = 2 mm (lost if abs(x*y) > c^2/2) kept, two drifts | 23 hand-picked particles (`xtravel.beams`) | 5 | 0 | 0 | identical | 16/23 | **PASS** | [hyperbola_handpicked](hyperbola_handpicked/report.md) |
+| slits w = 1.5 mm, h = 1 mm kept, two drifts | 23 hand-picked particles (`xtravel.beams`) | 5 | 0 | 0 | identical | 7/23 | **PASS** | [slits_handpicked](slits_handpicked/report.md) |
+| all shapes at once kept, drift-quad-drift | 23 hand-picked particles (`xtravel.beams`) | 6 | 0 | 0 | identical | 7/23 | **PASS** | [all_handpicked](all_handpicked/report.md) |
+| on, redefined, off and on again: 15 after 13, 13 0, 15 replacing 15, 13 without keep | 23 hand-picked particles (`xtravel.beams`) | 12 | 0 | 0 | identical | 8/23 | **PASS** | [switching_handpicked](switching_handpicked/report.md) |
+| aperture on without any card 15: no effect | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [no_shape_handpicked](no_shape_handpicked/report.md) |
+| circle r = 2.5 mm, one-shot (13 1): applies to the first drift only | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 5 | 0 | 0 | identical | 26/35 | **PASS** | [circ_once_boundary](circ_once_boundary/report.md) |
+| circle r = 2.5 mm kept (13 1 1) through drift-quad-drift, NS = 4 | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 7 | 0 | 0 | identical | 2/35 | **PASS** | [circ_keep_boundary](circ_keep_boundary/report.md) |
+| ellipse a = 3 mm, b = 2 mm kept, quad between drifts | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 6 | 0 | 0 | identical | 8/35 | **PASS** | [ellipse_boundary](ellipse_boundary/report.md) |
+| hyperbola c = 2 mm (lost if abs(x*y) > c^2/2) kept, two drifts | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 5 | 0 | 0 | identical | 30/35 | **PASS** | [hyperbola_boundary](hyperbola_boundary/report.md) |
+| slits w = 1.5 mm, h = 1 mm kept, two drifts | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 5 | 0 | 0 | identical | 10/35 | **PASS** | [slits_boundary](slits_boundary/report.md) |
+| all shapes at once kept, drift-quad-drift | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 6 | 0 | 0 | identical | 6/35 | **PASS** | [all_boundary](all_boundary/report.md) |
+| on, redefined, off and on again: 15 after 13, 13 0, 15 replacing 15, 13 without keep | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 12 | 0 | 0 | identical | 16/35 | **PASS** | [switching_boundary](switching_boundary/report.md) |
+| aperture on without any card 15: no effect | 35 particles on and 1 ULP either side of each boundary (`aperture_beam`) | 3 | 0 | 0 | identical | 35/35 | **PASS** | [no_shape_boundary](no_shape_boundary/report.md) |
 
 Overall: **PASS**
 

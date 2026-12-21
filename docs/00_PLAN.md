@@ -141,11 +141,11 @@ Each test uses two beams: the 89 204-particle `DTL_IN.DAT`, and about 20 hand-pi
 
 | Test | Content | Pass criterion |
 |---|---|---|
-| 1a | drift, NS = 1 and 4 | bit-identical (0 ULP) |
-| 1b | quadrupole, focusing and defocusing, NS = 1 and 4 | 0 ULP |
-| 1c | aperture (13/15) with particles placed to be lost | identical loss set; 0 ULP for survivors |
-| 1d | cavity, card 21 off | 0 ULP target, <= 1e-14 relative accepted |
-| 1e | drift-cavity-drift-cavity with card 21 on | same as 1d, and identical `RFPHI` and `P0` after each cavity |
+| 1a | drift, NS = 1 and 4 | bit-identical (0 ULP). **Done** |
+| 1b | quadrupole, focusing and defocusing, NS = 1 and 4 | 0 ULP. **Done** |
+| 1c | aperture (13/15) with particles placed to be lost | identical loss set; 0 ULP for survivors. **Done** (also lost rows) |
+| 1d | cavity, card 21 off | 0 ULP target, <= 1e-14 relative accepted. **Done: 0 ULP** |
+| 1e | drift-cavity-drift-cavity with card 21 on | same as 1d, and identical `RFPHI` and `P0` after each cavity. **Done: 0 ULP, also WC** |
 | 1f | `SCHEFF` space charge in a drift, NS = 1 and 4, fixed and dynamic mesh (`DR = DZ = 0`) | every value within relative 1e-12 OR 1e-11 x rms (D14, calibrated per deck on the 1-ULP noise floor), serial context; any larger difference explained |
 | 1g | space charge in a quadrupole | same as 1f |
 

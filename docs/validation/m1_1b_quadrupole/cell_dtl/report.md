@@ -27,6 +27,7 @@ Criterion: max_ulp <= 0, identical loss set, same snapshots. Result: **PASS**
 - Largest difference over all snapshots: 0 ULP, relative 0, |difference| / rms 0
 - Combined tolerance (D14: relative <= 1e-12 OR |difference| <= 1e-11 x rms): 0 particle-coordinate values outside over all snapshots; worst excess 0 (<= 1 is within)
 - Loss sets identical at every snapshot: yes
+- Beam scalars (P0, RFPHI, WC), max ULP over all snapshots: 0
 - Lost particles' rows bit-identical at every snapshot: yes
 - Particles: 89204; alive at the end: reference 89204, test 89204
 
@@ -46,6 +47,8 @@ Criterion: max_ulp <= 0, identical loss set, same snapshots. Result: **PASS**
 | scalar | reference | test | ULP |
 |---|---|---|---|
 | p0 | 0.07513526922779758 | 0.07513526922779758 | 0 |
+| rfphi | 0.0 | 0.0 | 0 |
+| wc | 0.0029999192959857847 | 0.0029999192959857847 | 0 |
 
 | moment | relative difference |
 |---|---|

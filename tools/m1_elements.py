@@ -1,6 +1,6 @@
 """M1 single-element tests against TRAVEL, criterion 0 ULP (D10).
 
-usage: python3 tools/m1_elements.py [1a] [1b] [1c] [--keep]      (default: all)
+usage: python3 tools/m1_elements.py [1a] [1b] [1c] [1d] [1e] [--keep]      (default: all)
 
 For every deck x beam: TRAVEL (d452ecc+dump) dumps the beam after every card; xtravel tracks
 the same deck card by card (xtravel.validate.run_case); every snapshot is compared.
@@ -21,7 +21,7 @@ from xtravel.validate import DUMP_BUILD, run_case, write_deck
 
 ROOT = REFERENCE_DIR.parent
 sys.path.insert(0, str(ROOT / "tests"))
-from m1_cases import APERTURE, DRIFT, QUAD  # noqa: E402
+from m1_cases import APERTURE, CAVITY, DRIFT, QUAD, RFPHASE  # noqa: E402
 
 DTL_BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
 TESTS = {
@@ -30,6 +30,10 @@ TESTS = {
            ("dtl", "handpicked")),
     "1c": ("m1_1c_aperture", "ApertureTrv (cards 13, 15)", APERTURE,
            ("dtl", "handpicked", "boundary")),
+    "1d": ("m1_1d_cavity", "CavityTrv (card 22), no RF phase tracking", CAVITY,
+           ("dtl", "handpicked", "boundary")),
+    "1e": ("m1_1e_rfphase", "CavityTrv with RF phase tracking (cards 21, 22)", RFPHASE,
+           ("dtl", "handpicked")),
 }
 
 
@@ -50,7 +54,8 @@ def run_test(key, beams, runs):
                          f"xtravel, card by card (`xtravel.validate.run_case`), TRAVEL frame (D12).",
                          criterion={"max_ulp": 0}, plots=False)
             last = cmp.steps[-1]
-            rows.append((cdesc, bdesc, len(cmp.steps), cmp.max_ulp, cmp.loss_sets_equal,
+            rows.append((cdesc, bdesc, len(cmp.steps), cmp.max_ulp, cmp.max_scalar_ulp,
+                         cmp.loss_sets_equal,
                          f"{last.n_alive_ref}/{last.n}", ok, case))
             print(key, case, "max ULP", cmp.max_ulp, "PASS" if ok else "FAIL")
     L = [f"# M1 test {key} - {what} against TRAVEL", "",
@@ -58,21 +63,22 @@ def run_test(key, beams, runs):
          "Criterion (D10): 0 ULP in every coordinate (and charge state, mass) of every particle "
          "after every card, identical loss set, same snapshots. Input beams go through "
          "`flag_dead` (TRAVEL's FLAGDEAD on input).", "",
-         "Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) must be "
-         "bit-identical too.", "",
+         "Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) and the beam "
+         "scalars P0, RFPHI and WC must be bit-identical too.", "",
          *([f"Aperture of the boundary beam (`xtravel.beams.APERTURE_CM`, cm): "
             + ", ".join(f"{k} = {v}" for k, v in APERTURE_CM.items()), ""]
            if "boundary" in beam_names else []),
-         "| deck | beam | snapshots | max ULP | loss set | alive/total | result | details |",
-         "|---|---|---|---|---|---|---|---|"]
-    for d, b, n, u, loss, alive, ok, case in rows:
-        L.append(f"| {d} | {b} | {n} | {u} | {'identical' if loss else '**differs**'} | {alive} | "
+         "| deck | beam | snapshots | max ULP | P0/RFPHI/WC max ULP | loss set | alive/total | "
+         "result | details |",
+         "|---|---|---|---|---|---|---|---|---|"]
+    for d, b, n, u, us, loss, alive, ok, case in rows:
+        L.append(f"| {d} | {b} | {n} | {u} | {us} | {'identical' if loss else '**differs**'} | {alive} | "
                  f"{'**PASS**' if ok else '**FAIL**'} | [{case}]({case}/report.md) |")
-    L += ["", f"Overall: {'**PASS**' if all(r[6] for r in rows) else '**FAIL**'}", "",
+    L += ["", f"Overall: {'**PASS**' if all(r[7] for r in rows) else '**FAIL**'}", "",
           "## Reference build", "", "```",
           (REFERENCE_DIR / "build" / DUMP_BUILD / "build_info.txt").read_text().rstrip(), "```", ""]
     (out / "report.md").write_text("\n".join(L))
-    return all(r[6] for r in rows)
+    return all(r[7] for r in rows)
 
 
 def main():
