@@ -27,8 +27,8 @@ chosen interpreter at the required version, otherwise with `python3 -m pip insta
 | package | min version | needed by |
 |---|---|---|
 | python | 3.11 (< 3.15) | xtravel, xtrack, xsuite |
-| numpy | 1.0 | all |
-| scipy | — | xobjects, xtrack, xfields |
+| numpy | 2.0 | all; madng-tpsa uses `numpy.atan2` (numpy ≥ 2.0) without declaring it |
+| scipy | — (must be built for the numpy in use) | xobjects, xtrack, xfields |
 | pandas | 2.0 | xtrack |
 | cffi | — | xobjects, madng-tpsa |
 | setuptools | 77 | build of xtravel, xobjects, xtrack, xfields |
