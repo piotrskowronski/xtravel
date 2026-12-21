@@ -1,6 +1,6 @@
-# TRAVEL physics in xsuite — implementation plan
+# TRAVEL physics in xsuite - implementation plan
 
-*Version 1.4 · 2026-12-20 · status: accepted, M0 started (1.1: LINAC4 inventory; 1.2: LINAC3 inventory, scope exclusions; 1.3: D1 decided; 1.4: reference version and precision criteria answered)*
+*Version 1.4, 2026-12-20, status: accepted, M0 started (1.1: LINAC4 inventory; 1.2: LINAC3 inventory, scope exclusions; 1.3: D1 decided; 1.4: reference version and precision criteria answered)*
 
 ## 1. Goal
 
@@ -8,9 +8,9 @@ Reproduce the physics of the CERN linac tracking code **TRAVEL v4.08** (linac ac
 space charge) inside **xsuite**, in two steps:
 
 1. **Faithful port.** Build new xsuite elements (`DriftTrv`, `QuadrupoleTrv`, `CavityTrv`,
-   `SpaceChargeTrv`, …). Tracked with them, a beam must give the **same numbers as TRAVEL, to
+   `SpaceChargeTrv`, ...). Tracked with them, a beam must give the **same numbers as TRAVEL, to
    numerical precision**: first for single-element test decks, then for a simple MeV proton
-   lattice, and finally for LINAC4 (H⁻) and LINAC3 (Pb ions).
+   lattice, and finally for LINAC4 (H-) and LINAC3 (Pb ions).
 2. **Native comparison.** Swap the `*Trv` elements for native xsuite ones (`xt.Drift`,
    `xt.Quadrupole`, `xt.Cavity`, xfields space charge), one element type at a time. Measure how
    much the results change, explain why, and write it up for the xsuite and TRAVEL developers.
@@ -31,7 +31,7 @@ Every step is documented in `xtravel/docs/` so it can be presented to both devel
 * Physical constants are hard-coded in `Params.f90` and are **not** current CODATA values:
   `Q0 = 1.6021892e-19`, `MASSH = 0.93827203 GeV`, `DEGREE = 0.01745329251994` (truncated).
 * Internal units: GeV, GeV/c, m, rad, T. The deck reader `RdDeck.f90` converts deck units
-  (kG → T, MV → V, deg → rad, …).
+  (kG -> T, MV -> V, deg -> rad, ...).
 
 **Earlier Python port** (`~/cern/travel/tools`, `~/cern/travel/pyTravel`, written with Copilot)
 * Drift and quadrupole agree with Fortran. The single cavity agrees only to about 1e-4.
@@ -53,7 +53,7 @@ Your forks are `origin` for xtrack, xfields and xsuite.
 
 | # | Decision | Rationale |
 |---|---|---|
-| D1 | **`xtravel` is an xsuite family package, modelled on xcoll** (`~/cern/xSuite/xtravel`, own git repo, later on GitHub). It depends on xtrack/xfields, registers its C sources through the xobjects entry point and provides `prebuilt_kernel_definitions` so its kernels can be prebuilt. **Target: inclusion in the `xsuite` meta-package**, so that `pip install xsuite` gives native and TRAVEL elements together, usable in one `xt.Line`. **Physics that is useful in general, found in M4** (RF gap with radial dependence and RF focusing, r–z space-charge solver, reference energy following the synchronous particle, per-element `gamma0` in `SpaceCharge3D`) **is contributed to xtrack/xfields as native elements** through the forks and upstream PRs, without TRAVEL's constants or quirks. *Decided 2026-12-20 by P. Skowronski.* | `*Trv` elements are bit-exact copies of TRAVEL, including its constants and quirks; that belongs in its own package, not in the core. No rebasing of fast-moving forks during validation; releases independent of upstream review. xcoll shows that a separate repository can still be part of the xsuite distribution. |
+| D1 | **`xtravel` is an xsuite family package, modelled on xcoll** (`~/cern/xSuite/xtravel`, own git repo, later on GitHub). It depends on xtrack/xfields, registers its C sources through the xobjects entry point and provides `prebuilt_kernel_definitions` so its kernels can be prebuilt. **Target: inclusion in the `xsuite` meta-package**, so that `pip install xsuite` gives native and TRAVEL elements together, usable in one `xt.Line`. **Physics that is useful in general, found in M4** (RF gap with radial dependence and RF focusing, r-z space-charge solver, reference energy following the synchronous particle, per-element `gamma0` in `SpaceCharge3D`) **is contributed to xtrack/xfields as native elements** through the forks and upstream PRs, without TRAVEL's constants or quirks. *Decided 2026-12-20 by P. Skowronski.* | `*Trv` elements are bit-exact copies of TRAVEL, including its constants and quirks; that belongs in its own package, not in the core. No rebasing of fast-moving forks during validation; releases independent of upstream review. xcoll shows that a separate repository can still be part of the xsuite distribution. |
 | D2 | **`xt.Particles` carries the beam.** Kernels convert to TRAVEL variables on entry, compute exactly as Fortran does, and convert back on exit. | Lines can then mix `*Trv` and native elements, which step 2 of the goal (and M4) needs. |
 | D3 | **`*Trv` kernels use TRAVEL's constants** (`travel_constants.h` is generated from `Params.f90`). | Precision first. The CODATA difference is then measured as a separate effect in M4. |
 | D4 | **The deck loader reproduces TRAVEL's segmentation literally.** Card 23 (`NS`) splits each element into NS segments, and each segment becomes `[half, SC kick(length = segment), half]`. Half-steps are **not** merged. Quadrupoles keep `MULTIABERRATIONS` before the first half and after the second. | Two half-drifts are not bit-identical to one full drift. Space charge is applied at the middle of each segment. |
@@ -67,21 +67,21 @@ Your forks are `origin` for xtrack, xfields and xsuite.
 | TRAVEL `CORD(i)` | meaning | xsuite | conversion |
 |---|---|---|---|
 | 1, 3 | x, y [m] | `x`, `y` | identical |
-| 2, 4 | x′, y′ ≈ p_x/p [rad] (see note) | `px`, `py` (= P_x/P0) | `px = x′·(1+δ)` |
-| 5 | RF phase delay φ [rad] at `FREQ` | `zeta` | `zeta = −β0·c·φ / (2π·FREQ)` |
-| 6 | δ = (P − P0)/P0 | `delta` | identical |
-| 7 | 0 = alive, ≠ 0 = lost | `state`, `at_element` | loss codes table |
+| 2, 4 | x', y' ~ p_x/p [rad] (see note) | `px`, `py` (= P_x/P0) | `px = x'*(1+delta)` |
+| 5 | RF phase delay phi [rad] at `FREQ` | `zeta` | `zeta = -beta0*c*phi / (2*pi*FREQ)` |
+| 6 | delta = (P - P0)/P0 | `delta` | identical |
+| 7 | 0 = alive, != 0 = lost | `state`, `at_element` | loss codes table |
 | 8 | charge state | `q0`, `charge_ratio` | per particle |
-| 9 | rest mass [GeV] | `mass0`, `chi` | ×1e9, per particle |
-| `P0`, `MASS` | reference [GeV/c, GeV] | `p0c`, `mass0` [eV] | ×1e9 |
+| 9 | rest mass [GeV] | `mass0`, `chi` | *1e9, per particle |
+| `P0`, `MASS` | reference [GeV/c, GeV] | `p0c`, `mass0` [eV] | *1e9 |
 
-Note: TRAVEL uses x′ inconsistently. The drift does `x += L·x′` (x′ treated as a slope), the phase
-is computed with `tan(x′)`, and the cavity treats x′ as p_x/p. The kernels copy each formula
+Note: TRAVEL uses x' inconsistently. The drift does `x += L*x'` (x' treated as a slope), the phase
+is computed with `tan(x')`, and the cavity treats x' as p_x/p. The kernels copy each formula
 exactly, so this inconsistency is reproduced, and it is reported in M4.
 
 **Precision (measured in M0.5, decision D12).** A round trip through the conversions is not exact
-(the phase changes by up to 2 ULP for 17–28 % of particles), so the `*Trv` elements work in a
-**TRAVEL frame**: the `xt.Particles` slots hold TRAVEL's unconverted numbers (px = x′, zeta = φ,
+(the phase changes by up to 2 ULP for 17-28 % of particles), so the `*Trv` elements work in a
+**TRAVEL frame**: the `xt.Particles` slots hold TRAVEL's unconverted numbers (px = x', zeta = phi,
 p0c = P0 in GeV/c, mass0 = MASS in GeV, charge_ratio and chi = CORD(8) and CORD(9)). The table
 above is the **native frame**, used only where a `*Trv` section meets native xsuite elements
 (`xtravel.coords`). A `ParticlesTrv` subclass, the earlier fallback, is not possible without
@@ -91,22 +91,22 @@ changing xtrack, because every kernel is compiled against one fixed `ParticlesDa
 
 | Card | TRAVEL routine | xtravel object | Notes |
 |---|---|---|---|
-| 3 | `DRIFT` | `DriftTrv` (half step) | phase from `v_z = βc/√(1+tan²x′+tan²y′)` |
+| 3 | `DRIFT` | `DriftTrv` (half step) | phase from `v_z = beta*c/sqrt(1+tan(x')^2+tan(y')^2)` |
 | 5 | `QUADRUPOLE`/`QUADR`, `FOCUS`, `MULTIABERRATIONS` | `QuadrupoleTrv` (half step, entry/exit flag) | `QUADC`/`THIRD` (Colton) and `QUADFRINGE` only if a lattice uses them |
 | 13, 15 | `APPLYAPERTURE` | `ApertureTrv` | applied before and after each element when `CAP` is set |
 | 21 | `RFVALUES_MOD` | `RFPhaseResetTrv` + loader bookkeeping | D6 |
 | 22 | `CAVITY` | `CavityTrv` | thin gap: energy gain with the radial term `XI0`, transverse RF kick `DEL`, update of `P0` |
 | 23 | step size | deck loader | D4 |
-| 24 (+) | `SPACECHARGES` → `CHECKMESH`, `SCHEFF`, `SCHEFFINIT` | `SpaceChargeSchefTrv` | rings/toroids of charge in r–z with elliptical scaling. Mesh rebuilt when the bunch shape or `P0` changes (`LASTP0`). Options: adjacent bunches, box integration, DC beam |
-| 24 (−) | `CLASCH` | `SpaceChargeCoulombTrv` | direct pairwise Coulomb sum. **Not used in any LINAC4/LINAC3 deck → out of scope; to confirm with users (`presentation_notes.md` X1)** |
+| 24 (+) | `SPACECHARGES` -> `CHECKMESH`, `SCHEFF`, `SCHEFFINIT` | `SpaceChargeSchefTrv` | rings/toroids of charge in r-z with elliptical scaling. Mesh rebuilt when the bunch shape or `P0` changes (`LASTP0`). Options: adjacent bunches, box integration, DC beam |
+| 24 (-) | `CLASCH` | `SpaceChargeCoulombTrv` | direct pairwise Coulomb sum. **Not used in any LINAC4/LINAC3 deck -> out of scope; to confirm with users (`presentation_notes.md` X1)** |
 | 16 | RF phase coupler | loader bookkeeping | `RFPHI += value`, used in CCDTL |
 | 33, 34 | `AVGOUTPUT`, `RMSOUTPUT` | `StatsMonitorTrv` | **also called inside `SPACECHARGES`** (centroids and rms feed `SCHEFF`), so they double as diagnostics along s |
 | 37, 39 | beam output | `xtravel.io.write_dat` | binary `.DAT`, both byte orders |
 
 **LINAC4** (`linac4_inventory.md`): DTL, CCDTL and PIMS need only the cards above plus card 16.
 MEBT adds card 20; the transfer line adds 4, 7, 17, 20, 32, 70; LEBT and chopper-on runs need field
-maps (46, 50, 54). **LINAC3** (`linac3_inventory.md`): the repository has only ITL (source → RFQ:
-field maps, bends, slit, multi-charge-state) and ITM (RFQ → IH: needs only cards 7 and 20 beyond M1).
+maps (46, 50, 54). **LINAC3** (`linac3_inventory.md`): the repository has only ITL (source -> RFQ:
+field maps, bends, slit, multi-charge-state) and ITM (RFQ -> IH: needs only cards 7 and 20 beyond M1).
 
 **Left out of the port, to confirm with users and developers** (`presentation_notes.md`):
 Coulomb-law space charge (X1), quadrupole fringe fields (X2), the Colton quadrupole, which is dead
@@ -114,9 +114,9 @@ code in this source (X3), field maps (X4, deferred), RFQ (X5), diagnostic-only c
 
 ## 5. Milestones
 
-Every milestone ends with a **validation report** in `docs/` (see §7) and a tagged commit.
+Every milestone ends with a **validation report** in `docs/` (see section 7) and a tagged commit.
 
-### M0 — Infrastructure (no new physics)
+### M0 - Infrastructure (no new physics)
 1. Create the `xtravel` package skeleton: `pyproject.toml`, xobjects entry point, `pytest`,
    `docs/`.
 2. **Fortran reference.** Write a reproducible build script and record compiler flags and git
@@ -126,85 +126,85 @@ Every milestone ends with a **validation report** in `docs/` (see §7) and a tag
    scalars `P0`, `RFPHI` and `WC`.
 3. **Run wrapper.** TRAVEL cannot take paths in file names, so each run gets its own temporary
    directory, with the deck and beam copied in and the outputs collected.
-4. **I/O.** `read_dat`/`write_dat` (`.DAT` ↔ `xt.Particles`, both byte orders), and a deck
+4. **I/O.** `read_dat`/`write_dat` (`.DAT` <-> `xt.Particles`, both byte orders), and a deck
    parser that applies exactly `RdDeck`'s unit conversions (unit-tested card by card against the
    values Fortran prints).
-5. **Coordinate conversion** and a round-trip precision test (the risk in §3).
+5. **Coordinate conversion** and a round-trip precision test (the risk in section 3).
 6. **Comparison library and report generator.** Per coordinate: max absolute and relative
    difference, ULP histogram. Also: identical loss set (`id`, element), centroids, rms,
    emittances, and difference curves element by element. Writes markdown, PNG and CSV into
    `docs/validation/`.
 
-### M1 — Single-element decks
+### M1 - Single-element decks
 Each test uses two beams: the 89 204-particle `DTL_IN.DAT`, and about 20 hand-picked particles
-(on axis, large amplitude, large δ, near the aperture, near ±π in phase).
+(on axis, large amplitude, large delta, near the aperture, near +-pi in phase).
 
 | Test | Content | Pass criterion |
 |---|---|---|
 | 1a | drift, NS = 1 and 4 | bit-identical (0 ULP) |
 | 1b | quadrupole, focusing and defocusing, NS = 1 and 4 | 0 ULP |
 | 1c | aperture (13/15) with particles placed to be lost | identical loss set; 0 ULP for survivors |
-| 1d | cavity, card 21 off | 0 ULP target, ≤ 1e-14 relative accepted |
-| 1e | drift–cavity–drift–cavity with card 21 on | same as 1d, and identical `RFPHI` and `P0` after each cavity |
-| 1f | `SCHEFF` space charge in a drift, NS = 1 and 4, fixed and dynamic mesh (`DR = DZ = 0`) | ≤ 1e-13 relative, serial context; any larger difference explained |
+| 1d | cavity, card 21 off | 0 ULP target, <= 1e-14 relative accepted |
+| 1e | drift-cavity-drift-cavity with card 21 on | same as 1d, and identical `RFPHI` and `P0` after each cavity |
+| 1f | `SCHEFF` space charge in a drift, NS = 1 and 4, fixed and dynamic mesh (`DR = DZ = 0`) | <= 1e-13 relative, serial context; any larger difference explained |
 | 1g | space charge in a quadrupole | same as 1f |
 
 The pass criteria are proposals to be confirmed: "0 ULP" may relax to a few ULP if gfortran
 and gcc order operations differently. Any such case is analysed and documented, not just
 accepted.
 
-### M2 — Simple MeV proton lattice
+### M2 - Simple MeV proton lattice
 About 3 MeV protons at 352.21 MHz. Layout: `D Q D C D Q D C D Q D C D`, with values taken from
 the first cells of the existing Linac4 DTL deck, so the lattice is realistic and known to work.
 * Runs: space charge off, then on at beam currents 0, 30 and 62.44 mA, each with NS = 1 and 4.
 * Comparison: end-point beam (per particle), plus centroids, rms and emittances after every
   element and every SC step.
 
-### M3 — LINAC4 (H⁻) and LINAC3 (Pb)
-1. LINAC4 core: DTL → CCDTL → PIMS (3 → 160 MeV, 62.44 mA), decks from
+### M3 - LINAC4 (H-) and LINAC3 (Pb)
+1. LINAC4 core: DTL -> CCDTL -> PIMS (3 -> 160 MeV, 62.44 mA), decks from
    `/box/Public/L4/Repository_al_oct2012`. Needs only card 16 beyond M1.
    Extensions, each through the M1 procedure: MEBT (card 20), transfer line (4, 7, 17, 32, 70).
    Field-map sections (LEBT, chopper on) are a separate decision.
-   LINAC3: ITM (Pb29+, RFQ → IH; beam `RFQ_out29.dat` available) right after the LINAC4 core.
+   LINAC3: ITM (Pb29+, RFQ -> IH; beam `RFQ_out29.dat` available) right after the LINAC4 core.
    ITL needs field maps and its input beam is missing. The IH tanks are not in the repository.
 2. Run the full comparison as in M2. Pb adds per-particle charge and mass (multi-charge-state
    beams), which xsuite handles through `charge_ratio` and `chi`.
 3. Measure performance: serial versus OpenMP context, against TRAVEL's run time. OpenMP charge
    deposition is not deterministic, so the reference runs use serial.
 
-### M4 — Swap to native xsuite elements
+### M4 - Swap to native xsuite elements
 Swap **one effect at a time** and leave everything else as `*Trv`:
 
 | Swap | Expected differences to examine |
 |---|---|
-| constants → CODATA | `Q0` and masses (≈ 1e-6 relative) |
-| `DriftTrv` → `xt.Drift` (expanded and exact) | TRAVEL's `x += L·x′` and `tan()`-based time of flight versus canonical drift |
-| `QuadrupoleTrv` → `xt.Quadrupole` | hard-edge linear matrix with phase from the mean v_z, versus xtrack's integrator |
-| `CavityTrv` → `xt.Cavity` + `ReferenceEnergyIncrease` | xt.Cavity gives a longitudinal kick only (transverse voltage 0). No radial `XI0` dependence and no RF focusing `DEL`. Reference energy follows the synchronous particle in TRAVEL but is a set Δp0c in xsuite. Check whether a thin RF-multipole or thick-cavity model can reproduce TRAVEL. |
-| `SpaceChargeSchefTrv` → xfields `SpaceCharge3D` (FFT PIC) / `SpaceChargeBiGaussian` | r–z rings versus 3D PIC. `SpaceCharge3D` fixes the Lorentz scaling `gamma0` when built, which matters in an accelerating linac. Mesh and slicing sensitivity. |
+| constants -> CODATA | `Q0` and masses (~ 1e-6 relative) |
+| `DriftTrv` -> `xt.Drift` (expanded and exact) | TRAVEL's `x += L*x'` and `tan()`-based time of flight versus canonical drift |
+| `QuadrupoleTrv` -> `xt.Quadrupole` | hard-edge linear matrix with phase from the mean v_z, versus xtrack's integrator |
+| `CavityTrv` -> `xt.Cavity` + `ReferenceEnergyIncrease` | xt.Cavity gives a longitudinal kick only (transverse voltage 0). No radial `XI0` dependence and no RF focusing `DEL`. Reference energy follows the synchronous particle in TRAVEL but is a set dp0c in xsuite. Check whether a thin RF-multipole or thick-cavity model can reproduce TRAVEL. |
+| `SpaceChargeSchefTrv` -> xfields `SpaceCharge3D` (FFT PIC) / `SpaceChargeBiGaussian` | r-z rings versus 3D PIC. `SpaceCharge3D` fixes the Lorentz scaling `gamma0` when built, which matters in an accelerating linac. Mesh and slicing sensitivity. |
 
 * For each swap: single-element numbers, M2 and M3 numbers, a first-order analytic estimate of
   the expected difference, and a verdict ("explained", "TRAVEL approximation", or "xsuite gap").
 * Optional third reference: RF-Track through xtrack's existing interface.
 
-### M5 — Report and presentation
-* A consolidated report for the xsuite and TRAVEL teams: method, M1–M4 results, the catalogue of
+### M5 - Report and presentation
+* A consolidated report for the xsuite and TRAVEL teams: method, M1-M4 results, the catalogue of
   physics differences, the TRAVEL quirks log, and proposals. Candidate proposals: a linac gap
-  element and an r–z space-charge solver in xtrack/xfields, a reference energy that follows the
+  element and an r-z space-charge solver in xtrack/xfields, a reference energy that follows the
   synchronous particle, and per-element `gamma0` in `SpaceCharge3D`.
 * A slide deck derived from the report.
 * Proposal to the xsuite team: add `xtravel` to the `xsuite` meta-package (as xcoll), and the list
   of upstream PRs for the generic physics (D1).
-* **Every item in `presentation_notes.md`** (scope exclusions X1–X6, version, model questions) is put
+* **Every item in `presentation_notes.md`** (scope exclusions X1-X6, version, model questions) is put
   to the users and developers explicitly.
 
 ## 6. Risks
 
 | Risk | Mitigation |
 |---|---|
-| Coordinate round trips break bit-exactness | Measured in M0; fallback is `ParticlesTrv` (§3) |
+| Coordinate round trips break bit-exactness | Measured in M0; fallback is `ParticlesTrv` (section 3) |
 | Hidden global state in Fortran (`TOTLEN`, `LASTP0`, `CHECKMESH`, statistics computed inside `SPACECHARGES`, `ONETRACK`, `-finit-local-zero`) | List every module variable an element reads; dump `P0`, `RFPHI` and `WC` at every step |
-| TRAVEL bugs and quirks. Examples so far: drift `x += L·x′` versus `tan(x′)` in v_z; in `CAVITY`, `GAMMAA` is computed from `BETA0` while `BETAA` comes from `WC`. | D8: reproduce, log, discuss |
+| TRAVEL bugs and quirks. Examples so far: drift `x += L*x'` versus `tan(x')` in v_z; in `CAVITY`, `GAMMAA` is computed from `BETA0` while `BETAA` comes from `WC`. | D8: reproduce, log, discuss |
 | `src/` was edited by Copilot | M0 bit-identical check against `d501fb6` |
 | Fast-moving xsuite upstream | Pin versions per milestone; rebase between milestones |
 | The LINAC3 and LINAC4 decks need large features (field maps) | Card inventory as the first step of M3; re-plan then |
@@ -214,11 +214,11 @@ Swap **one effect at a time** and leave everything else as `*Trv`:
 ```
 xtravel/docs/
   00_PLAN.md              this document (versioned)
-  decisions.md            decision log (D1…, with date, context, alternatives)
+  decisions.md            decision log (D1..., with date, context, alternatives)
   journal.md              dated log of work and findings
   travel_quirks.md        suspected TRAVEL bugs and inconsistencies
-  coordinates.md          TRAVEL ↔ xsuite mapping and precision study
-  physics/<card>.md       one per element: equations, Fortran line refs ↔ C code
+  coordinates.md          TRAVEL <-> xsuite mapping and precision study
+  physics/<card>.md       one per element: equations, Fortran line refs <-> C code
   validation/<test>/      report.md + plots + csv, generated by the harness
   report/                 M4/M5 report and slides
 ```
@@ -226,14 +226,14 @@ Reports are generated by scripts in the repo, so anyone can regenerate every num
 
 ## 8. Open questions for you
 
-1. ~~Package placement (D1)~~ — decided: `xtravel` family package aimed at the `xsuite`
+1. ~~Package placement (D1)~~ - decided: `xtravel` family package aimed at the `xsuite`
    meta-package; generic physics contributed upstream.
-2. ~~Reference version~~ — answered 2026-12-20: `d501fb6` is **not** the production TRAVEL. The
+2. ~~Reference version~~ - answered 2026-12-20: `d501fb6` is **not** the production TRAVEL. The
    production version still has bugs that break compilation and running on Linux. The
    reference for this project is our Linux build of `d501fb6`; the version difference does not
    matter for the port. (`TravelDNoll` likewise.)
-3. ~~Precision criteria~~ — accepted 2026-12-20: 0 ULP for per-particle kernels (a few ULP only
-   with a documented reason), ≤ 1e-13 relative for space charge on a serial context.
-4. ~~Coulomb space charge~~ — answered: only rings of charge in LINAC4 and LINAC3 (but see X1).
-5. **LINAC3 IH tanks and ITL input beam** — the user is investigating in parallel.
+3. ~~Precision criteria~~ - accepted 2026-12-20: 0 ULP for per-particle kernels (a few ULP only
+   with a documented reason), <= 1e-13 relative for space charge on a serial context.
+4. ~~Coulomb space charge~~ - answered: only rings of charge in LINAC4 and LINAC3 (but see X1).
+5. **LINAC3 IH tanks and ITL input beam** - the user is investigating in parallel.
    **Blocking only for the LINAC3 part of M3**; work stops there and asks.

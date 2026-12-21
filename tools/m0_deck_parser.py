@@ -72,7 +72,7 @@ def compare(path: Path, workdir: Path):
     n = len(deck.cards) - sum(unported.values())
     detail = f"{len(deck.cards)} cards; {n} ported cards bit-identical"
     if unported:
-        detail += "; not ported: " + ", ".join(f"{t}×{k}" for t, k in sorted(unported.items()))
+        detail += "; not ported: " + ", ".join(f"{t}x{k}" for t, k in sorted(unported.items()))
         return "partial", detail
     return "identical", detail
 

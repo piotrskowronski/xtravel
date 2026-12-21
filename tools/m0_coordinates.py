@@ -16,9 +16,9 @@ BEAMS = {
     "Linac4 CCDTL input": Path("/box/Public/L4/Repository_al_oct2012/5.CCDTL/CCDTL_in.dat"),
     "LINAC3 RFQ output (Pb29+)": Path.home() / "cern/acc-models-linac3/sections/ITM/RFQ_out29.dat",
 }
-COLS = ["x", "x'", "y", "y'", "phase", "δ", "lost", "charge", "mass"]
+COLS = ["x", "x'", "y", "y'", "phase", "delta", "lost", "charge", "mass"]
 
-md = ["# M0.5: TRAVEL beam ↔ xt.Particles round trip", "",
+md = ["# M0.5: TRAVEL beam <-> xt.Particles round trip", "",
       f"Generated {datetime.date.today()} by `tools/m0_coordinates.py`. For each beam: "
       "`beam_from_particles(particles_from_beam(beam, frame), beam, frame)` compared bit for bit "
       "with the input. Each cell: % of particles exact / maximum error in ULP.", ""]

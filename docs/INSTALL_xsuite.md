@@ -15,7 +15,7 @@ Repositories cloned here (from https://github.com/xsuite/), 2026-12-20:
 
 ## 1. RPM packages (as root)
 
-Already present: python3-devel gcc gcc-c++ libgomp python3-numpy python3-scipy
+python3-devel gcc gcc-c++ libgomp python3-numpy python3-scipy
 python3-pandas python3-cffi python3-setuptools python3-matplotlib python3-pytest
 python3-tqdm python3-requests python3-pyyaml python3-sympy python3-psutil
 python3-ipython python3-pydot fftw-devel git ccache
@@ -31,7 +31,7 @@ Tests / development (recommended):
     sudo dnf install python3-pytest-mock python3-pytest-xdist python3-h5py \
                      python3-requests-mock
 
-Optional – OpenCL context on CPU (lets you test the GPU code path without a GPU):
+Optional - OpenCL context on CPU (lets you test the GPU code path without a GPU):
 
     sudo dnf install python3-pyopencl pocl
 

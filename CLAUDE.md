@@ -12,7 +12,7 @@ native xsuite elements and report to the xsuite and TRAVEL developers.
 ## Rules
 - Python packages (list and minimum versions: README, "Requirements"): OS package manager,
   globally; `pip --user` only for packages the OS does not provide at the required version
-  for the chosen interpreter. No venv. Python must be 3.11–3.14: where the default `python3`
+  for the chosen interpreter. No venv. Python must be 3.11-3.14: where the default `python3`
   is older (RHEL 9: 3.9), use `python3.11` in every command.
 - Never run Python with cwd inside `~/cern/xSuite` (package folders shadow the installs).
 - Reproduce TRAVEL behaviour, including quirks; log each quirk in `docs/travel_quirks.md`.

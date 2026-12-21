@@ -4,9 +4,9 @@ xSuite module with TRAVEL physics.
 
 TRAVEL linac physics (RF acceleration with space charge) as an xsuite family package.
 
-* `docs/00_PLAN.md` — implementation plan; `docs/decisions.md` — decision log
-* `docs/journal.md` — dated work log; `docs/presentation_notes.md` — points for the developers' meeting
-* `reference/` — build and run scripts for the Fortran TRAVEL reference
+* `docs/00_PLAN.md` - implementation plan; `docs/decisions.md` - decision log
+* `docs/journal.md` - dated work log; `docs/presentation_notes.md` - points for the developers' meeting
+* `reference/` - build and run scripts for the Fortran TRAVEL reference
 
 Install (no venv): `python3 -m pip install --user --no-build-isolation --no-deps -e .`
 
@@ -22,33 +22,33 @@ headers for the chosen interpreter.
 
 **Python packages.** Install each one from the OS package manager if it provides it for the
 chosen interpreter at the required version, otherwise with `python3 -m pip install --user`.
-"—" means no minimum is declared, by xtravel or by the xsuite packages at the versions below.
+"-" means no minimum is declared, by xtravel or by the xsuite packages at the versions below.
 
 | package | min version | needed by |
 |---|---|---|
 | python | 3.11 (< 3.15) | xtravel, xtrack, xsuite |
-| numpy | 2.0 | all; madng-tpsa uses `numpy.atan2` (numpy ≥ 2.0) without declaring it |
-| scipy | — (must be built for the numpy in use) | xobjects, xtrack, xfields |
+| numpy | 2.0 | all; madng-tpsa uses `numpy.atan2` (numpy >= 2.0) without declaring it |
+| scipy | - (must be built for the numpy in use) | xobjects, xtrack, xfields |
 | pandas | 2.0 | xtrack |
-| cffi | — | xobjects, madng-tpsa |
+| cffi | - | xobjects, madng-tpsa |
 | setuptools | 77 | build of xtravel, xobjects, xtrack, xfields |
 | setuptools-scm | 8 | build of xsuite |
-| wheel | — | build of xdeps |
-| Cython | — | build of xdeps |
+| wheel | - | build of xdeps |
+| Cython | - | build of xdeps |
 | poetry-core | 2.2 | build of xcoll |
-| meson | — | xcoll |
-| lark | — | xdeps |
+| meson | - | xcoll |
+| lark | - | xdeps |
 | ruamel.yaml | 0.17.31 | xcoll |
-| pyyaml | — | xwakes |
-| tqdm | — | xtrack |
-| requests | — | xtrack |
-| rich | — | madng-tpsa |
+| pyyaml | - | xwakes |
+| tqdm | - | xtrack |
+| requests | - | xtrack |
+| rich | - | madng-tpsa |
 | madng-tpsa | 1.0.0 | xtrack |
 | pip | 22 | editable install of xcoll |
-| pytest | — | tests |
-| pytest-mock | — | tests (xobjects, xtrack) |
-| pytest-xdist | — | tests |
-| h5py | — | tests (xfields) |
+| pytest | - | tests |
+| pytest-mock | - | tests (xobjects, xtrack) |
+| pytest-xdist | - | tests |
+| h5py | - | tests (xfields) |
 
 The xsuite packages themselves, as pinned by xsuite v0.72.0 (2026-12-20): xobjects 0.8.0,
 xdeps 0.11.2, xtrack 0.122.0, xpart 0.23.26, xfields 0.28.2, xcoll 0.13.3; also xwakes 0.2.13.

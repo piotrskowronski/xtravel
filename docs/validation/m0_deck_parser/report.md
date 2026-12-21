@@ -58,53 +58,53 @@ Every `*.txt` and `*.in` file under the TRAVEL tests, the LINAC4 repository and 
 
 | File | Detail |
 |---|---|
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/3_Magnets_UptoBHZ30_400mm_PSB.in` | 781 cards; 714 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-aperturesnotfinal.txt` | 248 cards; 230 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-disp-ellypse.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-disp.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-version2011.txt` | 518 cards; 451 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-zero.txt` | 250 cards; 232 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/ThreeHorBendsRec_CC.in` | 227 cards; 209 ported cards bit-identical; not ported: 4×6, 17×12 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/ThreeHorBendsRec_CCv1.txt` | 516 cards; 449 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/UptoBHZ30.in` | 439 cards; 420 ported cards bit-identical; not ported: 4×7, 17×12 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-aperturesnotfinal.txt` | 248 cards; 230 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-beampipe90.txt` | 248 cards; 230 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-beampipe95.txt` | 248 cards; 230 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-shrunk-ellypse.txt` | 250 cards; 232 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-shrunk.txt` | 250 cards; 232 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/check.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/energyspread at PSB/L4T.txt` | 520 cards; 453 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/energyspread at PSB/L4TBoff.txt` | 519 cards; 452 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/energyspread at PSB/L4TmaxDw.txt` | 520 cards; 453 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T_20mrad.txt` | 522 cards; 455 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T_2mrad.txt` | 522 cards; 455 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T_4mrad.txt` | 522 cards; 455 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T_8mrad.txt` | 522 cards; 455 ported cards bit-identical; not ported: 4×23, 17×44 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/L4T.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/L4Tbigbeta-disp.txt` | 522 cards; 454 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/L4Tbigbeta.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/L4Tsmallbeta.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/tunability/TravelBeamLine.in` | 522 cards; 454 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/tunability/TravelBeamLineE.in` | 522 cards; 454 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/L4T.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4T-disp.txt` | 520 cards; 452 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4T.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4Tbigbeta-disp.txt` | 524 cards; 454 ported cards bit-identical; not ported: 4×23, 17×44, 70×1, 90×1, 91×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4Tbigbeta.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4Tsmallbeta-disp.txt` | 522 cards; 454 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4Tsmallbeta.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/tunability/L4T.txt` | 522 cards; 454 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/tunability/TravelBeamLine.in` | 229 cards; 181 ported cards bit-identical; not ported: 4×16, 17×32 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/tunability/TravelBeamLineE.in` | 229 cards; 181 ported cards bit-identical; not ported: 4×16, 17×32 |
-| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/zeroC_UptoBHZ30.in` | 439 cards; 420 ported cards bit-identical; not ported: 4×7, 17×12 |
-| `L4/7.TransferLine/nominal2019/L4T.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4×6, 17×11, 70×1 |
-| `L4/7.TransferLine/nominal2019/L4T1.txt` | 530 cards; 462 ported cards bit-identical; not ported: 4×23, 17×44, 70×1 |
-| `L4/MEBT-Commissioning-04-2013/meas_vs_simu/bunchersoff/spectro.txt` | 135 cards; 131 ported cards bit-identical; not ported: 4×1, 17×2, 82×1 |
-| `L4/MEBT-Commissioning-04-2013/meas_vs_simu/bunchersoff/straight.txt` | 39 cards; 38 ported cards bit-identical; not ported: 82×1 |
-| `L4/MEBT-Commissioning-04-2013/spectro.txt` | 135 cards; 131 ported cards bit-identical; not ported: 4×1, 17×2, 82×1 |
-| `L4/MEBT-Commissioning-04-2013/straight.txt` | 126 cards; 125 ported cards bit-identical; not ported: 82×1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/3_Magnets_UptoBHZ30_400mm_PSB.in` | 781 cards; 714 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-aperturesnotfinal.txt` | 248 cards; 230 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-disp-ellypse.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-disp.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-version2011.txt` | 518 cards; 451 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T-zero.txt` | 250 cards; 232 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/L4T.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/ThreeHorBendsRec_CC.in` | 227 cards; 209 ported cards bit-identical; not ported: 4x6, 17x12 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/ThreeHorBendsRec_CCv1.txt` | 516 cards; 449 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/UptoBHZ30.in` | 439 cards; 420 ported cards bit-identical; not ported: 4x7, 17x12 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-aperturesnotfinal.txt` | 248 cards; 230 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-beampipe90.txt` | 248 cards; 230 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-beampipe95.txt` | 248 cards; 230 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-shrunk-ellypse.txt` | 250 cards; 232 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/L4T-shrunk.txt` | 250 cards; 232 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/acceptance/check.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/energyspread at PSB/L4T.txt` | 520 cards; 453 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/energyspread at PSB/L4TBoff.txt` | 519 cards; 452 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/energyspread at PSB/L4TmaxDw.txt` | 520 cards; 453 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T_20mrad.txt` | 522 cards; 455 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T_2mrad.txt` | 522 cards; 455 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T_4mrad.txt` | 522 cards; 455 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/sensitivity/bendingerrors/L4T_8mrad.txt` | 522 cards; 455 ported cards bit-identical; not ported: 4x23, 17x44 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/L4T.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/L4Tbigbeta-disp.txt` | 522 cards; 454 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/L4Tbigbeta.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/L4Tsmallbeta.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/tunability/TravelBeamLine.in` | 522 cards; 454 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/1.4disp/tunability/TravelBeamLineE.in` | 522 cards; 454 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/L4T.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4T-disp.txt` | 520 cards; 452 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4T.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4Tbigbeta-disp.txt` | 524 cards; 454 ported cards bit-identical; not ported: 4x23, 17x44, 70x1, 90x1, 91x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4Tbigbeta.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4Tsmallbeta-disp.txt` | 522 cards; 454 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/L4Tsmallbeta.txt` | 519 cards; 451 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/tunability/L4T.txt` | 522 cards; 454 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/tunability/TravelBeamLine.in` | 229 cards; 181 ported cards bit-identical; not ported: 4x16, 17x32 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/variousoptics/zerodisp/tunability/TravelBeamLineE.in` | 229 cards; 181 ported cards bit-identical; not ported: 4x16, 17x32 |
+| `L4/7.TransferLine/3_BENDINGS_HORIZONTAL/zeroC_UptoBHZ30.in` | 439 cards; 420 ported cards bit-identical; not ported: 4x7, 17x12 |
+| `L4/7.TransferLine/nominal2019/L4T.txt` | 251 cards; 233 ported cards bit-identical; not ported: 4x6, 17x11, 70x1 |
+| `L4/7.TransferLine/nominal2019/L4T1.txt` | 530 cards; 462 ported cards bit-identical; not ported: 4x23, 17x44, 70x1 |
+| `L4/MEBT-Commissioning-04-2013/meas_vs_simu/bunchersoff/spectro.txt` | 135 cards; 131 ported cards bit-identical; not ported: 4x1, 17x2, 82x1 |
+| `L4/MEBT-Commissioning-04-2013/meas_vs_simu/bunchersoff/straight.txt` | 39 cards; 38 ported cards bit-identical; not ported: 82x1 |
+| `L4/MEBT-Commissioning-04-2013/spectro.txt` | 135 cards; 131 ported cards bit-identical; not ported: 4x1, 17x2, 82x1 |
+| `L4/MEBT-Commissioning-04-2013/straight.txt` | 126 cards; 125 ported cards bit-identical; not ported: 82x1 |
 
 ## both reject
 

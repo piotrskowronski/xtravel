@@ -69,7 +69,7 @@ def nint(x: float) -> int:
 
 
 def _upcase(text: str) -> str:
-    """UPCASE (Commons.f90): drop leading blanks/tabs, a–z → A–Z, tab → space."""
+    """UPCASE (Commons.f90): drop leading blanks/tabs, a-z -> A-Z, tab -> space."""
     t = text.lstrip(" \t")
     return "".join(c.upper() if "a" <= c <= "z" else (" " if c == "\t" else c) for c in t)
 

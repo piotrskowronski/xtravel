@@ -10,11 +10,11 @@ the users to confirm that they don't need them, today or for future studies.
 | # | Feature | TRAVEL code | Evidence it is unused | Question for users / developers |
 |---|---|---|---|---|
 | X1 | **Coulomb-law space charge** (point-to-point, card 24 with a negative current) | `CLASCH` in `Spacecharges_mod.f90` | All 22 LINAC4 decks and both LINAC3 decks with SC use a positive current, i.e. rings of charge (`linac4_inventory.md`, `linac3_inventory.md`) | Is it used anywhere, for example in benchmark or LEBT studies? Should xsuite offer it? |
-| X2 | **Quadrupole fringe fields** (card 5 entry/exit flags, parameters 4–7) | `QUADFRINGE` (`QuadFringe.f90`) | Flags are 0 on every quadrupole in the LINAC4 DTL/CCDTL/PIMS decks and in both LINAC3 decks | Are hard-edge quadrupoles good enough for the linac quads? Are fringes needed in the transfer lines? |
+| X2 | **Quadrupole fringe fields** (card 5 entry/exit flags, parameters 4-7) | `QUADFRINGE` (`QuadFringe.f90`) | Flags are 0 on every quadrupole in the LINAC4 DTL/CCDTL/PIMS decks and in both LINAC3 decks | Are hard-edge quadrupoles good enough for the linac quads? Are fringes needed in the transfer lines? |
 | X3 | **Colton quadrupole model with third-order aberrations** (card 25) | `QUADC` in `Quadrupole.f90` | Card 25 is in no deck. Also, `QUADRUPOLE` sets `COLTON = .FALSE.` on entry (`Quadrupole.f90:34`), so `QUADC` **can never run**: it is dead code. | Is this intended, or a TRAVEL bug? |
-| X4 | Field-map tracking (cards 40–69) | `EB2DMap.f90`, `EB3DMap.f90`, … | Used only in LINAC4 LEBT (card 46), LINAC4 chopper on (cards 50, 54) and LINAC3 ITL (card 46) | Deferred, not dropped: is it needed for the first version? |
+| X4 | Field-map tracking (cards 40-69) | `EB2DMap.f90`, `EB3DMap.f90`, ... | Used only in LINAC4 LEBT (card 46), LINAC4 chopper on (cards 50, 54) and LINAC3 ITL (card 46) | Deferred, not dropped: is it needed for the first version? |
 | X5 | RFQ | not TRAVEL (PARMTEQ) | both machines | Out of scope; should the RFQ output beam be the start of every comparison? |
-| X6 | Filter (82), cards 90/91, acceptance (70), reference output (32) | `Filter.f90`, … | commissioning, optics studies and diagnostics only | Diagnostics: port only on request |
+| X6 | Filter (82), cards 90/91, acceptance (70), reference output (32) | `Filter.f90`, ... | commissioning, optics studies and diagnostics only | Diagnostics: port only on request |
 
 ## Other points
 

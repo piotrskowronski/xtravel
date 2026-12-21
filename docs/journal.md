@@ -2,7 +2,7 @@
 
 Dated log of work and findings, newest first.
 
-## 2026-12-20 — end of session (continue on the office desktop)
+## 2026-12-20 - end of session (continue on the office desktop)
 
 **Done today:** M0.1 skeleton, M0.2 reference builds and identity (`d501fb6`, `3c720ad` and `d452ecc` give
 bit-identical DTL results), M0.4 deck reader (0 mismatches against TRAVEL's READDECK on 299 files),
@@ -16,15 +16,15 @@ builds on a new machine (README, "Bootstrap"). xsuite install notes: `docs/INSTA
 2. M0.6: comparison library and report generator.
 3. M1: `DriftTrv` (card 3) in the TRAVEL frame, bit-compared against the dumps.
 
-## 2026-12-20 — M0.5 coordinate conversion (D12)
+## 2026-12-20 - M0.5 coordinate conversion (D12)
 
 `xtravel/coords.py`: `particles_from_beam(beam, frame)` and `beam_from_particles(p, template, frame)`.
-- Phase convention, checked in `Drift.f90`: φ grows when a particle is late,
-  `CORD(5) += 2πf·(Δt − Δt0)`, so zeta = −β0·c·φ/(2πf). With FREQ = 0, φ is a time and 2πf → 1
+- Phase convention, checked in `Drift.f90`: phi grows when a particle is late,
+  `CORD(5) += 2*pi*f*(dt - dt0)`, so `zeta = -beta0*c*phi/(2*pi*f)`. With FREQ = 0, phi is a time and `2*pi*f` -> 1
   (as `RayRun` sets it). `.DAT` files store FREQ in Hz.
 - Measured round trips (`tools/m0_coordinates.py`, `validation/m0_coordinates/report.md`):
   the TRAVEL frame is exact on the DTL, CCDTL and LINAC3 RFQ beams. The native frame is not:
-  x′ is off by 1 ULP for 0.04–0.4 % of particles and φ by up to 2 ULP for 17–28 %. The GeV↔eV
+  x' is off by 1 ULP for 0.04-0.4 % of particles and phi by up to 2 ULP for 17-28 %. The GeV<->eV
   round trip of P0 is inexact for 6 % of random values. Hence **D12**: the `*Trv` elements work
   in a TRAVEL frame that stores TRAVEL's numbers unconverted in the `xt.Particles` slots.
 - xsuite moves lost particles to the end of the arrays. `beam_from_particles` restores TRAVEL's
@@ -32,7 +32,7 @@ builds on a new machine (README, "Bootstrap"). xsuite install notes: `docs/INSTA
 - Consequence for the M1 kernels: never call `LocalParticle_update_p0c`, which would rescale
   px and zeta. The cavity sets p0c, beta0 and gamma0 itself, using TRAVEL's formulas.
 
-## 2026-12-20 — TRAVEL repo updated (27 commits, HEAD `d452ecc`)
+## 2026-12-20 - TRAVEL repo updated (27 commits, HEAD `d452ecc`)
 
 The pulled TRAVEL commits change `Cavity.f90`, `Drift.f90`, `RayRun.f90`, `Spacecharges_mod.f90`,
 `Output_mod.f90`, `TravMain.f90` and `Interface.f90`, plus new Makefiles and Python files.
@@ -44,21 +44,21 @@ identical `AvgOut`/`RMSOut`/`DEADRAY`
 The deck reader validation was regenerated against `d452ecc+dump`: still 0 mismatches.
 **Reference executable from now on: `d452ecc`** (`d452ecc+dump` for deck dumps).
 
-## 2026-12-20 — hand-over (work continues on the CERN desktop)
+## 2026-12-20 - hand-over (work continues on the CERN desktop)
 
 Bootstrap for a new machine: README "Bootstrap on a new machine"; working rules for Claude Code:
 `CLAUDE.md`. Claude's conversation and auto-memory stay on the machine where they were made, so
 this journal and `CLAUDE.md` are the state that moves between machines.
 **State:** M0.1, M0.2 and M0.4 done (15 tests pass). **Next:** M0.5 coordinate conversion
-TRAVEL ↔ `xt.Particles` with the round-trip precision test, then M0.6 comparison library and
+TRAVEL <-> `xt.Particles` with the round-trip precision test, then M0.6 comparison library and
 M0.2 remainder (full-precision per-element dumps).
 
-## 2026-12-20 — M0.4 deck reader
+## 2026-12-20 - M0.4 deck reader
 
 **Deck reader.** `xtravel/deck.py` ports `RMCOMMENTS`, `CHKCARD` and `ESETUP` rule for rule.
-It covers comments (`C`/`REM` lines, `( … )`), `"labels"`, `'file names'` turned into 3-digit file
+It covers comments (`C`/`REM` lines, `( ... )`), `"labels"`, `'file names'` turned into 3-digit file
 numbers, cards spanning several lines, text after `;` ignored, `SENTINEL`, and Fortran `NINT`. Unit
-conversions are implemented for cards 3, 5, 7, 13, 15, 16, 20–24, 32–34 and 36–39; any other card
+conversions are implemented for cards 3, 5, 7, 13, 15, 16, 20-24, 32-34 and 36-39; any other card
 type raises `NotImplementedError`. Constants come from `xtravel/constants.py`, which
 `tools/gen_constants.py` generates verbatim from `Params.f90` (e.g. the truncated `DEGREE`).
 
@@ -77,7 +77,7 @@ type raises `NotImplementedError`. Constants come from `xtravel/constants.py`, w
 Report: `validation/m0_deck_parser/report.md`. The tests in `tests/test_deck.py` check the
 tokenizer, error cases, every conversion, and bit equality with TRAVEL on a synthetic deck and the DTL.
 
-## 2026-12-20 — M0 started
+## 2026-12-20 - M0 started
 
 **Repository.** Pushed to `git@github.com:piotrskowronski/xtravel.git` (`main`). GitHub's initial commit
 (README, Python `.gitignore`, GPL-3.0 LICENSE) was merged in; the licence is Apache-2.0 (D11).
@@ -92,7 +92,7 @@ same as the rest of xsuite, which the planned inclusion in the meta-package requ
 at that commit from `~/cern/travel` with `git archive` (never building in the working tree), and
 deletes the `.o`, `.mod` and `travel` files that are committed in that repo. It builds with the
 repo's Makefile and writes `build_info.txt` (commit, compiler, flags, sha256). Optional patches
-are applied with `PATCHES=… SUFFIX=…`.
+are applied with `PATCHES=... SUFFIX=...`.
 
 - `d501fb6` (code received from JBL) and `3c720ad` (HEAD) both compile with gfortran 16.2.1.
 - `d501fb6` crashes with SIGSEGV when it writes a beam file (`DATWRITE`, reached from card 37 at
