@@ -2,6 +2,22 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - D14: combined tolerance for space charge
+
+User agreed to change D10 for space charge and asked for an OR condition: relative or absolute
+difference small. Implemented in `xtravel.compare` as per-particle-coordinate
+`min(rel / rtol, |diff| / (atol * rms)) <= 1` ("excess"), counted as `n_out`; defaults
+`RTOL = 1e-12`, `ATOL = 1e-11` (x rms); `compare_runs(..., rtol, atol)`, `passes(combined=True)`,
+excess figure and table columns in the report. `tolerance_floor()` (streamed) measures the
+tolerance a perturbed run needs; `tools/m0_compare.py` appends that calibration to the 1-ULP report.
+First DTL cell: floor = rtol 1e-13 with atol 5.02e-12, or atol 1e-13 with rtol 3.46e-11; the 1-ULP
+run PASSES the defaults with worst excess 0.50 (dp in the quadrupole SC steps). D14 recorded, plan
+criteria 1f/1g updated, and the 1-ULP findings written up for the talk in `presentation_notes.md`
+(user asked to keep that knowledge for the presentations). 9 compare tests (new: OR logic).
+
+**Next:** M1 test 1a, `DriftTrv`. Later, for the talk: 1-ULP sensitivity on the full DTL (use
+`XTRAVEL_DUMP_CARDS` or SC-off snapshots to keep the dump size down).
+
 ## 2026-12-21 - M0.6 comparison library and report generator
 
 **Library** `xtravel/compare.py`, on TRAVEL-unit `cord` arrays (row i = same particle on both

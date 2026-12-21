@@ -13,6 +13,12 @@ Precision measures (per coordinate, over particles alive on both sides):
   particles. Per-particle ULP and relative differences blow up for coordinates near zero
   (a particle near the axis); the normalised difference measures the error at the scale of
   the beam, which is what matters where the port cannot be bit-exact (space charge).
+Combined tolerance (D14, amending D10), per particle and coordinate, like numpy.isclose:
+  within  <=>  relative difference <= rtol  OR  |a - b| <= atol * rms(reference coordinate).
+A particle is out of tolerance only if it fails both. "Excess" = min(rel / rtol, norm / atol):
+<= 1 means within. Defaults RTOL, ATOL come from TRAVEL's own sensitivity to a 1-ULP input
+change on one DTL cell (tools/m0_compare.py): noise floor rtol 1e-13 with atol 5e-12, or
+atol 1e-13 with rtol 3.5e-11; recalibrate for longer decks with the same tool.
 Beam measures: loss set (particle and card of loss), centroids, rms and rms emittances.
 """
 from __future__ import annotations
@@ -25,6 +31,8 @@ import numpy as np
 
 from .io import CORD_NAMES
 
+RTOL = 1e-12      # D14 default relative tolerance
+ATOL = 1e-11      # D14 default absolute tolerance, in units of the coordinate's rms
 PHASE_SPACE = ("x", "xp", "y", "yp", "phi", "dp")           # columns 0-5
 COMPARED = PHASE_SPACE + ("charge", "mass")                  # columns 0-5, 7, 8
 COLUMN = {name: i for i, name in enumerate(CORD_NAMES)}
@@ -135,6 +143,17 @@ class SnapshotComparison:
     scalars: dict                   # name -> (ref, test, ulp)
     moments_ref: dict
     moments_test: dict
+    rtol: float = RTOL
+    atol: float = ATOL
+
+    @property
+    def n_out(self) -> int:
+        """Particle-coordinate pairs outside the combined tolerance."""
+        return sum(int(s["n_out"]) for s in self.coords.values())
+
+    @property
+    def max_excess(self) -> float:
+        return max(float(s["max_excess"]) for s in self.coords.values())
 
     @property
     def loss_set_equal(self) -> bool:
@@ -157,7 +176,8 @@ class SnapshotComparison:
         return float(relative_difference(self.moments_ref[name], self.moments_test[name]))
 
 
-def compare_snapshots(ref: Snapshot, test: Snapshot) -> SnapshotComparison:
+def compare_snapshots(ref: Snapshot, test: Snapshot, rtol: float = RTOL,
+                      atol: float = ATOL) -> SnapshotComparison:
     a, b = np.asarray(ref.cord), np.asarray(test.cord)
     if a.shape != b.shape:
         raise ValueError(f"{ref.label}: shapes differ {a.shape} vs {b.shape}")
@@ -174,6 +194,11 @@ def compare_snapshots(ref: Snapshot, test: Snapshot) -> SnapshotComparison:
         max_abs = float(np.abs(x - y).max()) if ulp.size else 0.0
         rms = float(x.std()) if ulp.size else 0.0
         norm = max_abs / rms if rms > 0 else (0.0 if max_abs == 0 else float("inf"))
+        # combined tolerance: out only if both relative and rms-scaled differences exceed
+        with np.errstate(divide="ignore", invalid="ignore"):
+            pnorm = (np.abs(x - y) / rms if rms > 0
+                     else np.where(x == y, 0.0, np.inf))
+        excess = np.minimum(rel / rtol, pnorm / atol) if ulp.size else np.zeros(0)
         coords[name] = {
             "max_ulp": int(ulp.max()) if ulp.size else 0,
             "max_abs": max_abs,
@@ -182,6 +207,8 @@ def compare_snapshots(ref: Snapshot, test: Snapshot) -> SnapshotComparison:
             "identical": float((ulp == 0).mean()) if ulp.size else 1.0,
             "worst": worst,
             "hist": ulp_histogram(ulp),
+            "max_excess": float(excess.max()) if excess.size else 0.0,
+            "n_out": int((excess > 1).sum()),
         }
     scalars = {}
     for s in SCALARS:
@@ -195,7 +222,7 @@ def compare_snapshots(ref: Snapshot, test: Snapshot) -> SnapshotComparison:
         lost_only_test=np.flatnonzero((la == 0) & (lb != 0)),
         lost_card_differs=np.flatnonzero(dead_both & (la != lb)),
         coords=coords, scalars=scalars,
-        moments_ref=moments(a), moments_test=moments(b))
+        moments_ref=moments(a), moments_test=moments(b), rtol=rtol, atol=atol)
 
 
 @dataclass
@@ -217,13 +244,22 @@ class RunComparison:
         return max((s.max_norm for s in self.steps), default=0.0)
 
     @property
+    def max_excess(self) -> float:
+        return max((s.max_excess for s in self.steps), default=0.0)
+
+    @property
+    def n_out(self) -> int:
+        return sum(s.n_out for s in self.steps)
+
+    @property
     def loss_sets_equal(self) -> bool:
         return all(s.loss_set_equal for s in self.steps)
 
     def passes(self, max_ulp: int | None = None, max_rel: float | None = None,
-               max_norm: float | None = None) -> bool:
-        """D10 criteria: ``max_ulp`` for per-particle kernels; ``max_rel`` (per particle) or
-        ``max_norm`` (|difference| / rms) for space charge. Missing snapshots and loss-set
+               max_norm: float | None = None, combined: bool = False) -> bool:
+        """``max_ulp``: per-particle kernels (D10). ``combined=True``: space charge (D14), every
+        particle within rtol OR atol*rms as given to ``compare_runs``. ``max_rel`` and
+        ``max_norm`` bound each measure on its own. Missing snapshots and loss-set
         differences always fail."""
         ok = self.loss_sets_equal and not self.missing_in_test and not self.missing_in_ref
         if max_ulp is not None:
@@ -232,18 +268,59 @@ class RunComparison:
             ok &= self.max_rel <= max_rel
         if max_norm is not None:
             ok &= self.max_norm <= max_norm
+        if combined:
+            ok &= self.n_out == 0
         return bool(ok)
 
 
-def compare_runs(ref: list[Snapshot], test: list[Snapshot]) -> RunComparison:
+def compare_runs(ref: list[Snapshot], test: list[Snapshot], rtol: float = RTOL,
+                 atol: float = ATOL) -> RunComparison:
     """Pair snapshots by key, in the reference order. One snapshot pair is in memory at
-    a time (memory-mapped dumps are read as they are compared)."""
+    a time (memory-mapped dumps are read as they are compared). ``rtol``/``atol``: the
+    combined tolerance (D14)."""
     tmap = {s.key: s for s in test}
     rkeys = {s.key for s in ref}
-    steps = [compare_snapshots(r, tmap[r.key]) for r in ref if r.key in tmap]
+    steps = [compare_snapshots(r, tmap[r.key], rtol, atol) for r in ref if r.key in tmap]
     return RunComparison(steps,
                          missing_in_test=[r.key for r in ref if r.key not in tmap],
                          missing_in_ref=[t.key for t in test if t.key not in rkeys])
+
+
+def tolerance_floor(ref: list[Snapshot], test: list[Snapshot],
+                    rtols=(1e-14, 1e-13, 1e-12, 1e-11), atols=(1e-15, 1e-14, 1e-13, 1e-12)):
+    """Smallest combined tolerance that ``test`` meets against ``ref`` (phase-space columns,
+    all paired snapshots, streamed). Used to calibrate D14 on a 1-ULP perturbed run:
+    for each rtol, the atol (x rms) needed so that every value is within; for each atol,
+    the rtol needed. Returns (rows_by_rtol, rows_by_atol) of (given, needed, n_above_given)."""
+    tmap = {s.key: s for s in test}
+    need_a = {r: [0.0, 0] for r in rtols}
+    need_r = {a: [0.0, 0] for a in atols}
+    for snap in ref:
+        if snap.key not in tmap:
+            continue
+        A, B = np.asarray(snap.cord), np.asarray(tmap[snap.key].cord)
+        both = (A[:, LOST] == 0) & (B[:, LOST] == 0)
+        for name in PHASE_SPACE:
+            x, y = A[both, COLUMN[name]], B[both, COLUMN[name]]
+            d = np.abs(x - y)
+            m = d > 0
+            if not m.any():
+                continue
+            rms = x.std()
+            rel = relative_difference(x[m], y[m])
+            norm = d[m] / rms if rms > 0 else np.full(int(m.sum()), np.inf)
+            for r in rtols:
+                sel = rel > r
+                if sel.any():
+                    need_a[r][0] = max(need_a[r][0], float(norm[sel].max()))
+                    need_a[r][1] += int(sel.sum())
+            for a in atols:
+                sel = norm > a
+                if sel.any():
+                    need_r[a][0] = max(need_r[a][0], float(rel[sel].max()))
+                    need_r[a][1] += int(sel.sum())
+    return ([(r, v[0], v[1]) for r, v in need_a.items()],
+            [(a, v[0], v[1]) for a, v in need_r.items()])
 
 
 # ---- report -----------------------------------------------------------------------------
@@ -255,7 +332,7 @@ def write_csv(cmp: RunComparison, path: Path) -> None:
             "loss_set_equal"]
     for c in COMPARED:
         head += [f"{c}_max_ulp", f"{c}_max_abs", f"{c}_max_rel", f"{c}_max_norm",
-                 f"{c}_identical"]
+                 f"{c}_identical", f"{c}_max_excess", f"{c}_n_out"]
     head += [f"{s}_ulp" for s in SCALARS] + [f"{m}_rel" for m in mom]
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
@@ -266,7 +343,8 @@ def write_csv(cmp: RunComparison, path: Path) -> None:
             for c in COMPARED:
                 d = s.coords[c]
                 row += [d["max_ulp"], repr(d["max_abs"]), repr(d["max_rel"]),
-                        repr(d["max_norm"]), repr(d["identical"])]
+                        repr(d["max_norm"]), repr(d["identical"]), repr(d["max_excess"]),
+                        d["n_out"]]
             row += [s.scalars[x][2] if x in s.scalars else "" for x in SCALARS]
             row += [repr(s.moment_rel(m)) for m in mom]
             w.writerow(row)
@@ -353,6 +431,29 @@ def plot_report(cmp: RunComparison, outdir: Path, title: str) -> list[str]:
     fig.savefig(outdir / files[-1], dpi=120, facecolor="white")
     plt.close(fig)
 
+    # 1c. combined tolerance: max excess per coordinate, line at 1 = tolerance (D14)
+    fig, axes = plt.subplots(2, 3, figsize=(10, 5.2), sharex=True, sharey=True)
+    for ax, name in zip(axes.flat, PHASE_SPACE):
+        y = [s.coords[name]["max_excess"] for s in cmp.steps]
+        _style(ax)
+        ax.axhline(1, color=INK2, linewidth=1, linestyle="--")
+        ax.plot(x, y, color=SERIES[0], linewidth=2, marker="o", markersize=3)
+        ax.set_yscale("symlog", linthresh=1e-3)
+        ax.set_title(name, color=INK, fontsize=10, loc="left")
+        _card_ticks(ax, cmp)
+    axes[0, -1].text(0.98, 0.5, "tolerance", transform=axes[0, -1].get_yaxis_transform(),
+                     ha="right", va="bottom", color=INK2, fontsize=8)
+    _all_zero(axes, [s.coords[c]["max_excess"] for s in cmp.steps for c in PHASE_SPACE], 10)
+    for ax in axes[:, 0]:
+        ax.set_ylabel("min(rel/rtol, |diff|/(atol rms))", color=INK2, fontsize=8)
+    st = cmp.steps[0]
+    fig.suptitle(f"{title}: combined tolerance (rtol {st.rtol:g} or atol {st.atol:g} x rms), "
+                 f"worst particle", color=INK, fontsize=11, x=0.01, ha="left")
+    fig.tight_layout()
+    files.append("excess_by_step.png")
+    fig.savefig(outdir / files[-1], dpi=120, facecolor="white")
+    plt.close(fig)
+
     # 2. relative difference of beam moments, by plane (3 series: slots 1-3, labelled)
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.4), sharex=True, sharey=True)
     groups = {"centroid": ["mean_x", "mean_y", "mean_phi"],
@@ -419,14 +520,21 @@ def write_report(cmp: RunComparison, outdir: Path | str, title: str, description
     if description:
         L += [description, ""]
     if criterion is not None:
-        crit = ", ".join(f"{k} <= {v}" for k, v in criterion.items())
+        st = cmp.steps[0] if cmp.steps else None
+        crit = ", ".join(
+            (f"every value within relative {st.rtol:g} OR {st.atol:g} x rms (D14)" if k == "combined"
+             else f"{k} <= {v}") for k, v in criterion.items() if v is not None and v is not False)
         verdict = "**PASS**" if cmp.passes(**criterion) else "**FAIL**"
         L += [f"Criterion: {crit}, identical loss set, same snapshots. Result: {verdict}", ""]
+    st = cmp.steps[0]
     L += ["## Summary", "",
           f"- Snapshots compared: {len(cmp.steps)}; missing in test: {len(cmp.missing_in_test)}, "
           f"missing in reference: {len(cmp.missing_in_ref)}",
           f"- Largest difference over all snapshots: {cmp.max_ulp} ULP, relative {_fmt(cmp.max_rel)}, "
           f"|difference| / rms {_fmt(cmp.max_norm)}",
+          f"- Combined tolerance (D14: relative <= {st.rtol:g} OR |difference| <= {st.atol:g} x rms): "
+          f"{cmp.n_out} particle-coordinate values outside over all snapshots; worst excess "
+          f"{cmp.max_excess:.3g} (<= 1 is within)",
           f"- Loss sets identical at every snapshot: {'yes' if cmp.loss_sets_equal else '**no**'}",
           f"- Particles: {last.n}; alive at the end: reference {last.n_alive_ref}, "
           f"test {last.n_alive_test}", ""]
@@ -436,12 +544,12 @@ def write_report(cmp: RunComparison, outdir: Path | str, title: str, description
               f"{bad.lost_only_ref[:10].tolist()}, only in test {bad.lost_only_test[:10].tolist()}, "
               f"different card {bad.lost_card_differs[:10].tolist()}", ""]
     L += [f"## Final state ({last.label})", "",
-          "| coordinate | max ULP | max abs | max rel | max abs / rms | bit-identical | worst particle (ULP) |",
-          "|---|---|---|---|---|---|---|"]
+          "| coordinate | max ULP | max abs | max rel | max abs / rms | excess (D14) | outside | bit-identical | worst particle (ULP) |",
+          "|---|---|---|---|---|---|---|---|---|"]
     for c in COMPARED:
         d = last.coords[c]
         L.append(f"| {c} | {d['max_ulp']} | {_fmt(d['max_abs'])} | {_fmt(d['max_rel'])} | "
-                 f"{_fmt(d['max_norm'])} | "
+                 f"{_fmt(d['max_norm'])} | {d['max_excess']:.3g} | {d['n_out']} | "
                  f"{100 * d['identical']:.2f} % | {d['worst'] if d['worst'] >= 0 else '-'} |")
     L += ["", "| scalar | reference | test | ULP |", "|---|---|---|---|"]
     for s, (r, t, u) in last.scalars.items():

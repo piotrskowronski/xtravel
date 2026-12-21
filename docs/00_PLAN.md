@@ -146,7 +146,7 @@ Each test uses two beams: the 89 204-particle `DTL_IN.DAT`, and about 20 hand-pi
 | 1c | aperture (13/15) with particles placed to be lost | identical loss set; 0 ULP for survivors |
 | 1d | cavity, card 21 off | 0 ULP target, <= 1e-14 relative accepted |
 | 1e | drift-cavity-drift-cavity with card 21 on | same as 1d, and identical `RFPHI` and `P0` after each cavity |
-| 1f | `SCHEFF` space charge in a drift, NS = 1 and 4, fixed and dynamic mesh (`DR = DZ = 0`) | <= 1e-13 relative, serial context; any larger difference explained |
+| 1f | `SCHEFF` space charge in a drift, NS = 1 and 4, fixed and dynamic mesh (`DR = DZ = 0`) | every value within relative 1e-12 OR 1e-11 x rms (D14, calibrated per deck on the 1-ULP noise floor), serial context; any larger difference explained |
 | 1g | space charge in a quadrupole | same as 1f |
 
 The pass criteria are proposals to be confirmed: "0 ULP" may relax to a few ULP if gfortran

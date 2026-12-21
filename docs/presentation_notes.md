@@ -26,3 +26,36 @@ the users to confirm that they don't need them, today or for future studies.
 * **LINAC3 ITM space charge** has the DC-beam flag set right after the RFQ (`linac3_inventory.md`).
 * **LINAC3 IH tanks** are not in `acc-models-linac3`.
 * TRAVEL quirks found while porting are listed in `travel_quirks.md` (started in M0).
+
+## Numerical sensitivity: what a 1-ULP change does (M0.6)
+
+*Figures and numbers: `validation/m0_compare_1ulp/` (regenerate with `tools/m0_compare.py`, ~15 s);
+reference run-to-run check: `validation/m0_compare_determinism/`.*
+
+Experiment: TRAVEL (`d452ecc`, gfortran 11.5) on the first Linac4 DTL cell (SC 62.44 mA rings of
+charge, NS = 4, drift-cavity-drift-quad-drift-cavity-drift), 89 204 particles, run twice: once as is,
+once with x of every particle moved by +1 ULP. Beam compared after every card and before/after
+every SC kick (53 snapshots).
+
+* **TRAVEL is deterministic:** two identical runs agree to 0 ULP at all 53 snapshots.
+* **Space charge spreads a last-bit difference to everything at once.** Before the first SC kick only
+  x differs; after it x', y, y', phase and dp differ too, because every particle's kick comes from
+  the shared mesh. (Observed: up to the first kick, i.e. through the first half drift, only x differs.
+  Not yet measured: cavity or quadrupole without SC; to do with SC off, for the talk.)
+* **Per-particle numbers look alarming and are misleading:** up to 1.3e6 ULP and 2.3e-10 relative,
+  but the largest absolute difference in x is 4e-18 m. They come from particles whose coordinate is
+  near zero (relative and ULP measures blow up there).
+* **At the scale of the beam it stays tiny and bounded:** |difference| / rms <= 5e-12 over the whole
+  cell (2e-13 at its end). The worst case is dp inside the quadrupole's SC steps (5e-12), which drops back
+  after the quad. rms sizes stay bit-identical; emittances agree within 1e-15; centroids within 2e-13
+  (relative to a centroid near zero).
+* **Consequence for validation (D14):** "relative <= 1e-13 per particle" cannot be met even by TRAVEL
+  against itself. The criterion is now relative <= 1e-12 **or** |difference| <= 1e-11 x rms per
+  particle coordinate; TRAVEL's own 1-ULP noise uses half of it. Message for the talk: for space charge,
+  "bit-exact" is not a meaningful target across compilers or orderings of a sum; agreement at the
+  level of TRAVEL's own last-bit sensitivity is.
+* **For the xsuite developers:** the same applies to any comparison of SC codes (e.g. a native
+  `SpaceCharge3D` against TRAVEL in M4): state differences relative to the beam size, and quote the
+  1-ULP noise floor of the reference code next to them.
+* Open: repeat on the full DTL (469 cards) to show how the floor grows along a real linac.
+

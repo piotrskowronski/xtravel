@@ -19,7 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
-from xtravel.compare import compare_runs, snapshots_from_trackdump, write_report
+from xtravel.compare import (ATOL, RTOL, compare_runs, snapshots_from_trackdump,
+                             tolerance_floor, write_report)
 from xtravel.fortran import REFERENCE_DIR, read_trackdump, run_travel, travel_executable
 from xtravel.io import read_dat, write_dat
 
@@ -68,10 +69,23 @@ def main():
         cmp, DOCS / "m0_compare_1ulp",
         "M0.6 - sensitivity: input x moved by 1 ULP",
         DESCRIPTION + " Test run: the same, with x of every particle moved by +1 ULP "
-        "(`numpy.nextafter`). Not a pass/fail test: it shows how much a last-bit difference "
-        "grows, which bounds what a bit-exact port can be expected to hold where it is not "
-        "bit-exact (space charge, D10).")
-    print(p, "max ULP", cmp.max_ulp, "max rel", cmp.max_rel)
+        "(`numpy.nextafter`). It shows how much a last-bit difference grows: the noise floor "
+        "that any port which is not bit-exact (space charge) has to be judged against, and "
+        "the calibration of the D14 combined tolerance (table at the end).",
+        criterion={"combined": True})
+    by_rtol, by_atol = tolerance_floor(ref, pert)
+    T = ["", "## D14 calibration: combined tolerance needed by this 1-ULP run", "",
+         "A value is within if relative <= rtol OR |difference| <= atol x rms. "
+         "Over all snapshots and phase-space coordinates:", "",
+         "| given rtol | values above it | atol (x rms) needed |", "|---|---|---|"]
+    T += [f"| {r:g} | {n} | {a:.2e} |" for r, a, n in by_rtol]
+    T += ["", "| given atol (x rms) | values above it | rtol needed |", "|---|---|---|"]
+    T += [f"| {a:g} | {n} | {r:.2e} |" for a, r, n in by_atol]
+    T += ["", f"Defaults chosen (D14): rtol = {RTOL:g}, atol = {ATOL:g} x rms.", ""]
+    with open(p, "a") as f:
+        f.write("\n".join(T))
+    print(p, "max ULP", cmp.max_ulp, "max rel", cmp.max_rel, "n_out", cmp.n_out,
+          "excess", cmp.max_excess)
 
     if not keep:
         shutil.rmtree(RUNS)

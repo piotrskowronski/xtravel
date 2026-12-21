@@ -10,21 +10,22 @@ Criterion: max_ulp <= 0, identical loss set, same snapshots. Result: **PASS**
 
 - Snapshots compared: 53; missing in test: 0, missing in reference: 0
 - Largest difference over all snapshots: 0 ULP, relative 0, |difference| / rms 0
+- Combined tolerance (D14: relative <= 1e-12 OR |difference| <= 1e-11 x rms): 0 particle-coordinate values outside over all snapshots; worst excess 0 (<= 1 is within)
 - Loss sets identical at every snapshot: yes
 - Particles: 89204; alive at the end: reference 89204, test 89204
 
 ## Final state (card 12)
 
-| coordinate | max ULP | max abs | max rel | max abs / rms | bit-identical | worst particle (ULP) |
-|---|---|---|---|---|---|---|
-| x | 0 | 0 | 0 | 0 | 100.00 % | - |
-| xp | 0 | 0 | 0 | 0 | 100.00 % | - |
-| y | 0 | 0 | 0 | 0 | 100.00 % | - |
-| yp | 0 | 0 | 0 | 0 | 100.00 % | - |
-| phi | 0 | 0 | 0 | 0 | 100.00 % | - |
-| dp | 0 | 0 | 0 | 0 | 100.00 % | - |
-| charge | 0 | 0 | 0 | 0 | 100.00 % | - |
-| mass | 0 | 0 | 0 | 0 | 100.00 % | - |
+| coordinate | max ULP | max abs | max rel | max abs / rms | excess (D14) | outside | bit-identical | worst particle (ULP) |
+|---|---|---|---|---|---|---|---|---|
+| x | 0 | 0 | 0 | 0 | 0 | 0 | 100.00 % | - |
+| xp | 0 | 0 | 0 | 0 | 0 | 0 | 100.00 % | - |
+| y | 0 | 0 | 0 | 0 | 0 | 0 | 100.00 % | - |
+| yp | 0 | 0 | 0 | 0 | 0 | 0 | 100.00 % | - |
+| phi | 0 | 0 | 0 | 0 | 0 | 0 | 100.00 % | - |
+| dp | 0 | 0 | 0 | 0 | 0 | 0 | 100.00 % | - |
+| charge | 0 | 0 | 0 | 0 | 0 | 0 | 100.00 % | - |
+| mass | 0 | 0 | 0 | 0 | 0 | 0 | 100.00 % | - |
 
 | scalar | reference | test | ULP |
 |---|---|---|---|
@@ -53,6 +54,8 @@ Largest ULP over all coordinates, and the first snapshot where any difference ap
 ![max_ulp_by_step.png](max_ulp_by_step.png)
 
 ![max_norm_by_step.png](max_norm_by_step.png)
+
+![excess_by_step.png](excess_by_step.png)
 
 ![moments_by_step.png](moments_by_step.png)
 

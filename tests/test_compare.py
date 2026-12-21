@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from xtravel.compare import (Snapshot, compare_runs, compare_snapshots, moments,
+from xtravel.compare import (ATOL, RTOL, Snapshot, compare_runs, compare_snapshots, moments,
                              relative_difference, ulp_distance, ulp_histogram,
                              ulp_histogram_labels, write_report)
 
@@ -128,8 +128,35 @@ def test_compare_runs_pairing_and_criteria(tmp_path):
     path = write_report(same, tmp_path / "rep", "test run", criterion={"max_ulp": 0})
     text = path.read_text()
     assert "**FAIL**" in text and "first difference: card 2" in text
-    for f in ("steps.csv", "max_ulp_by_step.png", "max_norm_by_step.png", "moments_by_step.png",
-              "ulp_hist_last.png"):
+    for f in ("steps.csv", "max_ulp_by_step.png", "max_norm_by_step.png", "excess_by_step.png",
+              "moments_by_step.png", "ulp_hist_last.png"):
         assert (tmp_path / "rep" / f).stat().st_size > 0
     rows = (tmp_path / "rep" / "steps.csv").read_text().splitlines()
     assert len(rows) == 4 and rows[0].startswith("step,ncard,kind,isc")
+
+
+def test_combined_tolerance_is_an_or():
+    # three particles in x: small relative error on a large value, small rms-scaled error on a
+    # value near zero, and one that fails both
+    n = 1000
+    a = beam(n)
+    rms = a[:, 0].std()
+    a[0, 0], a[1, 0], a[2, 0] = 10 * rms, 1e-30, 10 * rms
+    b = a.copy()
+    b[0, 0] *= 1 + 0.5 * RTOL                  # rel 5e-13, |d|/rms 5e-12 : within (rel)
+    b[1, 0] = 0.5 * ATOL * rms                 # rel 1,     |d|/rms ~5e-12 : within (abs)
+    b[2, 0] *= 1 + 3 * RTOL                    # rel 3e-12, |d|/rms 3e-11 : outside
+    s = compare_snapshots(Snapshot((1, 1, 0), a), Snapshot((1, 1, 0), b))
+    d = s.coords["x"]
+    assert d["n_out"] == 1 and s.n_out == 1
+    rms_ref = a[:, 0].std()                     # the outliers raise the rms used by compare
+    rel2 = abs(b[2, 0] - a[2, 0]) / abs(b[2, 0])
+    expected = min(rel2 / RTOL, abs(b[2, 0] - a[2, 0]) / rms_ref / ATOL)
+    assert d["max_excess"] == pytest.approx(expected, rel=1e-9) and expected > 1
+    assert d["max_rel"] > 0.9                  # the near-zero particle alone would fail on rel
+    loose = compare_snapshots(Snapshot((1, 1, 0), a), Snapshot((1, 1, 0), b), rtol=1e-11)
+    assert loose.n_out == 0 and loose.max_excess <= 1
+    run = compare_runs([Snapshot((1, 1, 0), a)], [Snapshot((1, 1, 0), b)])
+    assert not run.passes(combined=True)
+    assert compare_runs([Snapshot((1, 1, 0), a)], [Snapshot((1, 1, 0), b)],
+                        rtol=1e-11).passes(combined=True)
