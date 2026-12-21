@@ -135,3 +135,146 @@ def run_m2_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
     labels = [f"{r.ncard}/{r.ntype}" for r in avg]
     return M2Result(cmp, line_ulp, rows_same, mref, mtest, mu, n, maxrel, mismatch, s, labels,
                     run.seconds, line_seconds)
+
+
+@dataclass
+class LatticeResult:
+    """A long deck (M3): per-particle comparison after every card (streamed, TRAVEL dump kind 0/1
+    only), moments at every AvgOut/RMSOut row (every physical card and every SC step) against
+    TRAVEL's printed values, and the deck as one xt.Line against TRAVEL's final beam."""
+    cmp: RunComparison
+    text_rows: dict                 # {33: rows, 34: rows}
+    text_mismatch: list
+    text_max_rel: float
+    line_max_ulp: int
+    line_rows_identical: bool
+    travel_seconds: float
+    cards_seconds: float            # card-by-card tracking with comparisons
+    line_seconds: float             # xt.Line.track
+    s: list = None                  # TOTLEN of AvgOut rows
+    moments: list = None            # xtravel moments at the AvgOut rows
+
+    def passes(self) -> bool:
+        return (self.cmp.passes(max_ulp=0) and self.line_max_ulp == 0 and self.line_rows_identical
+                and not self.text_mismatch and min(self.text_rows.values(), default=0) > 0)
+
+
+def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
+                     build: str = DUMP_BUILD, timeout: float = 3600, line: bool = True,
+                     context=None) -> LatticeResult:
+    """Like ``run_m2_case`` for decks too long to dump every SC step: TRAVEL dumps the beam after
+    every card only (XTRAVEL_DUMP=ELEM; ~6.4 MB per card for 89k particles, so put ``workdir`` on
+    a large disk); xtravel tracks card by card and compares each card as it goes (one snapshot pair
+    in memory). SC steps are checked through the moments TRAVEL prints in AvgOut/RMSOut."""
+    import numpy as np
+    from . import stats
+    from .compare import Snapshot, compare_snapshots, ulp_distance
+    from .coords import beam_from_particles
+    from .lattice import PHYSICAL, line_from_deck
+    from .beam_elements import AvgOutTrv
+    deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
+    run = run_travel(travel_executable(build), beam_file, deck, workdir,
+                     env={"XTRAVEL_DUMP": "ELEM"}, timeout=timeout)
+    if run.returncode != 0:
+        raise RuntimeError(f"TRAVEL failed (rc={run.returncode}) on {deck.name}:\n"
+                           + run.stdout[-1500:])
+    ref = {s.key: s for s in snapshots_from_trackdump(read_trackdump(workdir / "TRACKDUMP.BIN"))}
+    beam = flag_dead(read_dat(beam_file))
+    parsed = read_deck(deck)
+    entries = elements_from_deck(parsed, beam)
+    state = entries[0].state
+    particles = particles_from_beam(beam, context=context)
+
+    steps, missing, rows = [], [], {33: [], 34: []}   # rows: xtravel moments at printed rows
+    cur = {"card": None, "isc": 0, "on": set()}
+
+    def snap(key, ntype):
+        b = beam_from_particles(particles, beam)
+        return Snapshot(key, b.cord, {"p0": b.p0, "rfphi": state.rfphi, "wc": state.wc}, ntype)
+
+    def check(key, ntype):
+        t = snap(key, ntype)
+        if key in ref:
+            steps.append(compare_snapshots(ref[key], t))
+        else:
+            missing.append(key)
+        return t
+
+    def record(t, own_card=None):
+        m = None
+        for f in ((own_card,) if own_card else (33, 34)):
+            if f in cur["on"] or f == own_card:
+                m = m or stats.moments(t.cord, t.scalars["p0"], beam.mass)
+                rows[f].append(m)
+
+    def recorder(kind):                    # SC: AvgOut/RMSOut rows are printed before the kick
+        if kind == 2:
+            cur["isc"] += 1
+            c = cur["card"]
+            record(snap((c.index, 2, cur["isc"]), c.ntype))
+
+    t0 = time.perf_counter()
+    AvgOutTrv(state).track(particles)
+    check((0, 0, 0), 0)
+    state.recorder = recorder
+    try:
+        for e in entries:
+            cur["card"], cur["isc"] = e.card, 0
+            for el in e.elements:
+                el.track(particles)
+            t = check((e.card.index, 1, cur["isc"]), e.card.ntype)
+            nt = e.card.ntype
+            if nt in (33, 34):
+                on = card_data_on(e.card)
+                if on:
+                    record(t, own_card=nt)          # the card prints the current beam
+                    cur["on"].add(nt)
+                else:
+                    cur["on"].discard(nt)
+            elif nt in PHYSICAL:
+                record(t)
+    finally:
+        state.recorder = None
+    cards_seconds = time.perf_counter() - t0
+    seen = {st.key for st in steps}
+    cmp = RunComparison(steps, missing_in_test=[k for k in ref if k[1] <= 1 and k not in seen],
+                        missing_in_ref=missing)
+
+    # TRAVEL's printed moments
+    mismatch, maxrel, nrows = [], 0.0, {}
+    for f, reader, cols, name in ((33, stats.read_avgout, stats.AVG_COLUMNS, "AvgOut.xls"),
+                                  (34, stats.read_rmsout, stats.RMS_COLUMNS, "RMSOut.xls")):
+        printed_rows = reader(workdir / name) if (workdir / name).exists() else []
+        nrows[f] = len(printed_rows)
+        if len(printed_rows) != len(rows[f]):
+            mismatch.append((f, "rows", len(printed_rows), len(rows[f])))
+        for i, (row, m) in enumerate(zip(printed_rows, rows[f])):
+            for k, col in cols.items():
+                tv, o = row.values[col - 1], stats.printed(m[k])
+                if tv != o and not (np.isnan(tv) and np.isnan(o)):
+                    mismatch.append((f, i, row.ncard, k, m[k], tv))
+                if tv != 0 and np.isfinite(tv):
+                    maxrel = max(maxrel, abs(o - tv) / abs(tv))
+    avg = stats.read_avgout(workdir / "AvgOut.xls") if (workdir / "AvgOut.xls").exists() else []
+
+    # the deck as one xt.Line
+    line_ulp, rows_same, line_seconds = -1, False, 0.0
+    if line:
+        ln, _ = line_from_deck(parsed, beam)
+        ln.build_tracker(_context=context) if context is not None else ln.build_tracker()
+        p = particles_from_beam(beam, context=context)
+        t1 = time.perf_counter()
+        ln.track(p)
+        line_seconds = time.perf_counter() - t1
+        end = beam_from_particles(p, beam).cord
+        last = ref[max(k for k in ref if k[1] == 1)].cord
+        u = ulp_distance(np.asarray(last), end)
+        line_ulp = int(np.max(u)) if u.size else 0
+        rows_same = bool((np.ascontiguousarray(last).view(np.uint64) == end.view(np.uint64)).all())
+    return LatticeResult(cmp, nrows, mismatch, maxrel, line_ulp, rows_same, run.seconds,
+                         cards_seconds, line_seconds, [r.values[2] for r in avg], rows[33])
+
+
+def card_data_on(card) -> bool:
+    """Cards 33/34: output switched on (word 2 /= 0)."""
+    return len(card.words) > 1 and card.words[1] != 0

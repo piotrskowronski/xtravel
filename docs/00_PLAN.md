@@ -163,7 +163,9 @@ the first cells of the existing Linac4 DTL deck, so the lattice is realistic and
   moments equal to TRAVEL's AvgOut/RMSOut (D20, `validation/m2_lattice/report.md`).
 
 ### M3 - LINAC4 (H-) and LINAC3 (Pb)
-1. LINAC4 core: DTL -> CCDTL -> PIMS (3 -> 160 MeV, 62.44 mA), decks from
+1. **LINAC4 core: Done 2026-12-21** (D21, `validation/m3_linac4/report.md`: 1,048 cards, every card
+   0 ULP, 3,521 AvgOut and 3,521 RMSOut rows identical, each section as one xt.Line bit-identical).
+   LINAC4 core: DTL -> CCDTL -> PIMS (3 -> 160 MeV, 62.44 mA), decks from
    `/box/Public/L4/Model_Repository_al_oct2012` (`xtravel.repos`). Needs only card 16 beyond M1.
    Extensions, each through the M1 procedure: MEBT (card 20), transfer line (4, 7, 17, 32, 70).
    Field-map sections (LEBT, chopper on) are a separate decision.

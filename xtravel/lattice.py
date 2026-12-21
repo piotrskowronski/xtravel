@@ -13,15 +13,16 @@ import re
 from dataclasses import dataclass
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, CavityTrv, DriftTrv, QuadrupoleTrv,
-                            RFPhaseTrv, RFSwitchTrv, SpaceChargeSetupTrv, SpaceChargeTrv,
-                            TrvState, twopifreq_from_freq)
+                            RFCouplerTrv, RFPhaseTrv, RFSwitchTrv, SpaceChargeSetupTrv,
+                            SpaceChargeTrv, TrvState, twopifreq_from_freq)
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .deck import Card, Deck, card_data
 from .io import TravelBeam
 
-NO_BEAM_EFFECT = {33, 34}      # output on/off switches (AvgOut, RMSOut): no effect on the beam
-PORTED = {3, 5, 13, 15, 21, 22, 23, 24} | NO_BEAM_EFFECT
+# output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
+NO_BEAM_EFFECT = {33, 34, 36, 37, 38, 39}
+PORTED = {3, 5, 13, 15, 16, 21, 22, 23, 24} | NO_BEAM_EFFECT
 PHYSICAL = {3, 5, 22}          # ported cards for which ISPHYSICAL (Nu.f90) is true
 
 
@@ -109,6 +110,8 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
         elif t == 21:
             rfph = float(data[1])              # RFPH = DATA(I+1); RFPHI = 0
             add(card, [RFSwitchTrv(rfph, state)])
+        elif t == 16:
+            add(card, [RFCouplerTrv(float(data[1]), state)])   # RFPHI += DATA if RFPH /= 0
         elif t == 24:
             if data[1] < 0:
                 raise NotImplementedError(

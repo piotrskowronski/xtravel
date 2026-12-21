@@ -241,3 +241,17 @@ class RFSwitchTrv:
     def track(self, particles):
         self.state.rfph = self.rfph
         self.state.rfphi = 0.0
+
+
+class RFCouplerTrv:
+    """Card 16 (RF phase coupler, RayRun): ``IF (RFPH /= 0) RFPHI = RFPHI + DATA(I+1)`` [rad]."""
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, dphi: float, state: TrvState):
+        self.dphi, self.state = float(dphi), state
+
+    def track(self, particles):
+        if self.state.rfph != 0:
+            self.state.rfphi = self.state.rfphi + self.dphi

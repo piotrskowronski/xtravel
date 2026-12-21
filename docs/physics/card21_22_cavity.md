@@ -72,3 +72,13 @@ DTL particles by up to 853 749 ULP: dp is a difference of nearly equal numbers.
 Card 22 applies no aperture (RayRun calls no APPLYAPERTURE there) but is a physical card, so
 RayRun's OPTIONS block still switches a one-shot aperture (`13 1`) off: the cavity "uses up" the
 aperture (test `aperture_consumed`). MULTVOLT (card 99) is not ported (card refused).
+
+## Card 16 - RF phase coupler (`RFCouplerTrv`)
+
+RayRun card 16: `IF (RFPH /= 0) RFPHI = RFPHI + DATA(I+1)`, with DATA = word 2 x DEGREE (RdDeck).
+Used in the CCDTL decks (+180 deg between the two tanks of a module fed by one klystron). Without
+RF phase tracking (`RFPH = 0`) the card does nothing. Collective helper `RFCouplerTrv`, which
+touches only `TrvState.rfphi`. Tested at 0 ULP (M1 1e, decks `coupler` and `output_cards`).
+
+Cards 36-39 (beam output in XLS, DAT, DST, TXT format) only write files (`XLSWRITE`, `DATWRITE`,
+`DSTWRITE`, `TXTWRITE` read CORD and P0, change nothing) and are translated to nothing.

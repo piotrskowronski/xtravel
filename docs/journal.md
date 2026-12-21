@@ -2,6 +2,25 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - M3: LINAC4 core bit-identical
+
+**Done.** Card 16 (`RFCouplerTrv`, RFPHI += DATA if RFPH /= 0) and cards 36-39 (file writers, no
+beam effect) ported; M1 decks `coupler` and `output_cards` pass at 0 ULP. `xtravel.validate.
+run_lattice_case`: streaming per-card comparison for long decks (TRAVEL `XTRAVEL_DUMP=ELEM`),
+moments at every AvgOut/RMSOut row against TRAVEL's printed values, deck as one xt.Line. Checked
+first on the M2 case i62_ns4 (same verdict as `run_m2_case`; one harness bug found there: the
+switch-on row of card 33 was also recorded for RMSOut). `tools/m3_linac4.py` (D21) chains DTL ->
+CCDTL -> PIMS through TRAVEL's card-37 output: all PASS, 0 ULP at all 1,048 cards, 7,042 printed
+rows identical, xt.Line bit-identical; 89,202 of 89,204 alive at 160 MeV. Cross-check with the
+stored Windows outputs: moments within 6e-13, particles within 2e-5 relative, same survivors.
+Performance: xt.Line DTL 19 s serial, 16 s OpenMP (4 threads), TRAVEL 45 s; profile: trv_scheff
+8 s, track_line 5 s, numpy sums 2 s. Opt-in test `tests/test_m3.py` (`XTRAVEL_M3=1`).
+
+**State.** LINAC4 core done. TRAVEL scratch goes to `reference/runs/` (home disk), not /tmp.
+
+**Next:** M3 extensions (MEBT: card 20; transfer line: cards 4, 7, 17, 32, 70), then LINAC3 ITM
+(parked question on IH tanks / ITL beam to be asked there).
+
 ## 2026-12-21 - LINAC4 repository reachable; LINAC4 deck scan
 
 The LINAC4 repository is on CERNBox, synced on this machine to the external disk

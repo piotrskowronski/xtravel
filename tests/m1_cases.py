@@ -95,6 +95,15 @@ RFPHASE = {
                            "never used (Q11)",
                            '21 1;\n3 0.02 "d0";\n' + cav(-0.160165, -35, label="c1")
                            + '\n3 0.05 "d1";\n' + cav(-0.164987, -34.7, label="c2")),
+    "coupler": ("card 16 (RF phase coupler, +180 deg) between two gaps, as in the CCDTL; then 21 0 "
+                "and card 16 again (no effect without RF phase tracking)",
+                '21 1;\n' + cav(-0.160165, -35, label="c1") + '\n3 0.05 "d1";\n16 180;\n'
+                + cav(-0.164987, -34.7, label="c2") + '\n21 0;\n16 90;\n3 0.05 "d2";\n'
+                + cav(-0.2, -30, label="c3")),
+    "output_cards": ("beam output cards 36-39 (XLS, DAT, DST, TXT) between elements: no beam effect",
+                     '21 1;\n' + cav(-0.160165, -35, label="c1") + "\n36 'b.xls';\n37 'b.dat';\n"
+                     + "38 'b.dst';\n39 'b.txt';\n" + '3 0.05 "d1";\n'
+                     + cav(-0.164987, -34.7, label="c2")),
     "rfph2_then_off": ("21 2 (two periods per cell), then 21 0: back to DPHI",
                        '21 2;\n' + cav(-0.160165, -35, label="c1") + '\n3 0.1 "d1";\n'
                        + cav(-0.2, -30, label="c2") + '\n21 0;\n3 0.05 "d2";\n'

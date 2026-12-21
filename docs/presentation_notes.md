@@ -173,3 +173,19 @@ every SC kick (53 snapshots).
   62.44 mA, NS = 4. A real comparison comes in M3.
 * xtrack detail for the talk: the default global aperture of 1 m in xtrack lines has to be switched
   off to reproduce a code without one.
+
+## LINAC4 core in xsuite, bit-identical to TRAVEL (M3)
+
+- DTL -> CCDTL -> PIMS, 3 -> 160 MeV, H- at 62.44 mA with space charge, 89,204 macro-particles,
+  the production decks of the LINAC4 model repository unchanged: 1,048 cards, every card 0 ULP
+  (all coordinates, loss set, P0, RFPHI), 7,042 printed AvgOut/RMSOut rows identical to 15 digits
+  (these include every space-charge step), each section run as one `xt.Line` ends bit for bit on
+  TRAVEL's beam. Plots: `validation/m3_linac4/m3_rms_size.png`, `m3_emittance.png`.
+- Only one card had to be added beyond M1/M2 (card 16, the CCDTL RF phase coupler).
+- Speed: xt.Line 19 s for the DTL (serial) against 45 s for TRAVEL (gfortran 11.5, -O3). OpenMP gives
+  little (16 s with 4 threads): the serial SCHEFF kernel and the Python steps of space charge
+  dominate. Results stay bit-identical across thread counts. Room for M4: parallel deposition.
+- Cross-check against the stored outputs of the original Windows runs (2012 and 2023): every
+  particle differs (up to 2e-5 relative) yet the same particles survive and beam moments agree
+  to 6e-13. A different compiler/runtime gives a different but statistically identical beam; the
+  1-ULP study (M0.6) predicted this. Hence bit-level references must come from one build.
