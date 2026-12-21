@@ -62,6 +62,16 @@ class TravelBeam:
                 and self.cord.shape == other.cord.shape
                 and self.cord.tobytes() == other.cord.tobytes())
 
+    def data_sha256(self) -> str:
+        """Fingerprint of exactly what ``same_data`` compares (header date/time excluded),
+        in a fixed byte order, so runs on different machines can be compared."""
+        import hashlib
+        ref = np.array([self.p0, self.phi0, self.freq, self.mass, self.charge], dtype="<f8")
+        h = hashlib.sha256(ref.tobytes())
+        h.update(np.asarray(self.cord.shape, dtype="<i8").tobytes())
+        h.update(np.ascontiguousarray(self.cord, dtype="<f8").tobytes())
+        return h.hexdigest()
+
 
 def _layout(rsize: int, n: int) -> int:
     return 3 + 80 + 3 + 48 + 2 + 5 * rsize + 2 + 4 + 1 + n * (4 + 9 * rsize + 2)

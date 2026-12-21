@@ -2,15 +2,17 @@
 bit-identical physics to the code received from JBL.
 
 Builds needed (reference/build_travel.sh):
-    ./build_travel.sh HEAD
+    ./build_travel.sh d452ecc
     PATCHES=patches/0001-Output_mod-replace-MERGE-of-OPTIONAL-args.patch \
         SUFFIX=+outfix ./build_travel.sh d501fb6
 
-Writes docs/validation/m0_reference_identity/report.md
+Writes docs/validation/m0_reference_identity/report_<A>_vs_<B>_<host>.md,
+including sha256 fingerprints of the outputs for cross-machine comparison.
 """
 from __future__ import annotations
 
 import filecmp
+import hashlib
 import sys
 from pathlib import Path
 
@@ -19,7 +21,7 @@ from xtravel.io import read_dat
 
 ROOT = REFERENCE_DIR.parent
 TESTS = Path.home() / "cern/travel/tests/dtl"
-BUILDS = sys.argv[1:] or ["d501fb6+outfix", "3c720ad"]
+BUILDS = sys.argv[1:] or ["d501fb6+outfix", "d452ecc"]
 OUT = ROOT / "docs/validation/m0_reference_identity"
 
 
@@ -51,6 +53,15 @@ def main():
         else:
             rows.append((name, "**identical**" if same_bytes else "**DIFFERENT**",
                          "text, 7 significant digits"))
+    # Fingerprints let a run on another machine/compiler be compared with this one:
+    # particle data for .DAT (header date/time excluded), raw bytes for the text tables.
+    prints = []
+    for name in sorted(a.outputs):
+        f = a.workdir / name
+        if name.lower().endswith(".dat"):
+            prints.append((name, "particle data", read_dat(f).data_sha256()))
+        elif name in ("AvgOut.xls", "RMSOut.xls", "DEADRAY.XLS"):
+            prints.append((name, "file bytes", hashlib.sha256(f.read_bytes()).hexdigest()))
     info = {k: (REFERENCE_DIR / "build" / k / "build_info.txt").read_text() for k in BUILDS}
     lines = [
         "# M0.2 - Reference identity: edited TRAVEL source vs code received from JBL",
@@ -67,12 +78,23 @@ def main():
         f"Run time: {BUILDS[0]} {a.seconds:.1f} s, {BUILDS[1]} {b.seconds:.1f} s "
         f"(return codes {a.returncode}, {b.returncode}).",
         "",
+        f"## Output fingerprints ({BUILDS[0]})",
+        "",
+        "Compare with the same table from another machine or compiler: equal hashes mean "
+        "bit-identical results.",
+        "",
+        "| File | Hashed | sha256 |",
+        "|---|---|---|",
+        *[f"| `{n}` | {w} | `{h}` |" for n, w, h in prints],
+        "",
         "## Builds",
         "",
         *[f"### {k}\n\n```\n{v}```\n" for k, v in info.items()],
     ]
     OUT.mkdir(parents=True, exist_ok=True)
-    name = "report.md" if BUILDS == ["d501fb6+outfix", "3c720ad"] else f"report_{BUILDS[0]}_vs_{BUILDS[1]}.md"
+    # Host in the name: reports from different machines/compilers sit side by side.
+    host = __import__("socket").gethostname().split(".")[0]
+    name = f"report_{BUILDS[0]}_vs_{BUILDS[1]}_{host}.md"
     (OUT / name).write_text("\n".join(lines))
     print("\n".join(lines))
 

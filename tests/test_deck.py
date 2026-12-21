@@ -85,8 +85,17 @@ def test_unsupported_card(tmp_path):
         deck_data(read_deck(write(tmp_path, "4 1 2 3 ;\n")))
 
 
+def _have_dump_build():
+    # travel_executable raises when the build is missing; that must skip, not error.
+    try:
+        travel_executable(DUMP_BUILD)
+    except FileNotFoundError:
+        return False
+    return True
+
+
 needs_fortran = pytest.mark.skipif(
-    not travel_executable(DUMP_BUILD).exists() or not BEAM.exists(),
+    not _have_dump_build() or not BEAM.exists(),
     reason="instrumented TRAVEL build (reference/build_travel.sh with patch 0002) not available")
 
 

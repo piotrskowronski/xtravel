@@ -2,6 +2,37 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - bootstrap on the CERN desktop (RHEL 9, gfortran 11.5)
+
+**Machine incident.** The first `xsuite-prebuild regenerate` here ran without `-n`: 12 parallel
+`cc1`, each >2 GB on 5 MB kernel sources, on a 15 GB machine. Global OOM at 11:44, the desktop froze.
+Rebuilt with `xsuite-prebuild regenerate -n 0 --kind serial,openmp` (one kernel at a time, inside
+`systemd-run --user --scope -p MemoryMax=8G`): 12 kernels, no OOM. **On this machine never
+prebuild with more than `-n 2`.**
+
+**Reference builds.** `d501fb6+outfix`, `d452ecc`, `d452ecc+dump` rebuilt with gfortran 11.5.0
+(the earlier ones used 16.2.1 on Fedora 44); about 10 s each. On this machine `d501fb6+outfix` and
+`d452ecc` give bit-identical DTL output
+(`validation/m0_reference_identity/report_d501fb6+outfix_vs_d452ecc_pcbe17430.md`).
+**Open:** whether gfortran 11.5 / glibc (RHEL 9) and gfortran 16.2 / glibc (Fedora 44) give the same
+bits is unknown, because the earlier reports kept no output data. `-mtune` does not enable FMA, so
+the compiler alone should not change results; libm (`exp`, `sin`, `cos`, ...) may differ by an ULP
+between glibc versions. Until checked, compare TRAVEL and the `*Trv` kernels only with both built and
+run on the same machine.
+
+**Changes.**
+- `TravelBeam.data_sha256()`: fingerprint of what `same_data` compares (header date/time excluded,
+  fixed byte order).
+- `tools/m0_reference_identity.py`: default builds `d501fb6+outfix` vs `d452ecc` (`3c720ad` is no
+  longer built by the bootstrap); report adds an output-fingerprint table and is named
+  `report_<A>_vs_<B>_<host>.md`, so reports from different machines sit side by side.
+- `tests/test_deck.py`: skips (instead of failing at collection) when the `+dump` build is missing.
+- README check step and CLAUDE.md: run pytest from outside `~/cern/xSuite`.
+
+**State:** 18 tests pass (each test file below 220 MB peak). **Next:** run the identity tool on the
+Fedora machine and compare fingerprints; M0.2 remainder (binary full-precision dumps after every
+element and SC step, plus P0, RFPHI, WC); M0.6.
+
 ## 2026-12-20 - end of session (continue on the office desktop)
 
 **Done today:** M0.1 skeleton, M0.2 reference builds and identity (`d501fb6`, `3c720ad` and `d452ecc` give

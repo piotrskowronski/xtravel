@@ -7,7 +7,7 @@ native xsuite elements and report to the xsuite and TRAVEL developers.
 ## Start of a session
 1. `git pull` here; read the last entry of `docs/journal.md` and the milestone in `docs/00_PLAN.md`.
 2. If `reference/build/` is missing, rebuild the Fortran reference (README, "Bootstrap").
-3. `python3 -m pytest -q` must pass before you change anything.
+3. `cd ~ && python3.11 -m pytest -q ~/cern/xSuite/xtravel/tests` must pass before you change anything.
 
 ## Rules
 - Python packages (list and minimum versions: README, "Requirements"): OS package manager,

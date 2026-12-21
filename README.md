@@ -104,8 +104,15 @@ Paths assume `~/cern` on every machine; keep them, because docs and scripts use 
 4. **Lattice models** (read-only): LINAC4 in `/box/Public/L4/Repository_al_oct2012`,
    LINAC3 in `~/cern/acc-models-linac3`.
 
-5. **Check:** `cd ~/cern/xSuite/xtravel && python3 -m pytest -q`; optionally
-   `python3 tools/m0_reference_identity.py` (about 2 min; must report bit-identical particles).
+5. **Check** (from any folder outside `~/cern/xSuite`; `python3.11` where `python3` is older):
+
+       cd ~ && python3 -m pytest -q ~/cern/xSuite/xtravel/tests
+       python3 ~/cern/xSuite/xtravel/tools/m0_reference_identity.py
+
+   The second takes about 2 min and must report bit-identical particles. It writes
+   `docs/validation/m0_reference_identity/report_<A>_vs_<B>_<host>.md` with sha256 fingerprints
+   of the outputs: compare them with the reports from other machines to see whether this
+   machine's compiler and libm give the same numbers.
 
 ## Continuing the work
 
