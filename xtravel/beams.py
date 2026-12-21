@@ -103,3 +103,17 @@ def aperture_beam(template: TravelBeam, cm: dict = APERTURE_CM) -> TravelBeam:
     cord[:, 8] = template.cord[0, 8]
     aperture_beam.labels = [p[0] for p in pts]
     return dataclasses.replace(template, cord=cord)
+
+
+def proton_beam(template: TravelBeam) -> TravelBeam:
+    """The DTL H- input beam as a proton beam (M2): same coordinates and P0, charge +1 in the
+    header and in every row, proton rest mass MASSH. With the field signs of the H- lattice
+    flipped (quadrupoles, gap voltages, E0LT') the dynamics are those of the original DTL."""
+    import dataclasses
+    from .constants import MASSH
+    cord = template.cord.copy()
+    cord[:, 7] = 1.0
+    cord[:, 8] = MASSH
+    return dataclasses.replace(template, charge=1.0, mass=MASSH, cord=cord,
+                               title="M2 proton beam (DTL_IN.DAT, charge +1, mass MASSH)")
+

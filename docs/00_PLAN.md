@@ -159,6 +159,8 @@ the first cells of the existing Linac4 DTL deck, so the lattice is realistic and
 * Runs: space charge off, then on at beam currents 0, 30 and 62.44 mA, each with NS = 1 and 4.
 * Comparison: end-point beam (per particle), plus centroids, rms and emittances after every
   element and every SC step.
+* **Done (2026-12-21): all 8 runs 0 ULP** at every snapshot, `xt.Line` end beam bit-identical,
+  moments equal to TRAVEL's AvgOut/RMSOut (D20, `validation/m2_lattice/report.md`).
 
 ### M3 - LINAC4 (H-) and LINAC3 (Pb)
 1. LINAC4 core: DTL -> CCDTL -> PIMS (3 -> 160 MeV, 62.44 mA), decks from

@@ -2,6 +2,27 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - M2: simple MeV proton lattice, bit-identical, also as one xt.Line
+
+**Done.** `tests/m2_cases.py` (lattice from DTL cards 10-22, field signs flipped for protons, card 21
+before the first gap, 8 cases: no SC, 0/30/62.44 mA x NS 1/4); `xtravel.beams.proton_beam`;
+`xtravel.lattice.line_from_deck` (deck -> `xt.Line`, global aperture off); `xtravel.stats` (TRAVEL's
+AVGOUTPUT/RMSOUTPUT/ELLIPSE, readers for AvgOut/RMSOut); `xtravel.validate.run_m2_case`;
+`tools/m2_lattice.py` -> `docs/validation/m2_lattice/` (table, plots); `tests/test_m2.py` (10 tests).
+D20, plan, presentation notes.
+
+**Results.** All 8 cases: every snapshot 0 ULP (up to 101 snapshots), `xt.Line` end beam identical,
+moments identical and equal to TRAVEL's printed files (54 rows x 19 values at NS = 4). Mutation: numpy
+pairwise sums in the moments -> printed values differ (up to 4.7e-10 relative). No losses at the 10 mm
+aperture. `line.track` 0.6 s vs TRAVEL 2.4 s (with dumps) at 62.44 mA, NS = 4.
+
+**Found on the way.** Cards 33/34 print one row of the current beam when they switch the output on
+(row pairing in `run_m2_case`).
+
+**State.** M2 done. **Next:** M3, LINAC4 core (DTL -> CCDTL -> PIMS); needs card 16 beyond M1. The
+LINAC4 decks are in `/box/Public/L4/Repository_al_oct2012`, not mounted on this machine: check
+access first (`DTL.txt` from `~/cern/travel/tests/dtl` is available).
+
 ## 2026-12-21 - ASCII-only docs and sources
 
 At the user's request: the only non-ASCII character in the repository was the superscript two

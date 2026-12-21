@@ -156,3 +156,20 @@ every SC kick (53 snapshots).
 * Manual errors to fix with the developers: the card 21 formula (units, role of n), dp in the beam
   file is a fraction, not %, quad polarity for negative ions (H-!), card 24 word 9 (metres or
   milliseconds?), plus typos. Version numbers: manual v4.07 and 4.1, code banners 4.06 and 4.08.
+
+## A small linac in xsuite, bit-identical to TRAVEL (M2)
+
+*Details: `validation/m2_lattice/report.md` (plots of rms size and emittance along the lattice).*
+
+* Three DTL cells (`D Q D C D Q D C D Q D C D`, protons, 3 MeV, 89 204 particles) run as **one
+  `xt.Line`** - compiled C elements plus Python collective elements for the gaps and space charge -
+  and give TRAVEL's final beam **bit for bit**, with space charge at 0, 30 and 62.44 mA and NS = 1, 4.
+* Every intermediate beam (after each element, before and after each SC kick) is 0 ULP too, and the
+  centroids, rms sizes and rms emittances equal TRAVEL's own AvgOut/RMSOut files to all 15 printed
+  digits. Summing them with numpy's pairwise sum instead of TRAVEL's loop already changes the printed
+  centroids in the 15th digit (up to 4.7e-10 relative): beam statistics need a fixed summation order
+  to be reproducible.
+* Speed, first look (serial, not tuned): `line.track` 0.6 s against TRAVEL's 2.4 s (with dumps) for
+  62.44 mA, NS = 4. A real comparison comes in M3.
+* xtrack detail for the talk: the default global aperture of 1 m in xtrack lines has to be switched
+  off to reproduce a code without one.

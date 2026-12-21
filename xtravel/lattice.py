@@ -9,6 +9,7 @@ Cards without a port raise NotImplementedError: a deck is never tracked partiall
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, CavityTrv, DriftTrv, QuadrupoleTrv,
@@ -188,3 +189,24 @@ def track_cards(entries: list[CardEntry], particles, template: TravelBeam) -> li
     finally:
         state.recorder = None
     return snaps
+
+
+def line_from_deck(deck: Deck, beam: TravelBeam):
+    """The deck as one ``xt.Line`` (M2): the elements of every card in order, named
+    ``c<card>_<label or type>_<i>``, after an initial ``AvgOutTrv`` (TravMain's AVGOUTPUT). Returns
+    (line, state); ``line.track(particles)`` gives the beam at the end of the deck, bit-identical
+    to ``track_cards``. xtrack's global aperture (|x|, |y| > 1 m) is switched off: TRAVEL has
+    none."""
+    import xtrack as xt
+    entries = elements_from_deck(deck, beam)
+    state = entries[0].state if entries else TrvState(beam.mass, beam.charge, beam.freq)
+    elements, names = [AvgOutTrv(state)], ["start_avgout"]
+    for e in entries:
+        tag = re.sub(r"\W+", "_", e.card.label or f"type{e.card.ntype}").strip("_")
+        for i, el in enumerate(e.elements):
+            elements.append(el)
+            names.append(f"c{e.card.index}_{tag}_{i}")
+    line = xt.Line(elements=elements, element_names=names)
+    line.config.XTRACK_GLOBAL_XY_LIMIT = None
+    return line, state
+
