@@ -16,7 +16,8 @@ native xsuite elements and report to the xsuite and TRAVEL developers.
   is older (RHEL 9: 3.9), use `python3.11` in every command.
 - Never run Python with cwd inside `~/cern/xSuite` (package folders shadow the installs).
 - Reproduce TRAVEL behaviour, including quirks; log each quirk in `docs/travel_quirks.md`.
-- Every TRAVEL feature left out of scope goes into `docs/presentation_notes.md` (for the M5 talk).
+- Every TRAVEL feature left out of scope, and every finding worth presenting (e.g. numerical
+  sensitivity such as the 1-ULP study), goes into `docs/presentation_notes.md` (for the talks).
 - Every decision goes into `docs/decisions.md`; every work step into `docs/journal.md`.
 - `~/cern/travel` is the user's tree: never build in it, never modify it; use `reference/build_travel.sh`.
 - Commit and push xtravel freely. Do not push to the xtrack/xfields/xsuite forks or open
