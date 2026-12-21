@@ -1,10 +1,14 @@
-"""M1 tests 1a (drift) and 1b (quadrupole): *Trv elements against TRAVEL's own dumps,
-criterion 0 ULP (D10), identical loss set, same snapshots."""
+"""M1 tests 1a-1g (drift, quadrupole, aperture, cavity, RF phase, space charge in drifts and
+quadrupoles): *Trv elements against TRAVEL's own dumps, criterion 0 ULP (D10), identical loss
+set, same snapshots."""
+import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from m1_cases import APERTURE, CAVITY, DRIFT, QUAD, RFPHASE
+from m1_cases import (APERTURE, CAVITY, DRIFT, QUAD, RFPHASE, SPACECHARGE_DRIFT,
+                      SPACECHARGE_QUAD)
 from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
 from xtravel.fortran import travel_executable
@@ -44,7 +48,11 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
             for b in ("dtl", "handpicked", "boundary")]
          + [("1d", k, v[1], b) for k, v in CAVITY.items()
             for b in ("dtl", "handpicked", "boundary")]
-         + [("1e", k, v[1], b) for k, v in RFPHASE.items() for b in ("dtl", "handpicked")])
+         + [("1e", k, v[1], b) for k, v in RFPHASE.items() for b in ("dtl", "handpicked")]
+         + [("1f", k, v[1], b) for k, v in SPACECHARGE_DRIFT.items()
+            for b in ("dtl", "handpicked")]
+         + [("1g", k, v[1], b) for k, v in SPACECHARGE_QUAD.items()
+            for b in ("dtl", "handpicked")])
 
 
 @needs_travel
@@ -52,11 +60,17 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
                          ids=[f"{t}-{n}-{b}" for t, n, _, b in CASES])
 def test_bit_identical(test, name, body, beam_name, beams, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body, f"M1 {test} {name}")
-    cmp = run_case(deck, beams[beam_name], tmp_path / "trv")
+    sc = test in ("1f", "1g")
+    cmp = run_case(deck, beams[beam_name], tmp_path / "trv", sc=sc)
+    shutil.rmtree(tmp_path / "trv")            # TRAVEL output: up to ~100 MB per case
     assert cmp.passes(max_ulp=0), (cmp.max_ulp, cmp.missing_in_test, cmp.missing_in_ref,
                                    cmp.loss_sets_equal, cmp.dead_rows_identical,
                                    cmp.max_scalar_ulp)
-    assert len(cmp.steps) == len(read_deck(deck).cards) + 1
+    after_card = [s for s in cmp.steps if s.key[1] <= 1]
+    assert len(after_card) == len(read_deck(deck).cards) + 1
+    if sc:                                     # SC snapshots: pre and post of every kick
+        n_pre = sum(s.key[1] == 2 for s in cmp.steps)
+        assert n_pre > 0 and n_pre == sum(s.key[1] == 3 for s in cmp.steps)
 
 
 @needs_travel
@@ -72,8 +86,22 @@ def test_flag_dead_rules():
     ('5 0.045 313.752 100 1 4 0 0 "quad with entry fringe";', "fringe"),
     ('5 0.045 313.752 100 0 0 1 4 "quad with exit fringe";', "fringe"),
     ('15 0.25 0 0 0 0 0 1;', "from file"),
+    ('24 -62.44 0.01;', "Coulomb"),
 ])
 def test_refused(body, match, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body)
     with pytest.raises(NotImplementedError, match=match):
         elements_from_deck(read_deck(deck), read_dat(DTL_BEAM))
+
+
+@needs_travel
+def test_sc_nan_refused(beams, tmp_path):
+    """Q16: an alive particle with x = NaN makes XC NaN; TRAVEL's SCHEFF then indexes RSSQ with
+    INT(NaN) and crashes (SIGSEGV). The port raises instead."""
+    from xtravel.coords import particles_from_beam
+    from xtravel.lattice import track_cards
+    deck = write_deck(tmp_path / "deck.txt", SPACECHARGE_DRIFT["dyn_ns1"][1])
+    beam = flag_dead(read_dat(beams["boundary"]))
+    assert np.isnan(beam.cord[:, 0]).any()
+    with pytest.raises(RuntimeError, match="SCHEFF"):
+        track_cards(elements_from_deck(read_deck(deck), beam), particles_from_beam(beam), beam)

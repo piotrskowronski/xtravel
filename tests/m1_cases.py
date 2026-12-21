@@ -100,3 +100,36 @@ RFPHASE = {
                        + cav(-0.2, -30, label="c2") + '\n21 0;\n3 0.05 "d2";\n'
                        + cav(-0.2, -25, label="c3")),
 }
+
+
+# M1 1f/1g: space charge (card 24, rings of charge) in drifts and quadrupoles. Card 24 words:
+# current [mA], DR [cm], DZ [cm], NMAXR, NMAXZ, adjacent bunches, BOX, DT adjacent [ms], DC.
+SC_DTL = "24 62.44 0 0 0 0 0 0 0 0;"           # as DTL.txt: dynamic mesh (DR = DZ = 0)
+SC_FIXED = "24 62.44 0.05 0.5 10 20 0 0 0 0;"  # mesh on the card: CHECKMESH replaces it (Q15)
+
+SPACECHARGE_DRIFT = {
+    "dyn_ns1": ("drift 0.1 m, SC as DTL.txt (dynamic mesh), NS = 1",
+                SC_DTL + '\n23 1;\n3 0.1 "d";'),
+    "dyn_ns4": ("drift 0.1 m, SC dynamic mesh, NS = 4", SC_DTL + '\n23 4;\n3 0.1 "d";'),
+    "fixed_ns1": ("drift 0.1 m, SC mesh on the card (DR 0.5 mm, DZ 5 mm), NS = 1",
+                  SC_FIXED + '\n23 1;\n3 0.1 "d";'),
+    "fixed_ns4": ("drift 0.1 m, SC mesh on the card, NS = 4", SC_FIXED + '\n23 4;\n3 0.1 "d";'),
+    "box_bunches": ("BOX integration (GAUS), 2 adjacent bunches each side at 1/FREQ, mesh 8 x 16, NS = 2",
+                    '24 62.44 0 0 8 16 2 1 0 0;\n23 2;\n3 0.1 "d";'),
+    "dc": ("DC beam (transverse kick only), 3 adjacent bunches at 5 ns, NS = 2",
+           '24 62.44 0 0 0 0 3 0 0.000005 1;\n23 2;\n3 0.1 "d";'),
+    "stopping": ("100 A: the longitudinal impulse stops particles (W + CEN <= 0, KILLPARTICLE)",
+                 '24 100000 0 0 0 0 0 0 0 0;\n23 2;\n3 0.1 "d";'),
+    "off_again": ("SC on, drift, card 24 with zero current (off), drift",
+                  SC_DTL + '\n23 2;\n3 0.05 "d1";\n24 0;\n3 0.05 "d2";'),
+}
+
+SPACECHARGE_QUAD = {
+    "dyn_ns1": ("quad 45 mm +31.4 T/m, SC dynamic mesh, NS = 1",
+                SC_DTL + "\n23 1;\n" + quad(313.752)),
+    "dyn_ns4": ("quad, SC dynamic mesh, NS = 4", SC_DTL + "\n23 4;\n" + quad(313.752)),
+    "fixed_ns1": ("quad, SC mesh on the card, NS = 1", SC_FIXED + "\n23 1;\n" + quad(313.752)),
+    "fixed_ns4": ("quad, SC mesh on the card, NS = 4", SC_FIXED + "\n23 4;\n" + quad(-530.998)),
+    "cells": ("first 4 DTL cells with SC (drifts, quadrupoles, gaps: P0 changes, mesh rebuilt)",
+              SC_DTL + "\n" + _DTL_CELLS),
+}

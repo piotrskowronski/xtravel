@@ -12,14 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, CavityTrv, DriftTrv, QuadrupoleTrv,
-                            RFPhaseTrv, RFSwitchTrv, TrvState, twopifreq_from_freq)
+                            RFPhaseTrv, RFSwitchTrv, SpaceChargeSetupTrv, SpaceChargeTrv,
+                            TrvState, twopifreq_from_freq)
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .deck import Card, Deck, card_data
 from .io import TravelBeam
 
 NO_BEAM_EFFECT = {33, 34}      # output on/off switches (AvgOut, RMSOut): no effect on the beam
-PORTED = {3, 5, 13, 15, 21, 22, 23} | NO_BEAM_EFFECT
+PORTED = {3, 5, 13, 15, 21, 22, 23, 24} | NO_BEAM_EFFECT
 PHYSICAL = {3, 5, 22}          # ported cards for which ISPHYSICAL (Nu.f90) is true
 
 
@@ -82,6 +83,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     twopifreq = twopifreq_from_freq(beam.freq)
     state = TrvState(mass=beam.mass, charge=beam.charge, freq=beam.freq)
     aper = _ApertureState()
+    sc_card = False                            # a card 24 with a positive current was seen
     entries = []
     add = lambda card, els: entries.append(CardEntry(card, els, state))
     for card in deck.cards:
@@ -106,21 +108,42 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
         elif t == 21:
             rfph = float(data[1])              # RFPH = DATA(I+1); RFPHI = 0
             add(card, [RFSwitchTrv(rfph, state)])
+        elif t == 24:
+            if data[1] < 0:
+                raise NotImplementedError(
+                    f"card {card.index}: Coulomb's-law space charge (negative current) is out "
+                    "of scope (X1)")
+            sc_card = data[1] > 0
+            add(card, [SpaceChargeSetupTrv(data, state)])
         elif t in (3, 5):
             length = float(data[1])
             if t == 3:
                 # RayRun shortens FLL next to quadrupoles with fringe fields; fringes are out
                 # of scope (X2) and refused at card 5, so FLL is the card value.
-                body = [DriftTrv(length=length, ns=ns, twopifreq=twopifreq)]
+                make = lambda n: DriftTrv(length=length, ns=ns, twopifreq=twopifreq,
+                                          n_half_steps=n)
             else:
                 # data: FLL [m], BSTRENGTH [T], PAPER [m], entry flag, steps, exit flag, steps
                 if data[4] != 0 or data[6] != 0:
                     raise NotImplementedError(
                         f"card {card.index}: quadrupole fringe fields are out of scope (X2)")
-                body = [QuadrupoleTrv(length=length, bstrength=float(data[2]),
-                                      raper=float(data[3]), ns=ns, twopifreq=twopifreq)]
-            if rfph != 0:                      # RFPHASE(D2) between the halves of each section
-                body.append(RFPhaseTrv(length / ns, ns, state))
+                make = lambda n: QuadrupoleTrv(length=length, bstrength=float(data[2]),
+                                               raper=float(data[3]), ns=ns,
+                                               twopifreq=twopifreq, n_half_steps=n)
+            if sc_card:
+                # SPACECHARGES(D2) between the half steps of every section (Drift.f90,
+                # Quadrupole.f90); it acts only if card 24 found charge (SCHEFFCALC).
+                # RFPHASE follows it in each section, so RFPHI is right at the SC snapshots.
+                body = []
+                for _ in range(ns):
+                    body += [make(1), SpaceChargeTrv(length / ns, state, nelm)]
+                    if rfph != 0:
+                        body.append(RFPhaseTrv(length / ns, 1, state))
+                    body.append(make(1))
+            else:
+                body = [make(2 * ns)]
+                if rfph != 0:                  # RFPHASE(D2) between the halves of each section
+                    body.append(RFPhaseTrv(length / ns, ns, state))
             add(card, aper.wrap(body, nelm) + [AvgOutTrv(state)])
         elif t == 22:
             # VOLT [V], DPHI [rad], HARM, E0LTP; no aperture (RayRun card 22), MULTVOLT needs
@@ -136,7 +159,8 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
 
 def track_cards(entries: list[CardEntry], particles, template: TravelBeam) -> list[Snapshot]:
     """Track ``particles`` (TRAVEL frame) card by card; snapshot the initial beam and the beam
-    after every card, keyed (ncard, kind, 0) with kind 0 = initial, 1 = after card."""
+    after every card, keyed (ncard, kind, isc) like TRACKDUMP.BIN: kind 0 = initial, 1 = after
+    card, 2/3 = before/after a space-charge kick; isc counts the SC kicks within the card."""
     state = entries[0].state if entries else TrvState(template.mass, template.charge,
                                                       template.freq)
 
@@ -146,8 +170,21 @@ def track_cards(entries: list[CardEntry], particles, template: TravelBeam) -> li
 
     AvgOutTrv(state).track(particles)          # TravMain: ADJOURNINDX; AVGOUTPUT
     snaps = [snap((0, 0, 0), 0)]
-    for e in entries:
-        for el in e.elements:
-            el.track(particles)
-        snaps.append(snap((e.card.index, 1, 0), e.card.ntype))
+    current = {"card": None, "isc": 0}
+
+    def recorder(kind):                        # kind 2/3: before/after the SC kick
+        if kind == 2:
+            current["isc"] += 1
+        c = current["card"]
+        snaps.append(snap((c.index, kind, current["isc"]), c.ntype))
+
+    state.recorder = recorder
+    try:
+        for e in entries:
+            current["card"], current["isc"] = e.card, 0
+            for el in e.elements:
+                el.track(particles)
+            snaps.append(snap((e.card.index, 1, current["isc"]), e.card.ntype))
+    finally:
+        state.recorder = None
     return snaps

@@ -19,6 +19,9 @@ the TRAVEL developers. Source references are to commit `d501fb6`.
 | Q12 | `AvgOut.f90`, `Cavity.f90` | One particle with a NaN coordinate (never lost, Q10) makes WC = NaN; with RF phase tracking the next gap then gets RFPHI = NaN, P0 = NaN, and every particle becomes NaN. | One bad particle silently destroys the whole run | reproduced; report, fix suggested below |
 | Q13 | `RayRun.f90` card 22 | The cavity applies no aperture, but as a physical card it ends a one-shot aperture (`13 1`), which then applies to nothing. | `13 1` just before a gap has no effect | reproduced (test `aperture_consumed`); fix suggested below |
 | Q14 | `Cavity.f90:68` | `IF (NGOOD <= 0) RETURN`: with no particle alive, P0 is not updated, so the reference energy after the gap depends on whether particles survive. | Only in fully lost runs | reproduced (not tested); fix suggested below |
+| Q15 | `Spacecharges_mod.f90` CHECKMESH, `RayRun.f90` card 24 | `LASTP0` starts at 0, so the CHECKMESH called by card 24 always sees a P0 change and replaces DR and DZ with values from the beam (1.5 x the 95.4 % radius / NMAXR, likewise in phase). The mesh sizes on the card (words 3, 4) never have an effect; a "fixed mesh" does not exist. Afterwards the mesh follows the beam with a 5 % hysteresis and is rebuilt after every P0 change. | Card words 3-4 are dead input; `24 62.44 0.05 0.5 ...` and `24 62.44 0 0 ...` give bit-identical results | reproduced (tests `fixed_*` = `dyn_*`); fix suggested below |
+| Q16 | `Spacecharges_mod.f90:830-837` SCHEFF | The mesh filter `R1 >= RMAX .OR. ...` lets NaN through (comparisons with NaN are false). One alive particle with a NaN coordinate (never lost, Q10) makes XC NaN, so every R1 is NaN, `IR = INT(NaN)+1 = -2**31+1`, and `RSSQ(IR)` is read far out of bounds. | SIGSEGV (seen with the boundary beam) | port raises `RuntimeError` instead (test `test_sc_nan_refused`); fix suggested below |
+| Q17 | `Spacecharges_mod.f90` SCHEFFINIT vs SCHEFF | The field table uses `C0 = 1D-16*CLIGHT**2/Q0`, the kick `C0 = 1D-16*CLIGHT2/Q0` with the literal `CLIGHT2 = 8.98755178736818E16`, which is not CLIGHT**2 (3.6e-16 relative). `TOTCHARGE` is an INTEGER: every `TOTCHARGE + CHARGESTATE` is truncated. | Last-bit level (c²); TOTCHARGE wrong only for non-integer charge states | reproduced; fix suggested below |
 
 ## Suggested improvements (for the TRAVEL developers)
 
@@ -137,3 +140,27 @@ the LINAC4 part of the scan is still to do.**
   phase tracking skip only the WC-based correction, since WC is undefined. Print 'BEAM FULLY LOST AT
   CARD n' once, or stop tracking there: everything after it is empty output.
 * Effect: only fully lost runs.
+
+### Q15-Q17
+
+**Q15 - the mesh on card 24 is ignored.**
+* Fix, if a fixed mesh is wanted: a flag (e.g. DR, DZ > 0 on the card means fixed) that skips
+  CHECKMESH's resizing, and initialise `LASTP0 = P0` in card 24 after SCHEFFINIT so that only a real
+  P0 change rebuilds the tables.
+* Alternative (documentation only): state in the manual that DR and DZ are computed from the beam and
+  drop words 3-4, or print a warning when the card gives them.
+* Effect: none for decks with `DR = DZ = 0` (`DTL.txt`, LINAC3 ITM, all but one deck in
+  `~/cern/travel/tests`; LINAC4 repository not reachable, to scan); decks that give a mesh
+  (`tests/test_card_24/deck.txt`: 0.001 cm) would start using it, which changes their results.
+
+**Q16 - a NaN coordinate crashes SCHEFF.**
+* Fix: write the mesh filter NaN-safe, `IF (.NOT. (R1 < RMAX .AND. ABS(DPHIC-CORD(5,NR)) < ABS(PHIOFFSET))) CYCLE`,
+  and, better, remove non-finite particles at the source (Q10/Q12 fix), so XC cannot be NaN.
+* Development aid: `-fcheck=bounds` in a debug build turns the silent out-of-bounds access into an
+  error message with the line.
+* Effect: none on runs without NaN.
+
+**Q17 - two values of c², integer TOTCHARGE.**
+* Fix: use `CLIGHT2` (or `CLIGHT**2`) in both places, and declare `TOTCHARGE` REAL.
+* Effect: c²: last bits only (one bit of C0; up to 3e4 ULP after the DTL cells, far below any physics
+  effect). TOTCHARGE: none for integer charge states (H- beams, ion beams).

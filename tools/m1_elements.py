@@ -1,6 +1,6 @@
 """M1 single-element tests against TRAVEL, criterion 0 ULP (D10).
 
-usage: python3 tools/m1_elements.py [1a] [1b] [1c] [1d] [1e] [--keep]      (default: all)
+usage: python3 tools/m1_elements.py [1a] [1b] [1c] [1d] [1e] [1f] [1g] [--keep]      (default: all)
 
 For every deck x beam: TRAVEL (d452ecc+dump) dumps the beam after every card; xtravel tracks
 the same deck card by card (xtravel.validate.run_case); every snapshot is compared.
@@ -21,7 +21,8 @@ from xtravel.validate import DUMP_BUILD, run_case, write_deck
 
 ROOT = REFERENCE_DIR.parent
 sys.path.insert(0, str(ROOT / "tests"))
-from m1_cases import APERTURE, CAVITY, DRIFT, QUAD, RFPHASE  # noqa: E402
+from m1_cases import (APERTURE, CAVITY, DRIFT, QUAD, RFPHASE, SPACECHARGE_DRIFT,  # noqa: E402
+                      SPACECHARGE_QUAD)
 
 DTL_BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
 TESTS = {
@@ -34,7 +35,12 @@ TESTS = {
            ("dtl", "handpicked", "boundary")),
     "1e": ("m1_1e_rfphase", "CavityTrv with RF phase tracking (cards 21, 22)", RFPHASE,
            ("dtl", "handpicked")),
+    "1f": ("m1_1f_spacecharge_drift", "SpaceChargeTrv (card 24, SCHEFF) in drifts",
+           SPACECHARGE_DRIFT, ("dtl", "handpicked")),
+    "1g": ("m1_1g_spacecharge_quad", "SpaceChargeTrv (card 24, SCHEFF) in quadrupoles",
+           SPACECHARGE_QUAD, ("dtl", "handpicked")),
 }
+SC_TESTS = {"1f", "1g"}
 
 
 def run_test(key, beams, runs):
@@ -46,11 +52,12 @@ def run_test(key, beams, runs):
         for cname, (cdesc, body) in cases.items():
             case = f"{cname}_{bname}"
             deck = write_deck(runs / f"{key}_{cname}.txt", body, f"M1 {key} {cname}")
-            cmp = run_case(deck, bfile, runs / f"{key}_{case}")
+            cmp = run_case(deck, bfile, runs / f"{key}_{case}", sc=key in SC_TESTS)
             ok = cmp.passes(max_ulp=0)
             write_report(cmp, out / case, f"M1 {key} - {what}: {cdesc}; {bdesc}",
                          f"Deck:\n\n```\n{deck.read_bytes().decode().replace(chr(13), '')}```\n\n"
-                         f"Reference: TRAVEL `{DUMP_BUILD}`, dump after every card. Test: "
+                         f"Reference: TRAVEL `{DUMP_BUILD}`, dump after every card"
+                         f"{' and before/after every SC kick' if key in SC_TESTS else ''}. Test: "
                          f"xtravel, card by card (`xtravel.validate.run_case`), TRAVEL frame (D12).",
                          criterion={"max_ulp": 0}, plots=False)
             last = cmp.steps[-1]
@@ -63,6 +70,9 @@ def run_test(key, beams, runs):
          "Criterion (D10): 0 ULP in every coordinate (and charge state, mass) of every particle "
          "after every card, identical loss set, same snapshots. Input beams go through "
          "`flag_dead` (TRAVEL's FLAGDEAD on input).", "",
+         *(["Space charge: the plan allows D14 (relative 1e-12 OR 1e-11 x rms); the port "
+            "reaches 0 ULP, so 0 ULP is required, also at the snapshots before and after every "
+            "SC kick (D19).", ""] if key in SC_TESTS else []),
          "Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) and the beam "
          "scalars P0, RFPHI and WC must be bit-identical too.", "",
          *([f"Aperture of the boundary beam (`xtravel.beams.APERTURE_CM`, cm): "

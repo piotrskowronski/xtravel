@@ -2,6 +2,30 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - M1 tests 1f/1g: space charge (SCHEFF) in drifts and quadrupoles, 0 ULP
+
+**Done.** `xtravel/beam_elements/scheff_trv.py` (card 24 `SpaceChargeSetupTrv`, `SpaceChargeTrv` =
+SPACECHARGES: averages, CHECKMESH, SCHEFF; `ScState`) and `elements_src/scheff_trv.h` (SCHEFFINIT,
+GAUS, FLDS, EINT, SCHEFF in C, xobjects kernels on `ParticlesData` with INDX). `TrvState` carries XC,
+YC, DPHIC, X2C, Y2C, the SC state and a snapshot recorder; `AvgOutTrv` also sets XC, YC, DPHIC.
+`xtravel.lattice`: card 24 (negative current refused, X1); drifts/quads after card 24 become
+(half, SC, RFPHASE, half) x NS; `track_cards` records the SC snapshots (kind 2/3, ISC as in the dump).
+Tests: 13 decks (`SPACECHARGE_DRIFT`, `SPACECHARGE_QUAD` in `tests/m1_cases.py`) x 2 beams, all 0 ULP;
+`test_sc_nan_refused`; reports `docs/validation/m1_1f_*`, `m1_1g_*`. `docs/physics/card24_spacecharge.md`,
+D19, quirks Q15-Q17 with suggested fixes, presentation notes. Full suite: 137 passed.
+
+**Found on the way.** RFPHASE must run after each section's SC kick: with one RFPhaseTrv per element
+the particles were 0 ULP but RFPHI was wrong at the SC snapshots (caught by the scalar check). The card's
+mesh never matters (Q15): fixed and dynamic decks are bit-identical. TRAVEL crashes on the boundary
+beam's NaN particle (Q16). Mutations: XC with np.sum 6.5e6 ULP, c² swapped 3e4 ULP.
+
+**Housekeeping.** /tmp filled up (TRAVEL outputs of the probes and pytest temp dirs, ~5 GB): deleted
+my own run directories; the M1 test now deletes each case's TRAVEL output after the comparison.
+
+**State.** M1 (tests 1a-1g) done. **Next:** M2, the simple MeV proton lattice (`D Q D C ...` from the
+first DTL cells; SC off, then 0/30/62.44 mA, NS = 1 and 4). Open: LINAC4 deck scan for Q11/Q13/Q15
+when the repository is reachable.
+
 ## 2026-12-21 - Suggested TRAVEL fixes for Q1-Q10; scan correction
 
 Suggested fixes for Q1-Q10 added to `travel_quirks.md` (proposal, alternative, effect on results).

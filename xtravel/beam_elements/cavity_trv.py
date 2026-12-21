@@ -36,6 +36,13 @@ class TrvState:
     rfph: float = 0.0          # RFVALUES_MOD RFPH (card 21)
     rfphi: float = 0.0         # RFVALUES_MOD RFPHI [rad]
     wc: float = 0.0            # CENTERVALUES_MOD WC [GeV]
+    xc: float = 0.0            # CENTERVALUES_MOD XC, YC [m], DPHIC [rad] (AVGOUTPUT)
+    yc: float = 0.0
+    dphic: float = 0.0
+    x2c: float = 0.0           # RMSOUTPUT X2C, Y2C [m2]
+    y2c: float = 0.0
+    sc: object = None          # scheff_trv.ScState once card 24 was seen
+    recorder: object = None    # callable(kind) for the SC snapshots (track_cards), or None
 
     @property
     def wavel(self) -> float:
@@ -194,7 +201,9 @@ class RFPhaseTrv:
 
 
 class AvgOutTrv:
-    """WC of AVGOUTPUT: sum of ENERGY(NR) over INDX in order, divided by NGOOD (0 if none)."""
+    """AVGOUTPUT's WC, XC, YC, DPHIC: sums over INDX in order, divided by NGOOD (0 if none).
+
+    XC, YC, DPHIC are read only by space charge (card 24's CHECKMESH)."""
 
     iscollective = True
     isthick = False
@@ -207,8 +216,12 @@ class AvgOutTrv:
         dp = _alive_sorted(particles, "delta")
         m = _alive_sorted(particles, "chi")
         if len(dp) == 0:
-            self.state.wc = 0.0
+            self.state.wc = self.state.xc = self.state.yc = self.state.dphic = 0.0
             return
+        n = float(len(dp))
+        for attr, name in (("xc", "x"), ("yc", "y"), ("dphic", "zeta")):
+            v = _alive_sorted(particles, name)
+            setattr(self.state, attr, _div(float(np.add.accumulate(v)[-1]), n))
         p1 = p0 * (1.0 + dp)
         with np.errstate(all="ignore"):
             energy = np.sqrt(m * m + p1 * p1) - m              # ENERGY(NR), element-wise
