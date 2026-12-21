@@ -5,16 +5,16 @@ the TRAVEL developers. Source references are to commit `d501fb6`.
 
 | # | Where | What | Effect | Status |
 |---|---|---|---|---|
-| Q1 | `Drift.f90` | Position update `x += L*x'` treats x' as a slope, but `v_z = beta*c/sqrt(1+tan(x')^2+tan(y')^2)` treats it as an angle. The cavity (`Cavity.f90`) treats it as p_x/p. | Small-angle inconsistency, O(x'^3) | reproduced in `DriftTrv` (M1 1a, 0 ULP); quantify in M4 |
-| Q2 | `Cavity.f90` | With RF-phase tracking on, `BETAA` comes from the mean beam energy `WC`, but `GAMMAA = 1/sqrt(1-BETA0^2)` uses the *reference* beta. The phase correction then uses `GAMMAA*GAMMAA**2`. | Mixed reference and beam quantities in the E0LT' phase correction | reproduced in `CavityTrv` (M1 1e, 0 ULP); ask |
-| Q3 | `Quadrupole.f90:34` | `QUADRUPOLE` sets `COLTON = .FALSE.` on every entry, so the Colton model `QUADC`, which card 25 should select, can never run. | Card 25 has no effect; dead code | ask (presentation X3); not ported, card 25 refused |
-| Q4 | `Output_mod.f90` `DATWRITE` | `MERGE(IN_P0, P0, PRESENT(IN_P0))` references an absent OPTIONAL argument (invalid Fortran: MERGE may evaluate both arguments). | SIGSEGV with gfortran when a beam file is written | fixed in our HEAD; report to developers (Linux portability) |
-| Q5 | `TravMain.f90` | Deletes an old output beam with `CALL SYSTEM("DEL " // ...)`, a Windows shell command | Harmless error message on Linux | report (portability) |
-| Q6 | `TravMain.f90:139` | The log header says "TRAVEL 4.06" while the welcome banner says 4.08 | Logs cannot identify the version that wrote them | report |
-| Q7 | `Drift.f90:131,216` | `TIME` (POSITION_MOD) is advanced only in drifts (`TIME += DT0`), not in quadrupoles, cavities or other elements, and nothing reads it. | None on physics; the value is not the elapsed time. Seen in the M0.2 tracking dumps (scalar `time`). | reproduce in dumps only; report |
-| Q8 | `Quadrupole.f90:152,168` | In QUADR, `VZ1` takes `SQRT(ABS(1+TAN(XP)**2+TAN(YP)**2))`, `VZ2` the same without ABS. The argument is >= 1 anyway. | None (same value; NaN stays NaN) | reproduced in `QuadrupoleTrv` |
-| Q9 | `RayRun.f90` OPTIONS block | Card 13 without the keep flag applies the aperture to the next physical element only (entry and exit), then switches it off; losses are checked only at element entry and exit. | A one-line `13 1` is easy to misread as a permanent aperture | reproduced (`xtravel.lattice`) |
-| Q10 | `Aperture_mod.f90` APPLYAPERTURE | A particle with a NaN coordinate passes every aperture test (all comparisons with NaN are false) and is never lost. | A numerically broken particle survives silently | reproduced; report |
+| Q1 | `Drift.f90` | Position update `x += L*x'` treats x' as a slope, but `v_z = beta*c/sqrt(1+tan(x')^2+tan(y')^2)` treats it as an angle. The cavity (`Cavity.f90`) treats it as p_x/p. | Small-angle inconsistency, O(x'^3) | reproduced in `DriftTrv` (M1 1a, 0 ULP); quantify in M4; fix suggested below |
+| Q2 | `Cavity.f90` | With RF-phase tracking on, `BETAA` comes from the mean beam energy `WC`, but `GAMMAA = 1/sqrt(1-BETA0^2)` uses the *reference* beta. The phase correction then uses `GAMMAA*GAMMAA**2`. | Mixed reference and beam quantities in the E0LT' phase correction | reproduced in `CavityTrv` (M1 1e, 0 ULP); ask; fix suggested below |
+| Q3 | `Quadrupole.f90:34` | `QUADRUPOLE` sets `COLTON = .FALSE.` on every entry, so the Colton model `QUADC`, which card 25 should select, can never run. | Card 25 has no effect; dead code | ask (presentation X3); not ported, card 25 refused; fix suggested below |
+| Q4 | `Output_mod.f90` `DATWRITE` | `MERGE(IN_P0, P0, PRESENT(IN_P0))` references an absent OPTIONAL argument (invalid Fortran: MERGE may evaluate both arguments). | SIGSEGV with gfortran when a beam file is written | fixed in our HEAD; report to developers (Linux portability); fix below |
+| Q5 | `TravMain.f90` | Deletes an old output beam with `CALL SYSTEM("DEL " // ...)`, a Windows shell command | Harmless error message on Linux | report (portability); fix suggested below |
+| Q6 | `TravMain.f90:139` | The log header says "TRAVEL 4.06" while the welcome banner says 4.08 | Logs cannot identify the version that wrote them | report; fix suggested below |
+| Q7 | `Drift.f90:131,216` | `TIME` (POSITION_MOD) is advanced only in drifts (`TIME += DT0`), not in quadrupoles, cavities or other elements, and nothing reads it. | None on physics; the value is not the elapsed time. Seen in the M0.2 tracking dumps (scalar `time`). | reproduce in dumps only; report; fix suggested below |
+| Q8 | `Quadrupole.f90:152,168` | In QUADR, `VZ1` takes `SQRT(ABS(1+TAN(XP)**2+TAN(YP)**2))`, `VZ2` the same without ABS. The argument is >= 1 anyway. | None (same value; NaN stays NaN) | reproduced in `QuadrupoleTrv`; fix suggested below |
+| Q9 | `RayRun.f90` OPTIONS block | Card 13 without the keep flag applies the aperture to the next physical element only (entry and exit), then switches it off; losses are checked only at element entry and exit. | A one-line `13 1` is easy to misread as a permanent aperture | reproduced (`xtravel.lattice`); fix suggested below |
+| Q10 | `Aperture_mod.f90` APPLYAPERTURE | A particle with a NaN coordinate passes every aperture test (all comparisons with NaN are false) and is never lost. | A numerically broken particle survives silently | reproduced; report; fix suggested below |
 | Q11 | `Cavity.f90:90` | RF phase tracking takes the cavity phase DPHI only if `RFPHI == 0` exactly when the cavity is reached. Any drift or quadrupole between card 21 and the first gap advances RFPHI, so DPHI of that gap is ignored and the gap runs at RFPHI - 2pi RFPH + correction (e.g. -4.45 rad instead of -35 deg). | Card 21 must sit directly before the first gap (it does in DTL.txt); a misplaced card gives a wrong phase silently | reproduced (test `drift_before_first`); report, fix suggested below |
 | Q12 | `AvgOut.f90`, `Cavity.f90` | One particle with a NaN coordinate (never lost, Q10) makes WC = NaN; with RF phase tracking the next gap then gets RFPHI = NaN, P0 = NaN, and every particle becomes NaN. | One bad particle silently destroys the whole run | reproduced; report, fix suggested below |
 | Q13 | `RayRun.f90` card 22 | The cavity applies no aperture, but as a physical card it ends a one-shot aperture (`13 1`), which then applies to nothing. | `13 1` just before a gap has no effect | reproduced (test `aperture_consumed`); fix suggested below |
@@ -23,11 +23,84 @@ the TRAVEL developers. Source references are to commit `d501fb6`.
 ## Suggested improvements (for the TRAVEL developers)
 
 The `*Trv` port keeps TRAVEL's behaviour (D8). These are proposals to discuss; each says how it
-would change existing results. Deck scan (2026-12-21, `read_deck` over the LINAC4 repository, the
-LINAC3 repository and `~/cern/travel/tests`, 18 decks with cards 13/21/22): no production deck hits
-Q11 or Q13; four test decks in `~/cern/travel/tests/test_dtl/` hit Q11 (`deck_minimal.txt`,
-`deck_no_sc.txt`, `deck_rf_drift_only.txt`, `deck_simple.txt`: card 21 is followed by a drift, so
-the first gap's phase DPHI is never used).
+would change existing results.
+
+Deck scan (2026-12-21, `read_deck` over the LINAC3 repository and `~/cern/travel/tests`; 18 decks with
+cards 13/21/22): no LINAC3 deck hits Q11 or Q13; four test decks in `~/cern/travel/tests/test_dtl/`
+hit Q11 (`deck_minimal.txt`, `deck_no_sc.txt`, `deck_rf_drift_only.txt`, `deck_simple.txt`: card 21
+is followed by a drift, so the first gap's phase DPHI is never used). **The LINAC4 repository
+(`/box/Public/L4/Repository_al_oct2012`, 17 decks with card 21) was not reachable on this machine;
+the LINAC4 part of the scan is still to do.**
+
+### Q1-Q10
+
+**Q1 - x' is a slope in the position update, an angle in v_z, p_x/p in the cavity.**
+* Fix: choose one meaning, the slope x' = dx/dz (what the drift's `x += L x'` and the beam files
+  use), and make every formula consistent with it: in DRIFT/QUADR `v_z = beta c / SQRT(1 + x'**2 +
+  y'**2)` (no TAN); in CAVITY convert to and from transverse momentum with
+  `p_x = p x' / SQRT(1 + x'**2 + y'**2)` instead of `p x'`.
+* Size on the DTL input beam (x' up to 44 mrad, y' up to 22 mrad): v_z changes by up to 1.3e-6
+  (relative); p_x in the cavity by up to 1.0e-3 (relative, largest angle), mostly cancelling between
+  the conversion in and out of the gap. M4 quantifies the effect on the beam.
+* Effect: small changes of phase and transverse coordinates; results are no longer bit-identical.
+
+**Q2 - phase correction mixes beam and reference: BETAA from WC, GAMMAA from BETA0.**
+* Fix: take both from the same particle. Probably the beam mean, `GAMMAA = (WC + MASS) / MASS`
+  (consistent with BETAA), or both from the reference; ask which the author intended.
+* Also: the factor `1000` (GeV -> MeV, so E0LT' is in MV) should be a named constant with the unit
+  documented next to card 22's E0LT'.
+* Effect: the correction is ~0.01 rad per gap in the DTL; the relative change of beta between
+  reference and beam mean is ~1e-3, so the phase moves by ~1e-5 rad per gap.
+
+**Q3 - Colton quadrupole model (QUADC) unreachable.**
+* Fix: delete QUADC and the Colton flag of card 25, and make card 25 with that flag an error.
+  QUADC also says "NOT MODIFIED FOR MULTIPLE PARTICLES" (it uses the reference CHARGE and P0, not each
+  particle's), so making it reachable would be wrong without rework.
+* Effect: none on results (dead code).
+
+**Q4 - MERGE with an absent OPTIONAL argument in DATWRITE.**
+* Fix: `IF (PRESENT(IN_P0)) THEN ... ELSE ... ENDIF` instead of MERGE, as in
+  `reference/patches/0001-*` (the fix in our HEAD). Upstream it.
+* Effect: none on results; TRAVEL no longer crashes on Linux when writing a beam.
+
+**Q5 - `CALL SYSTEM("DEL ...")`.**
+* Fix: portable Fortran: `OPEN(UNIT=u, FILE=name, STATUS='OLD', IOSTAT=ios)` then
+  `CLOSE(u, STATUS='DELETE')`, or simply open the output with `STATUS='REPLACE'`.
+* Effect: none on results; no shell call, no error message on Linux.
+
+**Q6 - log header 4.06, banner 4.08.**
+* Fix: one version constant (e.g. `CHARACTER(*), PARAMETER :: TRAVEL_VERSION` in Params.f90) used by
+  both; since the build already uses `-cpp`, add the git commit at build time
+  (`-DTRAVEL_GIT="$(git describe --always --dirty)"`) and write it to every output file header.
+* Effect: none on results; every output identifies the code that wrote it.
+
+**Q7 - TIME advanced only in drifts, read nowhere.**
+* Fix: delete TIME, or make it the elapsed reference time: add the reference transit time in every
+  element with length (`L / (BETA0 c)` per section in quadrupoles, solenoids, field maps, ...). If
+  someone wants it in the output, the second; otherwise the first.
+* Effect: none on results.
+
+**Q8 - ABS under one SQRT in QUADR and not the other.**
+* Fix: drop the ABS (the argument is >= 1); bit-identical results (ABS of a positive number is the
+  identity, and ABS(NaN) is NaN).
+* Effect: none.
+
+**Q9 - `13 1` is a one-element aperture; losses only at element entry and exit.**
+* Fix (behaviour kept): say it in the log ("aperture applied to card n only") and in the manual; or
+  require the keep word on card 13 (two words become an error) so every deck states its intent.
+* Optional: check the aperture also between the NS sections of long elements (drifts, quadrupoles),
+  where particles may leave and come back; this changes loss sets, so as an option.
+* Effect: none for the log/manual change; deck usage of the one-shot form still to be checked in
+  LINAC4.
+
+**Q10 - a NaN particle is never lost.**
+* Fix: see Q12 (kill particles with non-finite coordinates in FLAGDEAD and APPLYAPERTURE). The
+  aperture tests can also be written so that NaN fails them:
+  `IF (.NOT. (CORD(1,NR)**2 + CORD(3,NR)**2 <= R2)) CALL KILLPARTICLE(...)` is the same test for
+  numbers and loses NaN particles.
+* Effect: none on runs without NaN.
+
+### Q11-Q14
 
 **Q11 - first gap after card 21 detected by `RFPHI == 0`.**
 * Fix: replace the sentinel by an explicit flag. Card 21 sets `RFFIRST = .TRUE.` (and `RFPHI = 0`);
@@ -64,4 +137,3 @@ the first gap's phase DPHI is never used).
   phase tracking skip only the WC-based correction, since WC is undefined. Print 'BEAM FULLY LOST AT
   CARD n' once, or stop tracking there: everything after it is empty output.
 * Effect: only fully lost runs.
-

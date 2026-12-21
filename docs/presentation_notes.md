@@ -117,6 +117,10 @@ every SC kick (53 snapshots).
 * Suggested fixes (`travel_quirks.md`, "Suggested improvements"): an explicit first-gap flag instead of
   the `RFPHI == 0` test (no change for correctly written decks such as `DTL.txt`); kill particles with
   non-finite coordinates and stop on a non-finite WC/P0; apply the aperture at the gap. A scan of the
-  LINAC4 and LINAC3 decks found no production deck affected by Q11 or Q13, but four test decks in
-  `~/cern/travel/tests/test_dtl/` run with the first gap's phase ignored.
+  LINAC3 decks found none affected by Q11 or Q13 (LINAC4 still to scan: repository not reachable), but
+  four test decks in `~/cern/travel/tests/test_dtl/` run with the first gap's phase ignored.
+* Suggested fixes for all quirks Q1-Q14 are in `travel_quirks.md`. For the talk: Q1 (one meaning of x':
+  v_z changes by <= 1.3e-6, the cavity's p_x by <= 1e-3 relative on the DTL beam), Q2 (consistent
+  gamma in the phase correction, ~1e-5 rad per gap), Q4-Q6 (portability and version stamping, no
+  effect on results), Q3/Q7/Q8 (dead or unused code).
 

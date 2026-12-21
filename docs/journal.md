@@ -2,12 +2,23 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - Suggested TRAVEL fixes for Q1-Q10; scan correction
+
+Suggested fixes for Q1-Q10 added to `travel_quirks.md` (proposal, alternative, effect on results).
+Q1 sized on the DTL input beam: v_z with TAN vs slope differs by <= 1.3e-6 relative; the cavity's
+p_x = p x' vs the slope convention by <= 1.0e-3 relative (x' up to 44 mrad).
+
+**Correction:** the deck scan of the previous entry did not cover LINAC4: `/box/Public/L4/...` is not
+mounted on this machine (not on the external disk either), and the scan skipped it silently. The
+statement "no production deck hits Q11/Q13" is corrected to LINAC3 only; LINAC4 scan still to do
+when the repository is reachable (17 LINAC4 decks have card 21).
+
 ## 2026-12-21 - Suggested TRAVEL fixes for Q11-Q14
 
 At the user's request, `travel_quirks.md` has a section "Suggested improvements" with a proposed fix,
-an alternative and the effect on existing results for Q11-Q14 (Q12 includes Q10). Deck scan (LINAC4
-repository, LINAC3 repository, `~/cern/travel/tests`; 18 decks with cards 13/21/22): no production deck
-hits Q11 or Q13; four test decks in `~/cern/travel/tests/test_dtl/` hit Q11 (drift between card 21 and
+an alternative and the effect on existing results for Q11-Q14 (Q12 includes Q10). Deck scan (LINAC3
+repository, `~/cern/travel/tests`; 18 decks with cards 13/21/22; LINAC4 not reachable, see next entry):
+no LINAC3 deck hits Q11 or Q13; four test decks in `~/cern/travel/tests/test_dtl/` hit Q11 (drift between card 21 and
 the first gap). Summary added to `presentation_notes.md`. No code change.
 
 **Next:** unchanged, M1 tests 1f/1g (space charge).
