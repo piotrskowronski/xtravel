@@ -75,3 +75,16 @@ every SC kick (53 snapshots).
 * TRAVEL marks particles that are dead in the input beam, or have dp <= -1, as lost (CORD(7) = -1)
   on reading (FLAGDEAD); a port must apply the same rule before tracking.
 
+## Bit-exact quadrupole (M1 1b)
+
+*Details: `physics/card05_quadrupole.md`, `validation/m1_1b_quadrupole/`.*
+
+* `QuadrupoleTrv` reproduces TRAVEL's quadrupole **to 0 ULP** (DTL beam and hand-picked particles,
+  focusing/defocusing, Taylor and zero-field branches, opposite and zero charge, NS = 1, 2, 4,
+  a 3-quadrupole cell).
+* **Algebraically equal is not bit-equal, again:** TRAVEL writes the matrix element
+  R12 = -R21 / K^2; writing sin(KL)/K instead (the textbook form) moves x of 18.8 % of the
+  DTL particles, by up to 2048 ULP, after a single 45 mm quadrupole.
+* Small code-level findings: QUADR takes ABS() under one square root and not under the other
+  (harmless, Q8); the Colton model is unreachable (Q3/X3).
+

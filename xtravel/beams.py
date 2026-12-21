@@ -30,7 +30,12 @@ HANDPICKED = [
     ("dp = -0.5",               1e-3,    1e-3,   1e-3,    1e-3,   0.1,   -0.5,   0),
     ("lost on input (card 5)",  1e-3,    1e-3,   1e-3,    1e-3,   0.1,    0.0,   5),
     ("dp = -1: no momentum",    1e-3,    1e-3,   1e-3,    1e-3,   0.1,   -1.0,   0),
+    ("neutral (charge 0)",      3e-3,    2e-3,  -3e-3,    1e-3,   0.2,    1e-3,  0),
+    ("opposite charge (+1)",    3e-3,    2e-3,  -3e-3,    1e-3,   0.2,    1e-3,  0),
 ]
+
+# charge state CORD(8) of particular particles; all others take the template's
+CHARGE = {"neutral (charge 0)": 0.0, "opposite charge (+1)": 1.0}
 
 
 def handpicked_beam(template: TravelBeam) -> TravelBeam:
@@ -42,4 +47,7 @@ def handpicked_beam(template: TravelBeam) -> TravelBeam:
         cord[i, 6] = lost
     cord[:, 7] = template.cord[0, 7]
     cord[:, 8] = template.cord[0, 8]
+    for i, row in enumerate(HANDPICKED):
+        if row[0] in CHARGE:
+            cord[i, 7] = CHARGE[row[0]]
     return dataclasses.replace(template, cord=cord)

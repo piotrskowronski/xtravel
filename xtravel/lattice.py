@@ -11,14 +11,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .beam_elements import DriftTrv, twopifreq_from_freq
+from .beam_elements import DriftTrv, QuadrupoleTrv, twopifreq_from_freq
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .deck import Card, Deck, card_data
 from .io import TravelBeam
 
 NO_BEAM_EFFECT = {33, 34}      # output on/off switches (AvgOut, RMSOut): no effect on the beam
-PORTED = {3, 23} | NO_BEAM_EFFECT
+PORTED = {3, 5, 23} | NO_BEAM_EFFECT
 
 
 @dataclass
@@ -44,9 +44,17 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             entries.append(CardEntry(card, None))
         elif t == 3:
             # RayRun shortens FLL next to quadrupoles with fringe fields; fringes are out of
-            # scope (X2) and quadrupoles are not ported yet, so FLL is the card value.
+            # scope (X2) and refused at card 5, so FLL is the card value.
             entries.append(CardEntry(card, DriftTrv(length=float(data[1]), ns=ns,
                                                     twopifreq=twopifreq)))
+        elif t == 5:
+            # data: FLL [m], BSTRENGTH [T], PAPER [m], entry flag, entry steps, exit flag, steps
+            if data[4] != 0 or data[6] != 0:
+                raise NotImplementedError(
+                    f"card {card.index}: quadrupole fringe fields are out of scope (X2)")
+            entries.append(CardEntry(card, QuadrupoleTrv(
+                length=float(data[1]), bstrength=float(data[2]), raper=float(data[3]),
+                ns=ns, twopifreq=twopifreq)))
         else:
             entries.append(CardEntry(card, None))
     return entries

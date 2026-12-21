@@ -2,6 +2,25 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - M1 test 1b: QuadrupoleTrv, 0 ULP
+
+**Element.** `xtravel.QuadrupoleTrv` (`beam_elements/quadrupole_trv.py`, kernel
+`elements_src/quadrupole_trv.h`): fields `length`, `bstrength` [T], `raper` [m], `ns`,
+`n_half_steps`, `twopifreq`; QUADR and FOCUS line by line (`docs/physics/card05_quadrupole.md`).
+Card 5 with fringe flags refused (X2); MULTIABERRATIONS left out, card 25 refused (D16). Quirk Q8.
+
+**Harness, refactored.** `xtravel.validate` (`run_case`, `write_deck`), shared case list
+`tests/m1_cases.py`, one test file `tests/test_m1_elements.py` (replaces `test_m1_drift.py`; 24
+tests: 10 decks x 2 beams, FLAGDEAD, 3 refusals), one report tool `tools/m1_elements.py`
+(replaces `m1_1a_drift.py`; 1a reports regenerated, same results). Hand-picked beam: + a neutral
+particle and one of opposite charge (23 particles).
+
+**Result** (`docs/validation/m1_1b_quadrupole/`): 0 ULP, identical loss sets, all 7 decks x 2 beams:
+focusing and defocusing, NS = 1 and 4, Taylor branch, zero field (NS = 2), a drift-quad cell.
+Discrimination: `R(2) = sin(KL)/K` instead of `-R(3)/K2` changes 18.8 % of x (up to 2048 ULP).
+
+**Next:** M1 test 1c, aperture (cards 13/15, particles placed to be lost), then 1d/1e cavity.
+
 ## 2026-12-21 - M1 test 1a: DriftTrv, 0 ULP
 
 **Element.** `xtravel.DriftTrv` (`beam_elements/drift_trv.py`, kernel
