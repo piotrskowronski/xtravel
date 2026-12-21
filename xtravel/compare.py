@@ -19,7 +19,7 @@ A particle is out of tolerance only if it fails both. "Excess" = min(rel / rtol,
 <= 1 means within. Defaults RTOL, ATOL come from TRAVEL's own sensitivity to a 1-ULP input
 change on one DTL cell (tools/m0_compare.py): noise floor rtol 1e-13 with atol 5e-12, or
 atol 1e-13 with rtol 3.5e-11; recalibrate for longer decks with the same tool.
-Beam measures: loss set (particle and card of loss), centroids, rms and rms emittances.
+Beam measures: loss set (particle and its CORD(7): NELM of the loss), centroids, rms and rms emittances.
 """
 from __future__ import annotations
 
@@ -54,20 +54,24 @@ def _ordered_key(a: np.ndarray) -> np.ndarray:
 
 def ulp_distance(a, b) -> np.ndarray:
     """Element-wise ULP distance between float64 arrays (uint64; exact, no overflow).
-    NaN on either side gives the maximum uint64 value."""
+    NaN on one side only gives the maximum uint64 value; NaN on both sides gives 0 (a NaN
+    carries no value: its sign and payload depend on the operation that made it)."""
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
     ka, kb = _ordered_key(a), _ordered_key(b)
     d = np.where(ka >= kb, ka - kb, kb - ka)
-    return np.where(np.isnan(a) | np.isnan(b), np.iinfo(np.uint64).max, d)
+    na, nb = np.isnan(a), np.isnan(b)
+    return np.where(na & nb, np.uint64(0), np.where(na | nb, np.iinfo(np.uint64).max, d))
 
 
 def relative_difference(a, b) -> np.ndarray:
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
     scale = np.maximum(np.abs(a), np.abs(b))
+    na, nb = np.isnan(a), np.isnan(b)
     with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(scale > 0, np.abs(a - b) / scale, 0.0)
+        r = np.where(scale > 0, np.abs(a - b) / scale, 0.0)
+    return np.where(na & nb, 0.0, np.where(na | nb, np.inf, r))
 
 
 def ulp_histogram(ulp: np.ndarray) -> np.ndarray:
@@ -139,6 +143,7 @@ class SnapshotComparison:
     lost_only_ref: np.ndarray       # particle rows lost in ref only
     lost_only_test: np.ndarray
     lost_card_differs: np.ndarray   # lost on both sides, at different cards
+    dead_rows_differ: np.ndarray    # lost on both sides, some CORD value not bit-identical
     coords: dict                    # name -> dict(max_ulp, max_abs, max_rel, identical, worst, hist)
     scalars: dict                   # name -> (ref, test, ulp)
     moments_ref: dict
@@ -191,13 +196,17 @@ def compare_snapshots(ref: Snapshot, test: Snapshot, rtol: float = RTOL,
         ulp = ulp_distance(x, y)
         rel = relative_difference(x, y)
         worst = int(np.flatnonzero(both)[np.argmax(ulp)]) if ulp.size and ulp.max() else -1
-        max_abs = float(np.abs(x - y).max()) if ulp.size else 0.0
-        rms = float(x.std()) if ulp.size else 0.0
+        # |x - y| with NaN on both sides counted as equal, on one side as infinite
+        nx, ny = np.isnan(x), np.isnan(y)
+        with np.errstate(invalid="ignore"):
+            adiff = np.where(nx & ny, 0.0, np.where(nx | ny, np.inf, np.abs(x - y)))
+        max_abs = float(adiff.max()) if ulp.size else 0.0
+        finite = x[np.isfinite(x)]
+        rms = float(finite.std()) if finite.size else 0.0
         norm = max_abs / rms if rms > 0 else (0.0 if max_abs == 0 else float("inf"))
         # combined tolerance: out only if both relative and rms-scaled differences exceed
         with np.errstate(divide="ignore", invalid="ignore"):
-            pnorm = (np.abs(x - y) / rms if rms > 0
-                     else np.where(x == y, 0.0, np.inf))
+            pnorm = (adiff / rms if rms > 0 else np.where(adiff == 0, 0.0, np.inf))
         excess = np.minimum(rel / rtol, pnorm / atol) if ulp.size else np.zeros(0)
         coords[name] = {
             "max_ulp": int(ulp.max()) if ulp.size else 0,
@@ -221,6 +230,9 @@ def compare_snapshots(ref: Snapshot, test: Snapshot, rtol: float = RTOL,
         lost_only_ref=np.flatnonzero((la != 0) & (lb == 0)),
         lost_only_test=np.flatnonzero((la == 0) & (lb != 0)),
         lost_card_differs=np.flatnonzero(dead_both & (la != lb)),
+        dead_rows_differ=np.flatnonzero(dead_both & np.any(
+            np.ascontiguousarray(a).view(np.uint64) != np.ascontiguousarray(b).view(np.uint64),
+            axis=1)),
         coords=coords, scalars=scalars,
         moments_ref=moments(a), moments_test=moments(b), rtol=rtol, atol=atol)
 
@@ -255,15 +267,24 @@ class RunComparison:
     def loss_sets_equal(self) -> bool:
         return all(s.loss_set_equal for s in self.steps)
 
+    @property
+    def dead_rows_identical(self) -> bool:
+        """Lost particles: every CORD value (TRAVEL resets x', y', phase, dp on a loss)
+        bit-identical, at every snapshot."""
+        return all(len(s.dead_rows_differ) == 0 for s in self.steps)
+
     def passes(self, max_ulp: int | None = None, max_rel: float | None = None,
                max_norm: float | None = None, combined: bool = False) -> bool:
         """``max_ulp``: per-particle kernels (D10). ``combined=True``: space charge (D14), every
         particle within rtol OR atol*rms as given to ``compare_runs``. ``max_rel`` and
         ``max_norm`` bound each measure on its own. Missing snapshots and loss-set
-        differences always fail."""
+        differences always fail; ``max_ulp=0`` also requires bit-identical rows of lost
+        particles."""
         ok = self.loss_sets_equal and not self.missing_in_test and not self.missing_in_ref
         if max_ulp is not None:
             ok &= self.max_ulp <= max_ulp
+        if max_ulp == 0:
+            ok &= self.dead_rows_identical
         if max_rel is not None:
             ok &= self.max_rel <= max_rel
         if max_norm is not None:
@@ -536,6 +557,8 @@ def write_report(cmp: RunComparison, outdir: Path | str, title: str, description
           f"{cmp.n_out} particle-coordinate values outside over all snapshots; worst excess "
           f"{cmp.max_excess:.3g} (<= 1 is within)",
           f"- Loss sets identical at every snapshot: {'yes' if cmp.loss_sets_equal else '**no**'}",
+          f"- Lost particles' rows bit-identical at every snapshot: "
+          f"{'yes' if cmp.dead_rows_identical else '**no**'}",
           f"- Particles: {last.n}; alive at the end: reference {last.n_alive_ref}, "
           f"test {last.n_alive_test}", ""]
     if not cmp.loss_sets_equal:

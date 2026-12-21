@@ -160,3 +160,11 @@ def test_combined_tolerance_is_an_or():
     assert not run.passes(combined=True)
     assert compare_runs([Snapshot((1, 1, 0), a)], [Snapshot((1, 1, 0), b)],
                         rtol=1e-11).passes(combined=True)
+
+
+def test_nan_handling():
+    nan = float("nan")
+    a = np.array([nan, nan, 1.0, 1.0])
+    b = np.array([-nan, 1.0, nan, 1.0])
+    assert ulp_distance(a, b).tolist() == [0, 2**64 - 1, 2**64 - 1, 0]
+    assert relative_difference(a, b).tolist() == [0.0, np.inf, np.inf, 0.0]

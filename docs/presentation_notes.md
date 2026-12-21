@@ -88,3 +88,14 @@ every SC kick (53 snapshots).
 * Small code-level findings: QUADR takes ABS() under one square root and not under the other
   (harmless, Q8); the Colton model is unreachable (Q3/X3).
 
+## Apertures and losses (M1 1c)
+
+*Details: `physics/card13_15_aperture.md`, `validation/m1_1c_aperture/`.*
+
+* Same particles lost, at the same element, with the same coordinates after the loss, as TRAVEL:
+  all shapes (circle, ellipse, hyperbola, slits), DTL beam (up to 85 000 of 89 204 lost) and
+  particles placed exactly on and 1 ULP either side of each boundary.
+* TRAVEL semantics worth knowing: `13 1` without the keep flag is a **one-element** aperture
+  (Q9); apertures are checked only at element entry and exit; a lost particle's CORD(7) is the
+  physical-element counter, not the card number; a NaN particle is never lost (Q10).
+

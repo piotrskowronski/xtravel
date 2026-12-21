@@ -26,3 +26,27 @@ QUAD = {
              '23 4;\n3 0.034315 "d1";\n' + quad(313.752) + '\n3 0.01223 "d2";\n'
              + quad(-530.998) + '\n23 1;\n3 0.0128 "d3";\n' + quad(527.564)),
 }
+
+
+# M1 1c: aperture (cards 13, 15). Values as xtravel.beams.APERTURE_CM; boundary beam
+# xtravel.beams.aperture_beam. Card 13: word 2 on/off, word 3 keep (else one element only).
+APERTURE = {
+    "circ_once": ("circle r = 2.5 mm, one-shot (13 1): applies to the first drift only",
+                  '13 1;\n15 0.25;\n3 0.1 "d1";\n3 0.6 "d2";'),
+    "circ_keep": ("circle r = 2.5 mm kept (13 1 1) through drift-quad-drift, NS = 4",
+                  '23 4;\n13 1 1;\n15 0.25;\n3 0.1 "d1";\n' + quad(-530.998) + '\n3 0.4 "d2";'),
+    "ellipse": ("ellipse a = 3 mm, b = 2 mm kept, quad between drifts",
+                '13 1 1;\n15 0 0.3 0.2;\n3 0.1 "d1";\n' + quad(313.752) + '\n3 0.4 "d2";'),
+    "hyperbola": ("hyperbola c = 2 mm (lost if abs(x*y) > c^2/2) kept, two drifts",
+                  '13 1 1;\n15 0 0 0 0.2;\n3 0.1 "d1";\n3 0.3 "d2";'),
+    "slits": ("slits w = 1.5 mm, h = 1 mm kept, two drifts",
+              '13 1 1;\n15 0 0 0 0 0.15 0.1;\n3 0.1 "d1";\n3 0.3 "d2";'),
+    "all": ("all shapes at once kept, drift-quad-drift",
+            '13 1 1;\n15 0.25 0.3 0.2 0.2 0.15 0.1;\n3 0.05 "d1";\n' + quad(313.752)
+            + '\n3 0.2 "d2";'),
+    "switching": ("on, redefined, off and on again: 15 after 13, 13 0, 15 replacing 15, "
+                  "13 without keep",
+                  '15 0.25;\n13 1 1;\n3 0.1 "d1";\n15 0 0 0 0 0.15;\n3 0.1 "d2";\n13 0;\n'
+                  '3 0.5 "d3";\n13 1;\n15 0.2;\n3 0.1 "d4";\n3 0.5 "d5";'),
+    "no_shape": ("aperture on without any card 15: no effect", '13 1 1;\n3 0.5 "d1";'),
+}

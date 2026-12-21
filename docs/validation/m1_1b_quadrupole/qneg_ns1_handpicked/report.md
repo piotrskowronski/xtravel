@@ -21,6 +21,7 @@ Criterion: max_ulp <= 0, identical loss set, same snapshots. Result: **PASS**
 - Largest difference over all snapshots: 0 ULP, relative 0, |difference| / rms 0
 - Combined tolerance (D14: relative <= 1e-12 OR |difference| <= 1e-11 x rms): 0 particle-coordinate values outside over all snapshots; worst excess 0 (<= 1 is within)
 - Loss sets identical at every snapshot: yes
+- Lost particles' rows bit-identical at every snapshot: yes
 - Particles: 23; alive at the end: reference 21, test 21
 
 ## Final state (card 2)

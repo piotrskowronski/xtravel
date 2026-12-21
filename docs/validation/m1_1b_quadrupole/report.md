@@ -4,6 +4,8 @@
 
 Criterion (D10): 0 ULP in every coordinate (and charge state, mass) of every particle after every card, identical loss set, same snapshots. Input beams go through `flag_dead` (TRAVEL's FLAGDEAD on input).
 
+Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) must be bit-identical too.
+
 | deck | beam | snapshots | max ULP | loss set | alive/total | result | details |
 |---|---|---|---|---|---|---|---|
 | quad 45 mm, +31.4 T/m, NS = 1 | Linac4 DTL input, 89 204 particles | 3 | 0 | identical | 89204/89204 | **PASS** | [qpos_ns1_dtl](qpos_ns1_dtl/report.md) |

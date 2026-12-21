@@ -11,25 +11,69 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .beam_elements import DriftTrv, QuadrupoleTrv, twopifreq_from_freq
+from .beam_elements import ApertureTrv, DriftTrv, QuadrupoleTrv, twopifreq_from_freq
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .deck import Card, Deck, card_data
 from .io import TravelBeam
 
 NO_BEAM_EFFECT = {33, 34}      # output on/off switches (AvgOut, RMSOut): no effect on the beam
-PORTED = {3, 5, 23} | NO_BEAM_EFFECT
+PORTED = {3, 5, 13, 15, 23} | NO_BEAM_EFFECT
+PHYSICAL = {3, 5}              # ported cards for which ISPHYSICAL (Nu.f90) is true
 
 
 @dataclass
 class CardEntry:
     card: Card
-    element: object | None     # the *Trv element, or None for cards that only set state
+    elements: list             # *Trv elements tracked for this card, in order (empty: state only)
+
+
+class _ApertureState:
+    """APERTURE_MOD: CAP, KEEPAP and QAP, as cards 13 and 15 set them (RayRun)."""
+
+    def __init__(self):
+        self.cap = False                       # APERTURE_MOD CLEAR
+        self.keepap = False
+        self.qap = [0.0] * 6
+
+    def card13(self, data):
+        self.cap = data[1] != 0
+        self.keepap = data[2] != 0
+
+    def card15(self, card, data):
+        # RayRun card 15: reset all shapes, then set those with positive parameters
+        if data[7] > 0:
+            raise NotImplementedError(
+                f"card {card.index}: aperture from file (card 15, word 8) is not ported")
+        q = [0.0] * 6
+        if data[1] > 0:
+            q[0] = data[1]
+        if data[2] > 0 and data[3] > 0:
+            q[1], q[2] = data[2], data[3]
+        if data[4] > 0:
+            q[3] = data[4]
+        if data[5] > 0:
+            q[4] = data[5]
+        if data[6] > 0:
+            q[5] = data[6]
+        self.qap = q
+
+    def wrap(self, body, nelm):
+        """RayRun for a physical card: IF (CAP) APPLYAPERTURE; body; IF (CAP) APPLYAPERTURE,
+        then (OPTIONS block) IF (CAP .AND. .NOT. KEEPAP) CAP = .FALSE."""
+        if not self.cap:
+            return [body]
+        out = [ApertureTrv.from_qap(self.qap, nelm), body, ApertureTrv.from_qap(self.qap, nelm)]
+        if not self.keepap:
+            self.cap = False
+        return out
 
 
 def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     ns = 1                                     # TravMain: NSI = 1
+    nelm = 0                                   # POSITION_MOD: physical elements so far
     twopifreq = twopifreq_from_freq(beam.freq)
+    aper = _ApertureState()
     entries = []
     for card in deck.cards:
         t = card.ntype
@@ -37,26 +81,34 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             raise NotImplementedError(
                 f"card type {t} (card {card.index}, line {card.line}) has no *Trv port yet")
         data = card_data(card)
+        if t in PHYSICAL:
+            nelm += 1                          # ADDPHYSICAL: NELM = NELM + 1
         if t == 23:
             ns = int(data[1])                  # RayRun: NS = DATA(I+1) (INTEGER)
             if ns < 1:
                 raise ValueError(f"card {card.index}: NS = {ns}")
-            entries.append(CardEntry(card, None))
+            entries.append(CardEntry(card, []))
+        elif t == 13:
+            aper.card13(data)
+            entries.append(CardEntry(card, []))
+        elif t == 15:
+            aper.card15(card, data)
+            entries.append(CardEntry(card, []))
         elif t == 3:
             # RayRun shortens FLL next to quadrupoles with fringe fields; fringes are out of
             # scope (X2) and refused at card 5, so FLL is the card value.
-            entries.append(CardEntry(card, DriftTrv(length=float(data[1]), ns=ns,
-                                                    twopifreq=twopifreq)))
+            body = DriftTrv(length=float(data[1]), ns=ns, twopifreq=twopifreq)
+            entries.append(CardEntry(card, aper.wrap(body, nelm)))
         elif t == 5:
             # data: FLL [m], BSTRENGTH [T], PAPER [m], entry flag, entry steps, exit flag, steps
             if data[4] != 0 or data[6] != 0:
                 raise NotImplementedError(
                     f"card {card.index}: quadrupole fringe fields are out of scope (X2)")
-            entries.append(CardEntry(card, QuadrupoleTrv(
-                length=float(data[1]), bstrength=float(data[2]), raper=float(data[3]),
-                ns=ns, twopifreq=twopifreq)))
+            body = QuadrupoleTrv(length=float(data[1]), bstrength=float(data[2]),
+                                 raper=float(data[3]), ns=ns, twopifreq=twopifreq)
+            entries.append(CardEntry(card, aper.wrap(body, nelm)))
         else:
-            entries.append(CardEntry(card, None))
+            entries.append(CardEntry(card, []))
     return entries
 
 
@@ -69,7 +121,7 @@ def track_cards(entries: list[CardEntry], particles, template: TravelBeam) -> li
 
     snaps = [snap((0, 0, 0), 0)]
     for e in entries:
-        if e.element is not None:
-            e.element.track(particles)
+        for el in e.elements:
+            el.track(particles)
         snaps.append(snap((e.card.index, 1, 0), e.card.ntype))
     return snaps

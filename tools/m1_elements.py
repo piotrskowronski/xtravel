@@ -1,6 +1,6 @@
 """M1 single-element tests against TRAVEL, criterion 0 ULP (D10).
 
-usage: python3 tools/m1_elements.py [1a] [1b] [--keep]      (default: all)
+usage: python3 tools/m1_elements.py [1a] [1b] [1c] [--keep]      (default: all)
 
 For every deck x beam: TRAVEL (d452ecc+dump) dumps the beam after every card; xtravel tracks
 the same deck card by card (xtravel.validate.run_case); every snapshot is compared.
@@ -13,7 +13,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from xtravel.beams import HANDPICKED, handpicked_beam
+from xtravel.beams import HANDPICKED, APERTURE_CM, aperture_beam, handpicked_beam
 from xtravel.compare import write_report
 from xtravel.fortran import REFERENCE_DIR
 from xtravel.io import read_dat, write_dat
@@ -21,20 +21,24 @@ from xtravel.validate import DUMP_BUILD, run_case, write_deck
 
 ROOT = REFERENCE_DIR.parent
 sys.path.insert(0, str(ROOT / "tests"))
-from m1_cases import DRIFT, QUAD  # noqa: E402
+from m1_cases import APERTURE, DRIFT, QUAD  # noqa: E402
 
 DTL_BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
 TESTS = {
-    "1a": ("m1_1a_drift", "DriftTrv (card 3)", DRIFT),
-    "1b": ("m1_1b_quadrupole", "QuadrupoleTrv (card 5, no fringe fields)", QUAD),
+    "1a": ("m1_1a_drift", "DriftTrv (card 3)", DRIFT, ("dtl", "handpicked")),
+    "1b": ("m1_1b_quadrupole", "QuadrupoleTrv (card 5, no fringe fields)", QUAD,
+           ("dtl", "handpicked")),
+    "1c": ("m1_1c_aperture", "ApertureTrv (cards 13, 15)", APERTURE,
+           ("dtl", "handpicked", "boundary")),
 }
 
 
 def run_test(key, beams, runs):
-    outname, what, cases = TESTS[key]
+    outname, what, cases, beam_names = TESTS[key]
     out = ROOT / "docs/validation" / outname
     rows = []
-    for bname, (bdesc, bfile) in beams.items():
+    for bname in beam_names:
+        bdesc, bfile = beams[bname]
         for cname, (cdesc, body) in cases.items():
             case = f"{cname}_{bname}"
             deck = write_deck(runs / f"{key}_{cname}.txt", body, f"M1 {key} {cname}")
@@ -54,6 +58,11 @@ def run_test(key, beams, runs):
          "Criterion (D10): 0 ULP in every coordinate (and charge state, mass) of every particle "
          "after every card, identical loss set, same snapshots. Input beams go through "
          "`flag_dead` (TRAVEL's FLAGDEAD on input).", "",
+         "Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) must be "
+         "bit-identical too.", "",
+         *([f"Aperture of the boundary beam (`xtravel.beams.APERTURE_CM`, cm): "
+            + ", ".join(f"{k} = {v}" for k, v in APERTURE_CM.items()), ""]
+           if "boundary" in beam_names else []),
          "| deck | beam | snapshots | max ULP | loss set | alive/total | result | details |",
          "|---|---|---|---|---|---|---|---|"]
     for d, b, n, u, loss, alive, ok, case in rows:
@@ -74,7 +83,10 @@ def main():
     beams = {}
     for bname, bdesc, b in [("dtl", "Linac4 DTL input, 89 204 particles", dtl),
                             ("handpicked", f"{len(HANDPICKED)} hand-picked particles "
-                             "(`xtravel.beams`)", handpicked_beam(dtl))]:
+                             "(`xtravel.beams`)", handpicked_beam(dtl)),
+                            ("boundary", f"{len(aperture_beam(dtl).cord)} particles on and "
+                             "1 ULP either side of each boundary (`aperture_beam`)",
+                             aperture_beam(dtl))]:
         write_dat(runs / f"{bname}.DAT", b)
         beams[bname] = (bdesc, runs / f"{bname}.DAT")
     ok = all([run_test(k, beams, runs) for k in keys])

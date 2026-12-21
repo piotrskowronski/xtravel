@@ -15,7 +15,8 @@ chi            rest mass [GeV]             CORD(9)
 p0c            P0 [GeV/c]                  P0
 mass0, q0      MASS [GeV], CHARGE          MASS, CHARGE
 state          1 alive, LOST_TRV lost      CORD(7) == 0 / != 0
-at_element     CORD(7) of lost particles   card number where lost (-1: lost on input)
+at_element     CORD(7) of lost particles   NELM, number of the physical element where lost
+                                           (ADDPHYSICAL counter; -1: lost on input)
 =============  ==========================  =====================================
 
 ``frame="native"`` gives standard xsuite coordinates (eV units, px = P_x/P0,

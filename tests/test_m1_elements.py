@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from m1_cases import DRIFT, QUAD
-from xtravel.beams import handpicked_beam
+from m1_cases import APERTURE, DRIFT, QUAD
+from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
 from xtravel.fortran import travel_executable
 from xtravel.io import flag_dead, read_dat, write_dat
@@ -31,23 +31,27 @@ def beams(tmp_path_factory):
     d = tmp_path_factory.mktemp("beams")
     dtl = read_dat(DTL_BEAM)
     out = {}
-    for name, b in {"dtl": dtl, "handpicked": handpicked_beam(dtl)}.items():
+    for name, b in {"dtl": dtl, "handpicked": handpicked_beam(dtl),
+                    "boundary": aperture_beam(dtl)}.items():
         out[name] = d / f"{name}.DAT"
         write_dat(out[name], b)
     return out
 
 
-CASES = [("1a", k, v[1]) for k, v in DRIFT.items()] + [("1b", k, v[1]) for k, v in QUAD.items()]
+CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpicked")]
+         + [("1b", k, v[1], b) for k, v in QUAD.items() for b in ("dtl", "handpicked")]
+         + [("1c", k, v[1], b) for k, v in APERTURE.items()
+            for b in ("dtl", "handpicked", "boundary")])
 
 
 @needs_travel
-@pytest.mark.parametrize("beam_name", ["dtl", "handpicked"])
-@pytest.mark.parametrize("test,name,body", CASES, ids=[f"{t}-{n}" for t, n, _ in CASES])
+@pytest.mark.parametrize("test,name,body,beam_name", CASES,
+                         ids=[f"{t}-{n}-{b}" for t, n, _, b in CASES])
 def test_bit_identical(test, name, body, beam_name, beams, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body, f"M1 {test} {name}")
     cmp = run_case(deck, beams[beam_name], tmp_path / "trv")
     assert cmp.passes(max_ulp=0), (cmp.max_ulp, cmp.missing_in_test, cmp.missing_in_ref,
-                                   cmp.loss_sets_equal)
+                                   cmp.loss_sets_equal, cmp.dead_rows_identical)
     assert len(cmp.steps) == len(read_deck(deck).cards) + 1
 
 
@@ -63,6 +67,7 @@ def test_flag_dead_rules():
     ('6 1 2 3 4 5 6 7 8 9 10 11 "slit";', "card type 6"),
     ('5 0.045 313.752 100 1 4 0 0 "quad with entry fringe";', "fringe"),
     ('5 0.045 313.752 100 0 0 1 4 "quad with exit fringe";', "fringe"),
+    ('15 0.25 0 0 0 0 0 1;', "from file"),
 ])
 def test_refused(body, match, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body)

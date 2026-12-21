@@ -2,6 +2,31 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - M1 test 1c: ApertureTrv, identical losses
+
+**Element.** `xtravel.ApertureTrv` (`beam_elements/aperture_trv.py`, kernel
+`elements_src/aperture_trv.h`): APPLYAPERTURE + KILLPARTICLE for one call; shapes from card 15's
+QAP; `nelm` stored in `at_element`. `xtravel.lattice`: aperture state of cards 13/15 (CAP, KEEPAP,
+QAP), physical cards wrapped `[ApertureTrv, body, ApertureTrv]` while CAP is on, one-shot reset
+after the element; NELM counted like ADDPHYSICAL; `CardEntry.elements` is now a list. Card 15 with
+an aperture file refused. D17; quirks Q9 (one-shot aperture), Q10 (NaN never lost);
+`docs/physics/card13_15_aperture.md`.
+
+**Correction.** CORD(7) of a lost particle is NELM (physical-element number), not the card number
+as written in D12/D13 and `coords.py`; corrected.
+
+**Compare.** `passes(max_ulp=0)` now also requires bit-identical rows of lost particles (TRAVEL
+rewrites x', y', phase, dp on a loss); NaN against NaN is 0 ULP and relative difference 0 (it made the
+NaN test particle fail with "max ULP 2^64-1" although both codes agree). New test `test_nan_handling`.
+
+**Beams.** `xtravel.beams.aperture_beam`: 35 particles on and 1 ULP either side of each boundary
+(`APERTURE_CM`), plus NaN and centre. On the circle, x*x == r^2 exactly, so `>` vs `>=` is tested.
+
+**Result** (`docs/validation/m1_1c_aperture/`): 8 decks x 3 beams, 0 ULP, identical loss sets and
+CORD(7) flags, identical dead rows: **PASS**. 1a and 1b regenerated (also with the dead-row check): PASS.
+
+**Next:** M1 tests 1d/1e, buncher cavity (card 22) with and without RF phase tracking (card 21).
+
 ## 2026-12-21 - M1 test 1b: QuadrupoleTrv, 0 ULP
 
 **Element.** `xtravel.QuadrupoleTrv` (`beam_elements/quadrupole_trv.py`, kernel
