@@ -59,3 +59,19 @@ every SC kick (53 snapshots).
   1-ULP noise floor of the reference code next to them.
 * Open: repeat on the full DTL (469 cards) to show how the floor grows along a real linac.
 
+## Bit-exact port of an element: the drift (M1 1a)
+
+*Details: `physics/card03_drift.md`, `validation/m1_1a_drift/`.*
+
+* `DriftTrv` (C, xsuite) reproduces TRAVEL's drift **to 0 ULP** on all 89 204 DTL particles and on
+  21 hand-picked particles (subnormals, -0, phases beyond pi, angles up to 1.2 rad, dp = -0.5),
+  NS = 1, 3, 4, chained drifts.
+* **Order of operations is physics-neutral but not bit-neutral:** two half steps `x + h x'` twice
+  vs one step `x + L x'` differ for 5.1 % of the particles, by up to 16 ULP. A port that is
+  "the same formula" is not bit-identical unless it keeps the order.
+* **Compiler flags matter:** with `-march=native`, GCC fuses a*b+c into FMA instructions and the
+  last bits change; the kernels refuse to compile in that case (D15). Relevant for anyone
+  comparing codes at this level, e.g. xsuite CPU kernels against a Fortran reference.
+* TRAVEL marks particles that are dead in the input beam, or have dp <= -1, as lost (CORD(7) = -1)
+  on reading (FLAGDEAD); a port must apply the same rule before tracking.
+

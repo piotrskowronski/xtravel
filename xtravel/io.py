@@ -118,3 +118,15 @@ def write_dat(path: str | Path, beam: TravelBeam, write_dead: bool = True) -> No
         out["b"] = np.frombuffer(_M_PART_B, dtype="V2")[0]
         out["c"] = cord
         f.write(out.tobytes())
+
+
+def flag_dead(beam: TravelBeam) -> TravelBeam:
+    """TRAVEL's FLAGDEAD (Output_mod.f90:978), which TravMain calls on every input beam:
+    a particle dead in the file (CORD(7) /= 0) or without positive momentum (CORD(6) <= -1)
+    gets CORD(7) = -1. Apply it to a beam before tracking it like TRAVEL does."""
+    import dataclasses
+    cord = beam.cord.copy()
+    dead = (cord[:, 5] <= -1) | (cord[:, 6] != 0)
+    cord[dead, 6] = -1.0
+    return dataclasses.replace(beam, cord=cord)
+

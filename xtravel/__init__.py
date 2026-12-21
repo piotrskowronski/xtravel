@@ -10,3 +10,5 @@ from pathlib import Path
 
 __version__ = "0.0.1"
 _pkg_root = Path(__file__).parent.absolute()
+
+from .beam_elements import DriftTrv, twopifreq_from_freq  # noqa: E402
