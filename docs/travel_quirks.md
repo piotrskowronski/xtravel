@@ -22,6 +22,44 @@ the TRAVEL developers. Source references are to commit `d501fb6`.
 | Q15 | `Spacecharges_mod.f90` CHECKMESH, `RayRun.f90` card 24 | `LASTP0` starts at 0, so the CHECKMESH called by card 24 always sees a P0 change and replaces DR and DZ with values from the beam (1.5 x the 95.4 % radius / NMAXR, likewise in phase). The mesh sizes on the card (words 3, 4) never have an effect; a "fixed mesh" does not exist. Afterwards the mesh follows the beam with a 5 % hysteresis and is rebuilt after every P0 change. | Card words 3-4 are dead input; `24 62.44 0.05 0.5 ...` and `24 62.44 0 0 ...` give bit-identical results | reproduced (tests `fixed_*` = `dyn_*`); fix suggested below |
 | Q16 | `Spacecharges_mod.f90:830-837` SCHEFF | The mesh filter `R1 >= RMAX .OR. ...` lets NaN through (comparisons with NaN are false). One alive particle with a NaN coordinate (never lost, Q10) makes XC NaN, so every R1 is NaN, `IR = INT(NaN)+1 = -2**31+1`, and `RSSQ(IR)` is read far out of bounds. | SIGSEGV (seen with the boundary beam) | port raises `RuntimeError` instead (test `test_sc_nan_refused`); fix suggested below |
 | Q17 | `Spacecharges_mod.f90` SCHEFFINIT vs SCHEFF | The field table uses `C0 = 1D-16*CLIGHT**2/Q0`, the kick `C0 = 1D-16*CLIGHT2/Q0` with the literal `CLIGHT2 = 8.98755178736818E16`, which is not CLIGHT**2 (3.6e-16 relative). `TOTCHARGE` is an INTEGER: every `TOTCHARGE + CHARGESTATE` is truncated. | Last-bit level (c²); TOTCHARGE wrong only for non-integer charge states | reproduced; fix suggested below |
+| Q18 | `RFPhase.f90` | RFPHASE advances RFPHI with BETA0 computed from the *reference* momentum P0, although its own comment says "AVERAGE BETA" and the manual (section 21) says "beam average particle velocity". | Phase slip between gaps uses the reference, not the beam-average velocity (they differ when the beam centroid energy differs from P0) | reproduced (M1 1e, 0 ULP); ask which is intended |
+
+## Comparison with the TRAVEL manual
+
+Manual: `~/cern/travel/doc/Travel Manual.pdf` (title page "TRAVEL v4.07", text "Release 4.1",
+last modified 26 Feb 2015; `travel_manual.txt` is a text extraction that loses formulas, so the
+formulas were read from the PDF). Checked 2026-12-21.
+
+**Quirks against the manual.** "Contradicts" = the code does not do what the manual says.
+
+| Quirk | Manual | Verdict |
+|---|---|---|
+| Q1 x' angle/slope | beam file and outputs call x' "divergence [rad]"; no definition | undocumented |
+| Q2 mixed beta/gamma | section 21: correction `E0 k L T' sin(RFPHI)/(m0 beta0^2 gamma0^3)`, beta0 of the beam-average particle, one beta0 for both factors | **contradicts** (code: beta from WC, gamma from the reference) |
+| Q3 card 25 dead | section 25 documents aberrations and fringes (Colton) as working | **contradicts: bug** |
+| Q4, Q5 portability | manual is for Windows/Lahey | not covered |
+| Q6 version | manual itself says v4.07 (title) and 4.1 (text); code says 4.06/4.08 | worse than logged: four version numbers |
+| Q7 TIME, Q8 ABS | - | undocumented, no effect |
+| Q9 one-shot aperture | section 13: "A 13 1 X card will activate the apertures along the line until a 13 0 X card"; section 15: the 15 values apply to the next physical element and "are then reset to 0", use 13 1 1 for several elements | **contradicts section 13**; section 15 resets the *values*, the code switches the *constraints* off, so later 15 cards are ignored until a new 13 1 |
+| Q10, Q12, Q14, Q16 NaN, lost beam | - | undocumented robustness bugs |
+| Q11 RFPHI == 0 sentinel | section 21: after "21 n" before a buncher, the following gaps are calculated from *its* phase (master phase) | **contradicts** when an element sits between 21 and the first gap |
+| Q13 aperture at gap | section 15: the aperture is applied to the following *physical element* (the gap is one) | **contradicts** (consumed, not applied) |
+| Q15 card mesh ignored | section 24: mesh "recalculated as the beam size changes automatically", 95.4 % of particles inside, "kept until its size has changed by more than 20 %" | partly documented; **threshold contradicts (code 5 %)**; the mesh is 1.5 x the 95.4 % extent, so nearly all particles are inside |
+| Q17 c², TOTCHARGE | - | undocumented, last bits |
+| Q18 RFPHASE beta | section 21: beam-average beta0 | **contradicts** |
+
+**Manual errors or gaps found on the way (code looks right or the intent is unclear):**
+
+| # | Manual | Code |
+|---|---|---|
+| M1 | section 21 phase advance `sum 2 n pi freq dz / (beta0 lambda)`: an extra `freq` (wrong units) and n multiplies the advance | `2 pi FREQ dz/(beta c)` per section, and `2 pi n` subtracted at each gap (n = 0.5 gives the pi-mode advance correctly) |
+| M2 | input beam file: 6th coordinate (P-P0)/P0 "in [%]" | a fraction (DTL beam: max 0.021; the code uses `P0*(1+dp)`) |
+| M3 | input beam file: lost flag "0 or 1" | any non-zero is dead on input (FLAGDEAD sets -1); losses in tracking store NELM |
+| M4 | section 5: "a positive field being horizontally-focusing" | true for positive charge only: strength uses CORD(8), so for H- (charge -1) a positive field defocuses horizontally |
+| M5 | section 24 word 9: "Pulse length [m], 0 to use beta-lambda" | read as a time in ms (`ABS(0.001*WORK(9))` s, default 1/FREQ); distance = BG0 c DTADJ. **Ask which is intended** |
+| M6 | section 24: "parameters 1-6 must be on the 24.0 card" | RdDeck has defaults for all of them |
+| M7 | section 5 parameter 8: "steps for *entrance* fringe fields" | exit (typo) |
+| M8 | section 22: "Four parameters are needed", lists five | five words |
 
 ## Suggested improvements (for the TRAVEL developers)
 
@@ -159,6 +197,12 @@ the LINAC4 part of the scan is still to do.**
 * Development aid: `-fcheck=bounds` in a debug build turns the silent out-of-bounds access into an
   error message with the line.
 * Effect: none on runs without NaN.
+
+**Q18 - RFPHASE uses the reference beta.**
+* Fix: decide with the authors. If the manual is right, compute beta from WC as CAVITY does
+  (`BETAA`); otherwise correct the comment and the manual. Either way, use the same beta in RFPHASE
+  and in the gap correction (see Q2).
+* Effect: changes RFPHI where the mean energy and P0 differ; to size on the DTL in M4.
 
 **Q17 - two values of c², integer TOTCHARGE.**
 * Fix: use `CLIGHT2` (or `CLIGHT**2`) in both places, and declare `TOTCHARGE` REAL.

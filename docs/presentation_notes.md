@@ -144,3 +144,15 @@ every SC kick (53 snapshots).
 * Scope: the Coulomb-law model (negative current) stays out (X1).
 * For xsuite: SCHEFF as an `xt.Line` element needs collective elements between half steps; a native
   xfields version (M4) will be compared with the D14 tolerance.
+
+## TRAVEL manual against the code
+
+*Details: `travel_quirks.md`, "Comparison with the TRAVEL manual".*
+
+* Seven quirks contradict the manual (v4.07/4.1, 2015): Q2 and Q18 (RF phase tracking should use the
+  beam-average beta and gamma), Q3 (card 25 documented, never runs), Q9 (`13 1 X` documented as
+  "along the line"), Q11 (master phase of the first gap after card 21), Q13 (aperture of a gap),
+  Q15 (mesh threshold 20 % in the manual, 5 % in the code).
+* Manual errors to fix with the developers: the card 21 formula (units, role of n), dp in the beam
+  file is a fraction, not %, quad polarity for negative ions (H-!), card 24 word 9 (metres or
+  milliseconds?), plus typos. Version numbers: manual v4.07 and 4.1, code banners 4.06 and 4.08.

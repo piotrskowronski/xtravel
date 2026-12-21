@@ -2,6 +2,14 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-21 - TRAVEL manual checked against the code and the quirks
+
+Read `~/cern/travel/doc/Travel Manual.pdf` (formulas from the PDF; the txt extraction drops them).
+New section "Comparison with the TRAVEL manual" in `travel_quirks.md`: 7 quirks contradict the manual
+(Q2, Q3, Q9, Q11, Q13, Q15 threshold, new Q18: RFPHASE uses the reference beta where the manual and
+the code comment say beam average); 8 manual errors or gaps (M1-M8: card 21 formula, dp in %, lost
+flag, quad polarity for H-, card 24 word 9 units, typos). No code change.
+
 ## 2026-12-21 - M1 tests 1f/1g: space charge (SCHEFF) in drifts and quadrupoles, 0 ULP
 
 **Done.** `xtravel/beam_elements/scheff_trv.py` (card 24 `SpaceChargeSetupTrv`, `SpaceChargeTrv` =
