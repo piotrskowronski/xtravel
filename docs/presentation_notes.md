@@ -238,6 +238,11 @@ every SC kick (53 snapshots).
     (1/m), so the focusing strengths come out ~1e-38. Measured with N = 0.5: d452ecc puts every
     particle at x = 0 after the bend. Fixed in the user's TRAVEL (13 lines): within 1e-9 of the
     textbook sector-bend matrix (`tools/q22_bend_matrix_check.py`).
+    Why nobody saw it: no deck uses the branch (722 bends in the LINAC4/LINAC3 decks, all N = 0);
+    probably broken in the 2015 rewrite of the bend delay (the deleted block computed RH as a by-product);
+    `gfortran -Wall` would have warned, but TRAVEL builds without `-Wall` and with `-finit-local-zero`,
+    which makes the wrong result reproducible instead of erratic. Lesson: warnings on, a NaN-initialised
+    debug build, one test deck per branch.
   - Q23: the two RMSOut rows printed inside every bend (an `!ELEONORA` diagnostic) subtract the
     centroids of the previous card: rms sizes off by about 1e-5 there. Tracking is unaffected; the
     harness reproduces the rows exactly once modelled. The 2012 Windows outputs in the repository

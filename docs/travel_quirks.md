@@ -213,6 +213,15 @@ after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **non
   N = 1e-9 against the exact N = 0 branch: 4.5e-9 (second-order terms ~1e-8).
 * Alternative: refuse N /= 0 and BDB /= 0 with a message until the branch is validated further
   (second-order T terms and BDB not yet checked).
+* Why unnoticed: no deck reaches the branch (LINAC4 repository 707 bends in 45 decks, LINAC3 8 bends,
+  TRAVEL tests none: all N = 0, BDB = 0). Likely broken in the June-July 2015 rewrite of the bend delay
+  ("JFA ... FROM TRACE", Bending.f90 last change 9 Jul 2015): the old delay block called FOCUS and the
+  matrix branch reused its RH; commenting out the block removed the call. `gfortran -Wall -O3` warns
+  ("'kh2', 'khl', 'rh[0..3]' may be used uninitialized"), but the Makefile has `-pedantic` without
+  `-Wall`, and `-finit-local-zero` makes the wrong result reproducible.
+* Prevention: build with `-Wall` and act on uninitialised-variable warnings; a debug build with
+  `-finit-real=snan -ffpe-trap=invalid` stops at the first use of a never-set REAL; a minimal test
+  deck per card and branch.
 * Effect: only bends with a gradient or second derivative; none in the LINAC4 repository.
 
 **Q23 - the RMS rows inside a bend subtract stale centroids.**
