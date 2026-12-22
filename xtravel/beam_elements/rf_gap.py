@@ -15,10 +15,20 @@ from xtrack.beam_elements._common import _HasIntegrator, _HasModelRF, _NOEXPR_FI
 
 
 class RFGap(_HasModelRF, _HasIntegrator, xt.BeamElement):
-    """RF gap (native xsuite conventions). At this stage identical to ``xt.Cavity``.
+    """RF gap (native xsuite conventions).
 
     Parameters: as ``xt.Cavity`` (length, voltage [V], frequency [Hz] or harmonic, phase [rad],
-    lag [deg, deprecated], absolute_time, num_kicks, model, integrator).
+    lag [deg, deprecated], absolute_time, num_kicks, model, integrator), plus
+
+    * ``radial_model``: 0 (default) no radial dependence, as ``xt.Cavity``; 1: thin Panofsky gap,
+      energy gain ``V T I0(K r) sin(psi)`` and RF (de)focusing with ``I1(K r)/(K r)`` at the mid-gap
+      velocity, K = 2 pi f / (beta0 gamma0 c);
+    * ``transit_time_factor``: T (default 1), used only by the gap physics;
+    * ``update_p0c``: 0 (default) or 1: the reference momentum follows the reference particle
+      (zeta = 0, on axis) through the gap.
+
+    With the defaults the element tracks bit for bit as ``xt.Cavity``. The gap physics
+    (``radial_model`` or ``update_p0c`` not 0) needs ``length = 0`` and cannot backtrack.
     """
 
     isthick = True
@@ -26,7 +36,10 @@ class RFGap(_HasModelRF, _HasIntegrator, xt.BeamElement):
     allow_loss_refinement = True
     allow_kernel_compilation = True     # prototype: no prebuilt kernels
 
-    _xofields = dict(xt.Cavity._xofields)
+    _xofields = {**xt.Cavity._xofields,
+                 'radial_model': xo.Int64,
+                 'transit_time_factor': xo.Float64,
+                 'update_p0c': xo.Int64}
 
     _extra_c_sources = ['#include "xtravel/beam_elements/elements_src/rf_gap.h"']
 
@@ -40,6 +53,11 @@ class RFGap(_HasModelRF, _HasIntegrator, xt.BeamElement):
             self.xoinitialize(**kwargs)
             return
         props = {k: kwargs.pop(k, None) for k in ('model', 'integrator', 'frequency', 'harmonic', 'lag')}
+        kwargs.setdefault('transit_time_factor', 1.0)
+        if (kwargs.get('radial_model', 0) or kwargs.get('update_p0c', 0)) and kwargs.get('length', 0) != 0:
+            raise ValueError("RFGap: radial_model and update_p0c need a thin gap (length = 0)")
+        if kwargs.get('radial_model', 0) not in (0, 1):
+            raise ValueError("RFGap: radial_model must be 0 or 1")
         self.xoinitialize(**kwargs)
         for k, v in props.items():          # trigger the properties, as xt.Cavity does
             if v is not None:
