@@ -150,3 +150,42 @@ def test_swap_line_quad(tmp_path):
     assert t2.count("Drift") == 2 and t2.count("GradientQuadrupole") == 1
     with pytest.raises(ValueError):
         swap_line(line, quad="bogus")
+
+
+
+@pytest.mark.parametrize("charge", [1.0, -1.0])
+@pytest.mark.parametrize("how", ["cavity", "panofsky"])
+def test_native_gap_matches_cavitytrv_on_axis(charge, how):
+    """NativeGap (RFGap with TRAVEL's synchronous phase) = CavityTrv for a beam within 0.5 um of
+    the axis, where the radial terms (and Q24) vanish: H- (CHARGE -1, negative VOLT) and protons.
+    x' only for "panofsky": "cavity" has no RF kick (the size of the missing physics)."""
+    import numpy as np
+    import xtrack as xt
+    from xtravel.beam_elements.cavity_trv import CavityTrv, TrvState
+    from xtravel.coords import beam_from_particles, particles_from_beam
+    from xtravel.io import TravelBeam
+    from xtravel.native import swap_line
+    rng = np.random.default_rng(7)
+    n, mass, ekin = 3000, 0.93929, 0.05
+    c = np.zeros((n, 9))
+    c[:, 0], c[:, 2] = rng.normal(0, 1e-7, n), rng.normal(0, 1e-7, n)
+    c[:, 1], c[:, 3] = rng.normal(0, 1e-3, n), rng.normal(0, 1e-3, n)
+    c[:, 4], c[:, 5], c[:, 7], c[:, 8] = rng.normal(0, 0.3, n), rng.normal(0, 1e-3, n), charge, mass
+    b = TravelBeam(p0=float(np.sqrt((mass + ekin) ** 2 - mass ** 2)), phi0=0.0, freq=352.2e6,
+                   mass=mass, charge=charge, cord=c)
+
+    def run(swap):
+        st = TrvState(b.mass, b.charge, b.freq)
+        line = xt.Line(elements=[CavityTrv(charge * 0.8e6, -0.6, 1, 0.0, st, nelm=1)])
+        if swap:
+            line = swap_line(line, gap=how)
+        line.build_tracker()
+        p = particles_from_beam(b)
+        line.track(p)
+        return beam_from_particles(p, b)
+    ref, out = run(False), run(True)
+    assert out.p0 == pytest.approx(ref.p0, rel=1e-14)
+    assert np.max(np.abs(out.cord[:, 5] - ref.cord[:, 5])) < 1e-12        # dp
+    if how == "panofsky":                                                 # RF kick ~1e-7 rad
+        assert np.max(np.abs(out.cord[:, 1] - ref.cord[:, 1])) < 1e-13
+    assert np.max(np.abs(out.cord[:, 4] - ref.cord[:, 4])) < 1e-13        # phase

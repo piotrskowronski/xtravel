@@ -26,8 +26,42 @@ NU.update({k: 6 for k in range(40, 60)})
 NU.update({k: 11 for k in range(60, 70)})
 NU.update({70: 2, 71: 6, 72: 6, 80: 2, 81: 3, 82: 5, 83: 5, 84: 2, 85: 4, 86: 2, 87: 2,
            88: 3, 90: 2, 91: 2, 95: 2, 96: 6, 97: 8, 98: 2, 99: 3})
+# NBPARAM(NTYPE) (Nu.f90): number of words a card must have, the type word included
+NBPARAM = {1: 7, 2: 2, 3: 2, 4: 5, 5: 4, 6: 5, 7: 7, 8: 7, 9: 2, 10: 7, 11: 24, 12: 7, 13: 2,
+           14: 8, 15: 2, 16: 2, 17: 2, 18: 4, 19: 3, 20: 2, 21: 2, 22: 4, 23: 2, 24: 2, 25: 4,
+           26: 4, 27: 4, 28: 4, 29: 2, 30: 5, 31: 2, 32: 3, 33: 3, 34: 3, 35: 5,
+           70: 2, 71: 6, 72: 6, 80: 2, 81: 3, 82: 4, 83: 5, 84: 2, 85: 4, 86: 2, 87: 2, 88: 3,
+           90: 2, 91: 2, 95: 2, 96: 6, 97: 8, 98: 2, 99: 3}
+NBPARAM.update({k: 2 for k in range(36, 40)})
+NBPARAM.update({k: 3 for k in range(40, 60)})
+NBPARAM.update({k: 8 for k in range(60, 70)})
+# RDNEW: with more than NBPARAM words, these cards need exactly NU words ...
+_OPTIONAL_ALL = {1, 2, 4, 5, 10, 13, 14}
+# ... and these accept any number up to NU
+_OPTIONAL_SOME = {6, 12, 15, 22, 24, 28, 71, 82} | set(range(36, 40)) | set(range(40, 70))
+
+
+def check_length(card) -> None:
+    """RDNEW's final check (RdDeck.f90): 'NOT ENOUGH' / 'TOO MANY PARAMETERS' are fatal."""
+    t, nword = card.ntype, card.nword
+    if t not in NBPARAM:
+        return                                    # ELEMENT TYPE IS ILLEGAL: reported elsewhere
+    length = NBPARAM[t]
+    if nword > length:
+        if t in _OPTIONAL_ALL:
+            length = NU[t]
+        elif t in _OPTIONAL_SOME and nword <= NU[t]:
+            length = nword
+    if nword > length:
+        raise DeckError(f"card {card.index} (type {t}): too many parameters, {length} required, "
+                        f"{nword} found")
+    if nword < length:
+        raise DeckError(f"card {card.index} (type {t}): not enough parameters, {length} required, "
+                        f"{nword} found")
+
+
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {2, 3, 4, 5, 7, 13, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -165,6 +199,7 @@ def read_deck(path: str | Path) -> Deck:
             cline += buf.rstrip(" ")
         words = [_fortran_float(t) for t in cline.split("\t") if t]
         cards.append(Card(ncard, words, (label or "UNNAMED CARD").rstrip(), start + 1))
+        check_length(cards[-1])
     return Deck(cards, files)
 
 
@@ -186,6 +221,22 @@ def card_data(card: Card) -> np.ndarray:
         d[1] = w(2)
         if nw >= 3:
             d[2] = w(3)
+    elif t == 6:                                  # slit (RdDeck ESETUP)
+        unit = (0.01, 0.001, 0.01, 0.001, DEGREE, 0.01)   # UNIT(1:6): cm, mrad, deg, %
+        for k, (wc, wh) in enumerate(((2, 3), (4, 5))):
+            code = nint(w(wc))
+            if code == 0 or w(wh) == 0:
+                d[1 + 2 * k], d[2 + 2 * k] = 0.0, 0.0
+            elif 1 <= code <= 6:
+                d[1 + 2 * k], d[2 + 2 * k] = code, abs(w(wh) * unit[code - 1])
+            else:                                 # TRAVEL prints an error and leaves DATA at 0
+                raise DeckError(f"card {card.index}: slit coordinate code must be 0-6")
+        conv = (0.01, 0.001, 0.01, 0.001, DEGREE, 0.01, 1.0)   # optional random addition
+        for k in range(7):
+            if nw >= 6 + k:
+                d[5 + k] = w(6 + k) * conv[k]
+    elif t == 8:                                  # scale factors x, x', y, y', phase, dp
+        d[1:7] = [w(k) for k in range(2, 8)]
     elif t == 3:                                  # drift: length [m]
         d[1] = w(2)
     elif t == 4:                                  # bending magnet

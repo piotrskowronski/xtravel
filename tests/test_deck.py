@@ -81,8 +81,8 @@ def test_unit_conversions(tmp_path):
 
 
 def test_unsupported_card(tmp_path):
-    with pytest.raises(NotImplementedError, match="card type 6"):
-        deck_data(read_deck(write(tmp_path, "6 1 2 3 ;\n")))
+    with pytest.raises(NotImplementedError, match="card type 19"):
+        deck_data(read_deck(write(tmp_path, "19 0.2 4.05 ;\n")))   # solenoid: not ported yet
 
 
 def _have_dump_build():
@@ -107,3 +107,25 @@ def test_bit_identical_to_fortran(deck, tmp_path):
     fo = fortran_deck_data(deck, BEAM, tmp_path / "run", commit=DUMP_BUILD)
     assert py.shape == fo.shape
     assert np.array_equal(py.view(np.uint64), fo.view(np.uint64))
+
+
+@pytest.mark.parametrize("body,ok", [
+    ('6 1 0.1;', False),                  # card 6 needs 5 words (NBPARAM)
+    ('6 1 0.1 0 0;', True),
+    ('6 1 0.1 0 0 1 1 1 1 1 1 0;', True),  # optional random addition, up to NU = 12
+    ('5 0.1 1 1 0;', False),              # card 5: 4 words, or all 8 (fringes)
+    ('5 0.1 1 1 0 0 0 0;', True),
+    ('2 352.2 5;', True),
+    ('2 352.2 5 1;', False),              # too many
+    ('8 1 1 1 1 1;', False),
+])
+def test_rdnew_word_count(body, ok, tmp_path):
+    """RDNEW's check of the number of words per card (NBPARAM, NU), as TRAVEL (fatal)."""
+    from xtravel.deck import DeckError, read_deck
+    f = tmp_path / "d.txt"
+    f.write_text(body + '\n3 0.1 "d";\nSENTINEL\n')
+    if ok:
+        read_deck(f)
+    else:
+        with pytest.raises(DeckError):
+            read_deck(f)

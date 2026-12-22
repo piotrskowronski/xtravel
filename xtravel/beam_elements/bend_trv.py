@@ -65,3 +65,18 @@ class ShiftTrv(_TrvFlags, xt.BeamElement):
     _xofields = {'dx': xo.Float64, 'dxp': xo.Float64, 'dy': xo.Float64, 'dyp': xo.Float64,
                  'dphi': xo.Float64, 'ddp': xo.Float64}
     _extra_c_sources = trv_sources("shift_trv.h")
+
+
+class SlitTrv(_TrvFlags, xt.BeamElement):
+    """Card 6 without random addition: particles with (c1/h1)^2 + (c2/h2)^2 > 1 are lost
+    (coordinate codes 1-6 = x, x', y, y', phase, dp; a code 0 or half opening 0 drops the term)."""
+    _xofields = {'iff': xo.Int64, 'hof': xo.Float64, 'ifg': xo.Int64, 'hog': xo.Float64,
+                 'nelm': xo.Int64}
+    _extra_c_sources = trv_sources("slit_trv.h")
+
+
+class ScaleTrv(_TrvFlags, xt.BeamElement):
+    """Card 8: CORD(1:6) *= (sx, sx', sy, sy', sphi, sdp) for alive particles, bit-exact."""
+    _xofields = {'sx': xo.Float64, 'sxp': xo.Float64, 'sy': xo.Float64, 'syp': xo.Float64,
+                 'sphi': xo.Float64, 'sdp': xo.Float64}
+    _extra_c_sources = trv_sources("scale_trv.h")

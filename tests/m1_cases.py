@@ -220,3 +220,28 @@ RFFREQ = {
     "sc": ("space charge (dynamic mesh), drift, 2 704.4 MHz (CHECKMESH), drift",
            SC_DTL + '\n23 2;\n3 0.05 "d1";\n2 704.4;\n3 0.05 "d2";'),
 }
+
+
+# M6 6b: beam scale (card 8): CORD(1:6) *= factors, alive particles; ADDPHYSICAL, ISPHYSICAL.
+SCALE = {
+    "itl_dp": ("8 1 1 1 1 1 0.2 (momentum spread x 0.2, as the LINAC3 ITL argon deck), drift",
+               '8 1 1 1 1 1 0.2;\n3 0.1 "d";'),
+    "emittance": ("8 1.1 1.1 1.1 1.1 1 1 (transverse emittance x 1.21), drift, quad",
+                  '8 1.1 1.1 1.1 1.1 1 1;\n3 0.05 "d";\n' + quad(313.752)),
+    "all_and_gap": ("all six factors /= 1 (one negative), then a gap", '8 0.9 1.3 -1.2 0.7 1.5 2.0;\n'
+                    + cav(-0.160165, -35)),
+    "short_card": ("8 1.2 1.2 1 1 1 1, drift, 8 with all factors 1 (no change), drift",
+                   '8 1.2 1.2 1 1 1 1;\n3 0.05 "d1";\n8 1 1 1 1 1 1;\n3 0.05 "d2";'),
+}
+
+# M6 6c: slit (card 6) without random addition: lost if (c1/h1)^2 + (c2/h2)^2 > 1.
+SLIT = {
+    "x": ("slit in x, half opening 1 mm (6 1 0.1 0 0)", '6 1 0.1 0 0;\n3 0.1 "d";'),
+    "y_only": ("slit in y only, first code 0 (6 0 0 3 0.08)", '6 0 0 3 0.08;\n3 0.1 "d";'),
+    "xp": ("slit in x', 1.5 mrad (6 2 1.5 0 0)", '6 2 1.5 0 0;\n3 0.1 "d";'),
+    "ellipse_x_xp": ("ellipse in (x, x'): 1.2 mm, 2 mrad", '6 1 0.12 2 2;\n3 0.1 "d";'),
+    "phase_dp": ("ellipse in (phase, dp): 20 deg, 0.5 %", '6 5 20 6 0.5;\n3 0.1 "d";'),
+    "itl": ("as the ITL deck: 6 1 2.5 3 100 (x 25 mm, y 1 m), between drifts",
+            '3 0.1 "d1";\n6 1 0.25 3 100;\n3 0.1 "d2";'),
+    "zero_opening": ("6 1 0 0 0 (half opening 0: no cut)", '6 1 0 0 0;\n3 0.1 "d";'),
+}

@@ -62,7 +62,8 @@ class GradientQuadrupole:
 
 class NativeGap:
     """Card 22 with the native ``RFGap`` (native frame, p0c and mass0 in GeV as ToNativeTrv leaves
-    them, so the voltage is in GV). The phase comes from TRAVEL's own bookkeeping
+    them, so the voltage is in GV, times sign(CHARGE): see __init__). The phase comes from
+    TRAVEL's own bookkeeping
     (``CavityTrv.synchronous_phase``: DPHI, or RFPHI from WC with card 21), so that only the gap
     physics changes. TRAVEL's gain is ``cos(HARM phi + ALPHA)``, RFGap's ``sin(phase - 2 pi f tau)``
     with ``tau = -phi / (2 pi FREQ)`` in this frame: phase = ALPHA + pi/2, f = HARM FREQ."""
@@ -72,7 +73,11 @@ class NativeGap:
 
     def __init__(self, cav: CavityTrv, radial_model: int):
         self.cav = cav
-        self.gap = RFGap(voltage=cav.volt * 1e-9, frequency=cav.harm * cav.state.freq,
+        # TRAVEL multiplies by the signed charge state (CORD(8), CHARGE: -1 for H-, whose decks
+        # have negative VOLT); xt.Cavity / RFGap by |q0| charge_ratio = sign(q0) CORD(8) in the
+        # native frame (charge_ratio = CORD(8)/CHARGE): so voltage = sign(CHARGE) VOLT.
+        sign = math.copysign(1.0, cav.state.charge)
+        self.gap = RFGap(voltage=sign * cav.volt * 1e-9, frequency=cav.harm * cav.state.freq,
                          radial_model=int(radial_model), update_p0c=1)
 
     def track(self, particles):
