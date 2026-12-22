@@ -6,6 +6,7 @@ import xobjects as xo
 import xtrack as xt
 
 from ..constants import TWOPI
+from ._sources import trv_sources
 
 
 def twopifreq_from_freq(freq: float) -> float:
@@ -47,9 +48,7 @@ class DriftTrv(xt.BeamElement):
     # prebuilt kernels yet, and a *Trv kernel is small (one element class).
     allow_kernel_compilation = True
 
-    _extra_c_sources = [
-        '#include "xtravel/beam_elements/elements_src/drift_trv.h"',
-    ]
+    _extra_c_sources = trv_sources("drift_trv.h")
 
     def __init__(self, length=0.0, ns=1, twopifreq=1.0, n_half_steps=None, **kwargs):
         if '_xobject' in kwargs:

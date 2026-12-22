@@ -4,6 +4,7 @@
 # ########################################### #
 import xobjects as xo
 import xtrack as xt
+from ._sources import trv_sources
 
 
 class QuadrupoleTrv(xt.BeamElement):
@@ -42,9 +43,7 @@ class QuadrupoleTrv(xt.BeamElement):
     allow_rot_and_shift = False
     allow_kernel_compilation = True      # see DriftTrv (D15)
 
-    _extra_c_sources = [
-        '#include "xtravel/beam_elements/elements_src/quadrupole_trv.h"',
-    ]
+    _extra_c_sources = trv_sources("quadrupole_trv.h")
 
     def __init__(self, length=0.0, bstrength=0.0, raper=1.0, ns=1, twopifreq=1.0,
                  n_half_steps=None, **kwargs):

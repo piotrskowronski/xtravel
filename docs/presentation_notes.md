@@ -255,3 +255,38 @@ every SC kick (53 snapshots).
   survivors, moments within 1e-14 to 5e-7 (rms energy spread the loosest, as in M3).
 - Methodology point: a per-card 0-ULP check located each of these in minutes (the first mismatch
   named the card, the coordinate and whether it was the beam or only the printout).
+
+## Constants: TRAVEL against CODATA, and the H- mass (M4.1)
+
+*Details: `validation/m4_1_constants/report.md` (regenerate with `tools/m4_constants.py`, ~17 min);
+switch: `XTRAVEL_CONSTANTS=codata` (D24).*
+
+Setup: LINAC4 from 3 MeV, MEBT -> DTL -> CCDTL -> PIMS chained in xsuite (89 202 particles, SC on),
+and the transfer line (nominal 2019). One change at a time against the bit-exact port.
+
+* **TRAVEL's constants are old (Q0 = 1.6021892e-19, CODATA 1973; GEVC typed to 8 digits) but harmless.**
+  Q0 is off by 7.8e-6, yet the elementary charge cancels everywhere (currents in A, momenta in GeV/c:
+  the space-charge kick has Q0^(+1-1+1-1), the bend uses GEVC/Q0 = 1e9/c). What remains is TRAVEL's
+  8-digit GEVC (-1.6e-9) and last-bit roundings. Measured with CODATA in every kernel: moments change
+  by <= 6e-9 in the linac and <= 2e-8 in the transfer line (rms energy spread), centroid energy by
+  3e-9 keV, no particle lost differently.
+* **Noise floor for comparison (1 ULP in x of every input particle):** <= 4e-9 on the moments and
+  1e-8 of the beam rms per particle at the end of PIMS. The CODATA constants are 10x above this
+  floor, the 1-ULP perturbation's equivalent of a few dozen ULPs: numerically visible, physically zero.
+* **The H- mass in the input beam is the real effect, and it is not a TRAVEL constant: TRAVEL takes
+  it from the beam file.** TRAVEL's MASSNHI = 0.9392943081 GeV is 2.5e-7 above CODATA
+  (m_p + 2 m_e - 14.35 eV binding = 0.9392940717 GeV). Swapping it (same kinetic energies): moments
+  change by <= 3e-6, the final mean energy by -0.03 keV, no extra losses.
+* **Finding: the LINAC4 linac input beams of the model repository carry 0.939 GeV**, rounded,
+  3.1e-4 below MASSNHI (`MEBT_IN.DAT` and every stored section input; only the transfer-line input
+  `LAYOUTDB_TLSTART.dat` has MASSNHI). With the right mass at the same kinetic energies the beam
+  is 1.5e-4 slower at 3 MeV: 28 more particles lost in the MEBT (0.03 %), +34.5 keV at the end of
+  PIMS (2e-4 of 160 MeV), rms sizes and emittances change by 0.1-0.3 %, centroid phase by 0.02 deg.
+  Question for the LINAC4 team: were the decks and their cavity phases set with 0.939?
+* **Per-particle differences amplify, beam moments do not.** The 2.5e-7 mass change moves single
+  particles by up to 6 % of the beam rms at the end of PIMS (space charge mixes the beam), while the
+  moments move by <= 3e-6. Compare beams through their moments, not particle by particle, once
+  anything other than a last-bit change is made (relevant to every M4 swap).
+* **For xsuite:** native elements can use xsuite's own CODATA constants with no visible effect; what
+  matters is setting the particle mass correctly.
+

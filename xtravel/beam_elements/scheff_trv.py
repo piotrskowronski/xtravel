@@ -24,6 +24,7 @@ import xtrack as xt
 
 from ..constants import CLIGHT, Q0, TWOPI
 from .cavity_trv import TrvState, _div, _sqrt, fortran_int
+from ._sources import trv_sources
 
 _KERNELS = {
     "trv_scheffinit": xo.Kernel(c_name="trv_scheffinit", args=[
@@ -59,7 +60,7 @@ class _ScheffKernels(xo.HybridClass):
     """Holder of the SCHEFF C kernels (compiled on first use, like the *Trv elements, D15)."""
     _xofields = {"_dummy": xo.Int64}
     _depends_on = [xt.Particles]
-    _extra_c_sources = ['#include "xtravel/beam_elements/elements_src/scheff_trv.h"']
+    _extra_c_sources = trv_sources("scheff_trv.h")
     _kernels = _KERNELS
     allow_kernel_compilation = True     # no prebuilt kernels for xtravel (as the *Trv elements)
 

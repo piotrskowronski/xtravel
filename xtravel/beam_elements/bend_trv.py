@@ -7,6 +7,7 @@ import xobjects as xo
 import xtrack as xt
 
 from ..constants import CLIGHT, TWOPI
+from ._sources import trv_sources
 
 
 def he1_from_freq(freq: float) -> float:
@@ -33,7 +34,7 @@ class BendTrv(_TrvFlags, xt.BeamElement):
     _xofields = {'length': xo.Float64, 'ns': xo.Int64, 'n_half_steps': xo.Int64,
                  'bstrength': xo.Float64, 'he1': xo.Float64, 'nelm': xo.Int64}
     isthick = True
-    _extra_c_sources = ['#include "xtravel/beam_elements/elements_src/bend_trv.h"']
+    _extra_c_sources = trv_sources("bend_trv.h")
 
     def __init__(self, length=0.0, ns=1, bstrength=0.0, he1=0.0, nelm=0, n_half_steps=None,
                  **kwargs):
@@ -56,11 +57,11 @@ class BendFringeTrv(_TrvFlags, xt.BeamElement):
     _xofields = {'bstrength': xo.Float64, 'n': xo.Float64, 'bendgap': xo.Float64,
                  'lay1': xo.Float64, 'lay2': xo.Float64, 'rab': xo.Float64, 'face': xo.Float64,
                  'entrance': xo.Int64, 'sec': xo.Int64}
-    _extra_c_sources = ['#include "xtravel/beam_elements/elements_src/bend_fringe_trv.h"']
+    _extra_c_sources = trv_sources("bend_fringe_trv.h")
 
 
 class ShiftTrv(_TrvFlags, xt.BeamElement):
     """Card 7: CORD(1:6) += (dx, dx', dy, dy', dphi, ddp) for alive particles, bit-exact."""
     _xofields = {'dx': xo.Float64, 'dxp': xo.Float64, 'dy': xo.Float64, 'dyp': xo.Float64,
                  'dphi': xo.Float64, 'ddp': xo.Float64}
-    _extra_c_sources = ['#include "xtravel/beam_elements/elements_src/shift_trv.h"']
+    _extra_c_sources = trv_sources("shift_trv.h")

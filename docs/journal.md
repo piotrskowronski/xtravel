@@ -2,6 +2,24 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - M4.1 constants -> CODATA
+
+Done: D24. `tools/gen_constants.py` also writes CODATA 2018 / PDG 2020 values: a block in
+`xtravel/constants.py` selected by `XTRAVEL_CONSTANTS=codata` (default `travel`; other values are
+refused) and an `#ifdef XTRAVEL_CODATA` block in `travel_constants.h`. Every element's
+`_extra_c_sources` goes through `beam_elements/_sources.trv_sources`, which adds the define in codata
+mode. Default stays bit-exact (test_m1_elements 155 passed, deck, compare, import, ascii pass).
+New `tests/test_constants.py` (3 tests: default values, the switch reaches the bend kernel with a
+difference < 1e-8, a bad value is refused). New `tools/m4_constants.py`: variants travel, codata,
+massnhi (linac input 0.939 -> MASSNHI), mass (MASSNHI -> CODATA H-), ulp (noise floor), on the chained
+LINAC4 linac and the transfer line; report in `validation/m4_1_constants/`.
+
+Results: code constants <= 6e-9 (linac) and <= 2e-8 (transfer line) on moments, 10x the 1-ULP floor;
+CODATA H- mass vs MASSNHI <= 3e-6; the repository's linac beams carry 0.939 GeV (-3.1e-4), and
+correcting it gives +34.5 keV at the PIMS end and 28 more MEBT losses (presentation notes).
+
+State: M4.1 done. Next step: M4.2, `DriftTrv` -> `xt.Drift` (expanded and exact), same procedure.
+
 ## 2026-12-22 - F6 (Q22) committed by the user; long description
 
 Done: the user committed the Bending.f90 fix as `9338fc6` in their TRAVEL (identical to the tested

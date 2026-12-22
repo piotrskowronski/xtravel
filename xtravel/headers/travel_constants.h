@@ -31,4 +31,55 @@
 #define TRV_TAUPI0 (8.4E-17)  // NEUTRAL PION PI0 LIFETIME [s]
 #define TRV_TAUMU (2.19703E-6)  // MUON LIFETIME [s]
 
+// M4 (D24): with XTRAVEL_CODATA defined (xtravel adds it to every kernel's sources when
+// XTRAVEL_CONSTANTS=codata) the same names hold CODATA 2018 values (PDG 2020: pions, muons).
+#ifdef XTRAVEL_CODATA
+#undef TRV_DEGREE
+#define TRV_DEGREE (0.017453292519943295)  // pi / 180
+#undef TRV_TODEGREE
+#define TRV_TODEGREE (57.29577951308232)  // 180 / pi
+#undef TRV_CLIGHT2
+#define TRV_CLIGHT2 (8.987551787368176e+16)  // c^2 = 89875517873681764 exactly
+#undef TRV_EV
+#define TRV_EV (1.602176634e-19)  // Q0
+#undef TRV_GEV
+#define TRV_GEV (1.6021766339999998e-10)  // Q0 * 1e9
+#undef TRV_EVC
+#define TRV_EVC (5.344285992678308e-28)  // Q0 / c
+#undef TRV_GEVC
+#define TRV_GEVC (5.344285992678308e-19)  // 1e9 * Q0 / c
+#undef TRV_EVC2
+#define TRV_EVC2 (1.7826619216278975e-36)  // Q0 / c^2
+#undef TRV_GEVC2
+#define TRV_GEVC2 (1.7826619216278976e-27)  // 1e9 * Q0 / c^2
+#undef TRV_KGMS
+#define TRV_KGMS (1.8711573470618972e+27)  // c / Q0
+#undef TRV_GMKS
+#define TRV_GMKS (1.8711573470618972e+18)  // c / (Q0 * 1e9)
+#undef TRV_Q0
+#define TRV_Q0 (1.602176634e-19)  // CODATA 2018, exact
+#undef TRV_AMU
+#define TRV_AMU (0.93149410242)  // CODATA 2018
+#undef TRV_BRHOCOEFF
+#define TRV_BRHOCOEFF (3.3356409519815204)  // 1e9 / c
+#undef TRV_MASSEL
+#define TRV_MASSEL (0.00051099895)  // CODATA 2018
+#undef TRV_MASSH
+#define TRV_MASSH (0.93827208816)  // CODATA 2018 proton
+#undef TRV_MASSNHI
+#define TRV_MASSNHI (0.9392940717073709)  // m_p + 2 m_e - 13.598434 eV (H ionisation) - 0.754195 eV (H- affinity)
+#undef TRV_MASSPI
+#define TRV_MASSPI (0.13957039)  // PDG 2020
+#undef TRV_MASSPI0
+#define TRV_MASSPI0 (0.1349768)  // PDG 2020
+#undef TRV_MASSMU
+#define TRV_MASSMU (0.1056583755)  // PDG 2020
+#undef TRV_TAUPI
+#define TRV_TAUPI (2.6033e-08)  // PDG 2020
+#undef TRV_TAUPI0
+#define TRV_TAUPI0 (8.43e-17)  // PDG 2020
+#undef TRV_TAUMU
+#define TRV_TAUMU (2.1969811e-06)  // PDG 2020
+#endif
+
 #endif

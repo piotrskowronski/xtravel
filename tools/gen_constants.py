@@ -3,6 +3,7 @@ Params.f90 (values copied verbatim; the C header gives the *Trv kernels the same
 
 usage: python3 tools/gen_constants.py [path/to/Params.f90]
 """
+import math
 import re
 import sys
 from pathlib import Path
@@ -28,7 +29,43 @@ for line in src.read_text(encoding="latin-1").splitlines():
         comment = ""
     elif re.match(r"\s*!", line):
         comment = line.strip().lstrip("!").strip(" -")
+n_travel = len(out) - 5
+
+# M4 (decision D24): the same names with CODATA 2018 values (masses of pions and muons: PDG 2020),
+# selected by XTRAVEL_CONSTANTS=codata in the environment when xtravel is imported. Derived constants
+# are computed from Q0 and c exactly as TRAVEL's comments define them; PI and CLIGHT are unchanged.
+c = 299792458.0
+q0 = 1.602176634e-19
+mp, me = 0.93827208816, 0.51099895000e-3
+codata = {
+    "DEGREE": (math.pi / 180.0, "pi / 180"),
+    "TODEGREE": (180.0 / math.pi, "180 / pi"),
+    "CLIGHT2": (c * c, "c^2 = 89875517873681764 exactly"),
+    "EV": (q0, "Q0"), "GEV": (q0 * 1e9, "Q0 * 1e9"), "EVC": (q0 / c, "Q0 / c"),
+    "GEVC": (1e9 * q0 / c, "1e9 * Q0 / c"), "EVC2": (q0 / (c * c), "Q0 / c^2"),
+    "GEVC2": (1e9 * q0 / (c * c), "1e9 * Q0 / c^2"), "KGMS": (c / q0, "c / Q0"),
+    "GMKS": (c / (q0 * 1e9), "c / (Q0 * 1e9)"), "Q0": (q0, "CODATA 2018, exact"),
+    "AMU": (0.93149410242, "CODATA 2018"), "BRHOCOEFF": (1e9 / c, "1e9 / c"),
+    "MASSEL": (me, "CODATA 2018"), "MASSH": (mp, "CODATA 2018 proton"),
+    "MASSNHI": (mp + 2 * me - 13.598434e-9 - 0.754195e-9,
+                "m_p + 2 m_e - 13.598434 eV (H ionisation) - 0.754195 eV (H- affinity)"),
+    "MASSPI": (0.13957039, "PDG 2020"), "MASSPI0": (0.1349768, "PDG 2020"),
+    "MASSMU": (0.1056583755, "PDG 2020"), "TAUPI": (2.6033e-8, "PDG 2020"),
+    "TAUPI0": (8.43e-17, "PDG 2020"), "TAUMU": (2.1969811e-6, "PDG 2020"),
+}
+out += ["", "# M4 (D24): XTRAVEL_CONSTANTS=codata selects CODATA 2018 values (PDG 2020 for pions, muons).",
+        "import os as _os", "", 'CONSTANTS = _os.environ.get("XTRAVEL_CONSTANTS", "travel").strip().lower()',
+        'if CONSTANTS not in ("travel", "codata"):',
+        '    raise ValueError(f"XTRAVEL_CONSTANTS must be travel or codata, not {CONSTANTS!r}")',
+        'if CONSTANTS == "codata":']
+hdr += ["", "// M4 (D24): with XTRAVEL_CODATA defined (xtravel adds it to every kernel's sources when",
+        "// XTRAVEL_CONSTANTS=codata) the same names hold CODATA 2018 values (PDG 2020: pions, muons).",
+        "#ifdef XTRAVEL_CODATA"]
+for name, (val, note) in codata.items():
+    out.append(f"    {name} = {val!r}  # {note}")
+    hdr += [f"#undef TRV_{name}", f"#define TRV_{name} ({val!r})  // {note}"]
+hdr.append("#endif")
 (root / "xtravel/constants.py").write_text("\n".join(out) + "\n")
 (root / "xtravel/headers").mkdir(exist_ok=True)
 (root / "xtravel/headers/travel_constants.h").write_text("\n".join(hdr + ["", "#endif", ""]))
-print(f"{len(out) - 5} constants from {src}")
+print(f"{n_travel} constants from {src}; {len(codata)} CODATA overrides")
