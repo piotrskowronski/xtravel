@@ -2,6 +2,19 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - Ultimate goal: native-only linac modelling (D27); M4.4 redefined
+
+The user stated the ultimate goal: linac modelling with native xsuite elements only; xtravel is the
+middle step and an option for linac users; xsuite core may be changed (opt-in, nothing changes for
+PSB, PS, SPS, LHC, FCC); xtravel and native xsuite must agree closely even for the most complex
+studies. Recorded as D27 in CLAUDE.md, README, plan (goal step 3, M4 rows), element map, presentation
+notes. M4.4 is now "native RF gap": quantify the missing terms with switches in `CavityTrv`, write
+`docs/proposals/rf_gap.md`, prototype in xtravel in xsuite's conventions, validate against
+`CavityTrv`, then a PR to the xtrack fork when the user decides.
+
+State: open choice for the user: extend `xt.Cavity` (opt-in fields) or a new element (e.g. `xt.RFGap`).
+Next step: M4.4 step 1 (ablation runs) and the proposal.
+
 ## 2026-12-22 - M4.3 quadrupole swap; element map restructured
 
 Done: D26. `xtravel.native.GradientQuadrupole` (collective; xt.Quadrupole with k1 from the gradient and

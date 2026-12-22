@@ -4,6 +4,12 @@ xSuite module with TRAVEL physics.
 
 TRAVEL linac physics (RF acceleration with space charge) as an xsuite family package.
 
+The ultimate goal is linac modelling with native xsuite elements only. xtravel reproduces TRAVEL to
+numerical precision; it is the reference on the way there and an option for linac users who want
+TRAVEL's numbers. Native xsuite is extended where linac physics is missing (opt-in, without changing
+the behaviour used for PSB, PS, SPS, LHC, FCC), and must give results very close to xtravel even for
+the most complex models and studies.
+
 * `docs/00_PLAN.md` - implementation plan; `docs/decisions.md` - decision log
 * `docs/journal.md` - dated work log; `docs/presentation_notes.md` - points for the developers' meeting
 * `reference/` - build and run scripts for the Fortran TRAVEL reference

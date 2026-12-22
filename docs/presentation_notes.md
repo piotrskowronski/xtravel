@@ -2,6 +2,12 @@
 
 *Kept up to date during the project; every item must appear in the M5 presentation.*
 
+**Message of the talk (D27):** the ultimate goal is linac modelling with native xsuite elements only.
+xtravel (TRAVEL to numerical precision) is the middle step and the reference, and an option for linac
+users who want TRAVEL's numbers. Where xsuite lacks linac physics, xtrack/xfields are extended
+opt-in, without changing anything for PSB, PS, SPS, LHC or FCC; xtravel and native xsuite must give
+very close results, even for the most complex models and studies.
+
 *Element-by-element table (TRAVEL element, xtravel port, xsuite counterpart, model differences, LINAC4
 effect of the swap, elements not ported): `element_map.md`.*
 

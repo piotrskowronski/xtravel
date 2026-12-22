@@ -14,6 +14,15 @@ space charge) inside **xsuite**, in two steps:
 2. **Native comparison.** Swap the `*Trv` elements for native xsuite ones (`xt.Drift`,
    `xt.Quadrupole`, `xt.Cavity`, xfields space charge), one element type at a time. Measure how
    much the results change, explain why, and write it up for the xsuite and TRAVEL developers.
+3. **Native linac modelling (the ultimate goal, D27).** Linacs modelled with native xsuite elements
+   only. Where xsuite lacks linac physics (RF gap, field-defined strengths in an accelerating line,
+   reference following the synchronous particle, space charge with acceleration: `element_map.md`,
+   N1-N8), xtrack/xfields are extended, opt-in, without changing the behaviour used for the
+   high-energy machines (PSB, PS, SPS, LHC, FCC). xtravel is the middle step and the reference, and
+   stays available for linac users who want TRAVEL's numbers. **xtravel and native xsuite must give
+   very close results, even for the most complex models and studies** (full LINAC4 and LINAC3 with
+   space charge and losses, error and parameter scans); every remaining difference is quantified and
+   explained.
 
 Every step is documented in `xtravel/docs/` so it can be presented to both developer teams.
 
@@ -187,12 +196,16 @@ counterpart, the model differences and the expected or measured LINAC4 effect: `
 | constants -> CODATA | `Q0` and masses (~ 1e-6 relative). **Done 2026-12-22** (D24, `validation/m4_1_constants/`): code constants <= 2e-8 on moments; mass of the input beams is the real effect |
 | `DriftTrv` -> `xt.Drift` (expanded and exact) | TRAVEL's `x += L*x'` and `tan()`-based time of flight versus canonical drift. **Done 2026-12-22** (D25, `validation/m4_2_drift/`): expanded = TRAVEL to <= 5e-6; exact: 0.1-0.3 % from the MEBT |
 | `QuadrupoleTrv` -> `xt.Quadrupole` | hard-edge linear matrix with phase from the mean v_z, versus xtrack's integrator. **Done 2026-12-22** (D26, `validation/m4_3_quadrupole/`): mat-kick-mat = TRAVEL to <= 7e-6; exact: 1e-4 to 7e-4 from the MEBT |
-| `CavityTrv` -> `xt.Cavity` + `ReferenceEnergyIncrease` | xt.Cavity gives a longitudinal kick only (transverse voltage 0). No radial `XI0` dependence and no RF focusing `DEL`. Reference energy follows the synchronous particle in TRAVEL but is a set dp0c in xsuite. Check whether a thin RF-multipole or thick-cavity model can reproduce TRAVEL. |
-| `SpaceChargeSchefTrv` -> xfields `SpaceCharge3D` (FFT PIC) / `SpaceChargeBiGaussian` | r-z rings versus 3D PIC. `SpaceCharge3D` fixes the Lorentz scaling `gamma0` when built, which matters in an accelerating linac. Mesh and slicing sensitivity. |
+| `CavityTrv` -> **native RF gap** (redefined 2026-12-22, D27) | `xt.Cavity` gives a longitudinal kick only: no radial `XI0` dependence and no RF focusing `DEL`; `xt.RFMultipole` cannot give the axially symmetric RF focusing (normal/skew multipoles have opposite signs in x and y). A swap to `xt.Cavity` would only measure known missing physics, so instead: (1) quantify the missing terms with switches in `CavityTrv` (radial dependence, RF focusing off); (2) proposal `docs/proposals/rf_gap.md` for an opt-in native RF gap (N1) and a reference following the synchronous particle (N3), in xsuite's conventions; (3) prototype in xtravel, validate against `CavityTrv` (single gap, then LINAC4 with native drift and quadrupole); (4) move to the xtrack fork as a PR when the user decides. |
+| `SpaceChargeSchefTrv` -> xfields `SpaceCharge3D` (FFT PIC) / `SpaceChargeBiGaussian` | r-z rings versus 3D PIC. `SpaceCharge3D` fixes the Lorentz scaling `gamma0` when built, which matters in an accelerating linac. Mesh and slicing sensitivity. As for the cavity, missing linac physics (N4, N5) is added to xfields opt-in rather than only measured. |
 
 * For each swap: single-element numbers, M2 and M3 numbers, a first-order analytic estimate of
   the expected difference, and a verdict ("explained", "TRAVEL approximation", or "xsuite gap").
 * Optional third reference: RF-Track through xtrack's existing interface.
+* Where the native element lacks physics, the M4 step becomes "extend xsuite" (D27): opt-in element or
+  field, default behaviour unchanged (xtrack/xfields test suites pass), validated against the `*Trv`
+  element; the end state is a LINAC4 (and LINAC3) model with native elements only that agrees with
+  xtravel to the level set per study.
 
 ### M5 - Report and presentation
 * A consolidated report for the xsuite and TRAVEL teams: method, M1-M4 results, the catalogue of

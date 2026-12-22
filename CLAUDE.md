@@ -4,6 +4,13 @@ Goal: TRAVEL linac physics (RF acceleration + space charge) in xsuite. First rep
 Fortran TRAVEL to numerical precision with dedicated `*Trv` elements, then compare with
 native xsuite elements and report to the xsuite and TRAVEL developers.
 
+**Ultimate goal (D27): linac modelling with native xsuite elements only.** xtravel is a middle step
+(the validated reference) and an option for linac users who want TRAVEL's numbers. xtravel and
+native xsuite must give very close results even for the most complex models and studies, with every
+remaining difference quantified and explained. xsuite core (xtrack, xfields) may be changed where
+linac physics needs it, but never the current behaviour used for the high-energy machines (PSB, PS,
+SPS, LHC, FCC): new physics is opt-in, defaults and existing results stay unchanged.
+
 ## Start of a session
 1. `git pull` here; read the last entry of `docs/journal.md` and the milestone in `docs/00_PLAN.md`.
 2. If `reference/build/` is missing, rebuild the Fortran reference (README, "Bootstrap").
@@ -28,6 +35,9 @@ native xsuite elements and report to the xsuite and TRAVEL developers.
   (a working tree builds from `git stash create`).
 - Commit and push xtravel freely. Do not push to the xtrack/xfields/xsuite forks or open
   upstream PRs without asking.
+- Changes to xtrack/xfields (D27): opt-in only (new elements, or new fields whose default reproduces
+  today's behaviour bit for bit); run the existing xtrack/xfields tests before proposing them; no
+  TRAVEL constants or quirks in the core (D1). Prototype in xtravel in xsuite's conventions first.
 - Plain ASCII only in Markdown files and in source code, comments included (write ^2, x', deg, mu;
   checked by `tests/test_ascii.py`).
 - Licence is Apache-2.0 (D11). Use only the author name "Piotr Skowronski", no email.

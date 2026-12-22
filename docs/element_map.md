@@ -17,6 +17,12 @@ Every element has one section with the same sub-sections:
 * **Native xsuite equivalent**: what to use, or what to add to xtrack / xfields, so that the linac
   can be modelled equivalently with native xsuite elements only (D1: general physics goes to
   xtrack/xfields, without TRAVEL's quirks).
+
+The ultimate goal is linac modelling with native xsuite elements only (D27); xtravel is the middle
+step and the reference. Every change proposed below (N1-N8) is opt-in: new elements, or new fields
+whose defaults keep today's behaviour bit for bit, so that nothing changes for the high-energy
+machines (PSB, PS, SPS, LHC, FCC). The native model must agree with xtravel closely even for the most
+complex models and studies; the "LINAC4 effect" sub-sections record how close it is.
 * **Physics file**: details of the TRAVEL model and of the port.
 
 ## What native xsuite needs, in short
