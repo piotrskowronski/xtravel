@@ -16,7 +16,31 @@ Card 4: `4 L B N BDB [a e1 beta1 1/R1 e2 beta2 1/R2 LAY1 LAY2]`
 | 8, 11 | 1/R of the entrance, exit face | 1/cm -> 1/m |
 | 12, 13 | fringe integrals LAY(1), LAY(2) | 1 |
 
-With fewer than six words DATA(5:12) = 0 and DATA(13) = 0.5. Card 17: `SEC = NINT(WORK(2)) /= 0`,
+With fewer than six words DATA(5:12) = 0 and DATA(13) = 0.5.
+
+**N, the field index.** N describes how the bend's field changes across the magnet, i.e. a
+quadrupole component built into the dipole (a "combined-function" or "gradient" bend). In the
+TRANSPORT convention, which TRAVEL's matrix branch follows, with h = 1/rho0 the curvature of the
+reference orbit and x the horizontal offset from it (outward positive):
+
+    B_y(x) = B0 * (1 - N*h*x + BETA*h^2*x^2 + ...),   i.e.   N = -(rho0 / B0) * dB_y/dx
+
+so N is dimensionless (manual: "Field gradient N [1]"). It sets the focusing in the two planes:
+
+    kx^2 = h^2 * (1 - N)   (horizontal: KH2 = H2 * (1 - N) in BEND)
+    ky^2 = h^2 * N         (vertical:   KV2 = H2 * N)
+
+| N | horizontal | vertical | example |
+|---|---|---|---|
+| 0 | focusing, kx = h (the bend's own "weak focusing") | none (drift) | ordinary dipole; every LINAC4 and LINAC3 bend |
+| 0 < N < 1 | focusing | focusing | weak-focusing (betatron-like) magnets |
+| 0.5 | k = h/sqrt(2) | k = h/sqrt(2) | equal focusing in both planes (used in `tools/q22_bend_matrix_check.py`) |
+| N < 0 | stronger focusing | defocusing | |
+| N > 1 | defocusing | focusing | |
+
+The fifth word, BDB (BETA above, the second derivative of B with radius), is the sextupole-like
+term; the manual says its unit "is a matter of discussion", and BEND uses BDB1 = BDB0 / h^2.
+N /= 0 or BDB /= 0 selects BEND's matrix branch (Q22); N = 0 and BDB = 0 the exact-geometry branch. Card 17: `SEC = NINT(WORK(2)) /= 0`,
 a global flag read by BENDFRINGE (and by the not ported matrix branch of BEND, the sextupole and the
 quadrupole fringe). Card 7: `CORD(1:6) += (dx [cm], dx' [mrad], dy [cm], dy' [mrad], dphi [deg],
 dp/p [%])` in internal units, alive particles only, after ADDPHYSICAL; no aperture.

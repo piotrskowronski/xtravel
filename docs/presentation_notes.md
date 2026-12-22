@@ -228,7 +228,7 @@ every SC kick (53 snapshots).
   - Q21: without card 17 a bend's fringe field does nothing: BENDFRINGE computes the first-order
     edge kick into a local array and never stores it. Every LINAC4 deck sets `17 1` around each
     bend, perhaps because of this; a user who leaves it out silently loses the edge focusing.
-  - Q22: the bend's matrix branch (gradient or second derivative) reads the horizontal matrix RH
+  - Q22: the bend's matrix branch (field index N /= 0 or second derivative /= 0) reads the horizontal matrix RH
     and KHL, but the one call that sets them (`CALL FOCUS`) is commented out while the code using
     them is not. Fortran leaves never-set local variables undefined, so the numbers are whatever the
     build leaves in memory: 0 with gfortran `-finit-local-zero` (our build), stack leftovers without
@@ -243,6 +243,10 @@ every SC kick (53 snapshots).
     `gfortran -Wall` would have warned, but TRAVEL builds without `-Wall` and with `-finit-local-zero`,
     which makes the wrong result reproducible instead of erratic. Lesson: warnings on, a NaN-initialised
     debug build, one test deck per branch.
+    What N is: the field index of a combined-function bend, B_y(x) = B0 (1 - N h x + ...), with
+    h = 1/rho0; it splits the bend's focusing between the planes, kx^2 = h^2 (1 - N), ky^2 = h^2 N.
+    N = 0 is an ordinary dipole (all LINAC4/LINAC3 bends); N = 0.5 focuses both planes equally.
+    Details: `physics/card04_bend.md`.
   - Q23: the two RMSOut rows printed inside every bend (an `!ELEONORA` diagnostic) subtract the
     centroids of the previous card: rms sizes off by about 1e-5 there. Tracking is unaffected; the
     harness reproduces the rows exactly once modelled. The 2012 Windows outputs in the repository
