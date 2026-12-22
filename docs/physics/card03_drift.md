@@ -1,5 +1,7 @@
 # Card 3 - drift (`DriftTrv`)
 
+*xsuite counterpart, model differences and the LINAC4 effect of a swap: `../element_map.md`.*
+
 Port of TRAVEL's `SUBROUTINE DRIFT` (`src/Drift.f90`, commit `d452ecc`) as RayRun calls it
 for card 3. Kernel: `xtravel/beam_elements/elements_src/drift_trv.h`; element:
 `xtravel.DriftTrv`; deck translation: `xtravel.lattice.elements_from_deck`.

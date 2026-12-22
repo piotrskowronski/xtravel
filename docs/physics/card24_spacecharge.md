@@ -1,5 +1,7 @@
 # Card 24 - space charge, rings of charge (`SpaceChargeTrv`)
 
+*xsuite counterpart, model differences and the LINAC4 effect of a swap: `../element_map.md`.*
+
 Port of TRAVEL's rings-of-charge space charge, `src/Spacecharges_mod.f90` (commit `d452ecc`):
 `SPACECHARGES`, `CHECKMESH`, `SCHEFFINIT`, `GAUS`, `FLDS`, `EINT` and `SCHEFF`, plus RayRun's card
 24. Code: `xtravel/beam_elements/scheff_trv.py` (Python: card 24, averages, CHECKMESH, driver) and

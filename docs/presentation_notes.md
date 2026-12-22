@@ -2,6 +2,9 @@
 
 *Kept up to date during the project; every item must appear in the M5 presentation.*
 
+*Element-by-element table (TRAVEL element, xtravel port, xsuite counterpart, model differences, LINAC4
+effect of the swap, elements not ported): `element_map.md`.*
+
 ## Features of TRAVEL left out of the port (scope exclusions)
 
 The port leaves these out because no LINAC4 or LINAC3 deck in the repositories uses them. We need
@@ -289,4 +292,27 @@ and the transfer line (nominal 2019). One change at a time against the bit-exact
   anything other than a last-bit change is made (relevant to every M4 swap).
 * **For xsuite:** native elements can use xsuite's own CODATA constants with no visible effect; what
   matters is setting the particle mass correctly.
+
+## Drift: TRAVEL against xt.Drift (M4.2)
+
+*Details: `validation/m4_2_drift/report.md` (regenerate with `tools/m4_drift.py`); swap mechanism:
+`xtravel.native.swap_line`, frame converters `ToNativeTrv` / `ToTravelTrv` (D25). Summary row in
+`element_map.md`.*
+
+* **The frame conversion is free:** converters around the unchanged TRAVEL drift (7 000 round trips
+  through the linac) give differences at the 1-ULP noise level (<= 3e-9 on moments).
+* **xsuite's default (expanded) drift is TRAVEL's drift.** Positions are identical (x += L x' in both),
+  the flight times differ at 4th order in the angle (TRAVEL: sqrt(1 + tan^2 x' + tan^2 y'); xsuite:
+  1 + (x'^2 + y'^2)/2). Through the whole linac: moments <= 5e-6, mean energy <= 5e-4 keV, nobody lost
+  differently; transfer line <= 1.5e-7. Single drift: measured = analytic to 3e-14 rad.
+* **The exact drift differs, and the MEBT is where it matters.** TRAVEL's x += L x' misses the
+  3rd-order term L x' (x'^2 + y'^2)/2. At 3 MeV the beam leaving the RFQ has rms divergences of 10 mrad
+  (31 mrad max): one 0.5 m drift moves particles by up to 1.5e-3 of the rms. Through the linac
+  57 particles are lost differently (37 more survive) and rms sizes and emittances change by 0.1-0.3 %;
+  in the transfer line (0.6 mrad) <= 7e-5. Same size as the 0.939 GeV mass rounding (M4.1).
+* **Verdict: TRAVEL approximation** (paraxial position update; quirk Q1: x' used as a slope in x and as
+  an angle in the time of flight). Question for TRAVEL users: is the MEBT/DTL front end ever run with a
+  third-order code, and which is the reference for the low-energy part?
+* **Methodology:** compare moments, not particles: per-particle differences grow to several beam rms
+  through the linac (space charge mixes the beam) while the moments stay at 1e-3.
 

@@ -18,6 +18,8 @@ native xsuite elements and report to the xsuite and TRAVEL developers.
 - Reproduce TRAVEL behaviour, including quirks; log each quirk in `docs/travel_quirks.md`.
 - Every TRAVEL feature left out of scope, and every finding worth presenting (e.g. numerical
   sensitivity such as the 1-ULP study), goes into `docs/presentation_notes.md` (for the talks).
+- `docs/element_map.md` maps every TRAVEL element to xtravel and xsuite (differences, LINAC4 effect);
+  update its row with every port and every M4 swap (expected -> measured).
 - Every decision goes into `docs/decisions.md`; every work step into `docs/journal.md`.
 - `~/cern/travel` is the user's tree: never build in it; modify it only when the user asks (they asked
   for the Q22 fix in `src/Bending.f90`, committed by them as `9338fc6`); use `reference/build_travel.sh`

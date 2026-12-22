@@ -179,12 +179,13 @@ the first cells of the existing Linac4 DTL deck, so the lattice is realistic and
    deposition is not deterministic, so the reference runs use serial.
 
 ### M4 - Swap to native xsuite elements
-Swap **one effect at a time** and leave everything else as `*Trv`:
+Swap **one effect at a time** and leave everything else as `*Trv`. Every TRAVEL element, its xsuite
+counterpart, the model differences and the expected or measured LINAC4 effect: `element_map.md`.
 
 | Swap | Expected differences to examine |
 |---|---|
 | constants -> CODATA | `Q0` and masses (~ 1e-6 relative). **Done 2026-12-22** (D24, `validation/m4_1_constants/`): code constants <= 2e-8 on moments; mass of the input beams is the real effect |
-| `DriftTrv` -> `xt.Drift` (expanded and exact) | TRAVEL's `x += L*x'` and `tan()`-based time of flight versus canonical drift |
+| `DriftTrv` -> `xt.Drift` (expanded and exact) | TRAVEL's `x += L*x'` and `tan()`-based time of flight versus canonical drift. **Done 2026-12-22** (D25, `validation/m4_2_drift/`): expanded = TRAVEL to <= 5e-6; exact: 0.1-0.3 % from the MEBT |
 | `QuadrupoleTrv` -> `xt.Quadrupole` | hard-edge linear matrix with phase from the mean v_z, versus xtrack's integrator |
 | `CavityTrv` -> `xt.Cavity` + `ReferenceEnergyIncrease` | xt.Cavity gives a longitudinal kick only (transverse voltage 0). No radial `XI0` dependence and no RF focusing `DEL`. Reference energy follows the synchronous particle in TRAVEL but is a set dp0c in xsuite. Check whether a thin RF-multipole or thick-cavity model can reproduce TRAVEL. |
 | `SpaceChargeSchefTrv` -> xfields `SpaceCharge3D` (FFT PIC) / `SpaceChargeBiGaussian` | r-z rings versus 3D PIC. `SpaceCharge3D` fixes the Lorentz scaling `gamma0` when built, which matters in an accelerating linac. Mesh and slicing sensitivity. |

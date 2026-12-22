@@ -2,6 +2,21 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - M4.2 drift swap; element map
+
+Done: D25. Frame converters `ToNativeTrv` / `ToTravelTrv` (C, `to_native_trv.h`, `to_travel_trv.h`;
+bit-identical to `coords` native conversion) and `xtravel.native.swap_line(line, drift=expanded|exact|
+roundtrip)`. M4 tools share `tools/m4_common.py` (M4.1 report regenerates identically); runs in
+`reference/runs/m4/`. `tools/m4_drift.py` -> `validation/m4_2_drift/`. `tests/test_native.py` (5 tests).
+New `docs/element_map.md` (ported elements with xsuite counterparts, differences and LINAC4 effect;
+elements not ported), referenced from the plan, presentation notes, physics files and CLAUDE.md.
+
+Results: roundtrip at the 1-ULP floor; expanded drift = TRAVEL to <= 5e-6 on moments; exact drift
+0.1-0.3 % and 57 particles lost differently, all from the MEBT's large divergences (3rd-order term
+missing in TRAVEL's x += L x').
+
+State: M4.1, M4.2 done. Next step: M4.3, `QuadrupoleTrv` -> `xt.Quadrupole`, with the same harness.
+
 ## 2026-12-22 - M4.1 constants -> CODATA
 
 Done: D24. `tools/gen_constants.py` also writes CODATA 2018 / PDG 2020 values: a block in

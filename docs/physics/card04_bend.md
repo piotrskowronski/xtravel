@@ -1,5 +1,7 @@
 # Card 4 - bending magnet; card 17 - second order; card 7 - shift
 
+*xsuite counterpart, model differences and the LINAC4 effect of a swap: `../element_map.md`.*
+
 ## Deck (RdDeck)
 
 Card 4: `4 L B N BDB [a e1 beta1 1/R1 e2 beta2 1/R2 LAY1 LAY2]`

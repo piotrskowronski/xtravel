@@ -1,5 +1,7 @@
 # Cards 13 and 15 - aperture constraints (`ApertureTrv`)
 
+*xsuite counterpart, model differences and the LINAC4 effect of a swap: `../element_map.md`.*
+
 Port of TRAVEL's aperture handling, commit `d452ecc`: RayRun cards 13 and 15, the calls of
 `APPLYAPERTURE` around physical elements, and `APPLYAPERTURE` / `KILLPARTICLE`
 (`Aperture_mod.f90:131-230`, `Beam_mod.f90:35-100`). Kernel:

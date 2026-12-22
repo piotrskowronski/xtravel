@@ -1,5 +1,7 @@
 # Card 5 - quadrupole (`QuadrupoleTrv`)
 
+*xsuite counterpart, model differences and the LINAC4 effect of a swap: `../element_map.md`.*
+
 Port of TRAVEL's `QUADRUPOLE`, `QUADR` (`src/Quadrupole.f90`) and `FOCUS` (`src/Focus.f90`),
 commit `d452ecc`, as RayRun calls them for card 5 without fringe fields. Kernel:
 `xtravel/beam_elements/elements_src/quadrupole_trv.h`; element: `xtravel.QuadrupoleTrv`;

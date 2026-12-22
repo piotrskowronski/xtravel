@@ -1,5 +1,7 @@
 # Card 20 - beam rotation (native `xt.Rotation`)
 
+*xsuite counterpart, model differences and the LINAC4 effect of a swap: `../element_map.md`.*
+
 ## TRAVEL
 
 RdDeck: `DATA(I+1) = WORK(2) * DEGREE` (angle in rad). RayRun card 20:

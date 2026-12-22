@@ -3,5 +3,6 @@ from .bend_trv import BendFringeTrv, BendTrv, ShiftTrv, he1_from_freq
 from .cavity_trv import (AvgOutTrv, CavityTrv, CavityTrvKick, RFCouplerTrv, RFPhaseTrv,
                          RFSwitchTrv, RmsRowTrv, TrvState)
 from .drift_trv import DriftTrv, twopifreq_from_freq
+from .frame_trv import ToNativeTrv, ToTravelTrv
 from .quadrupole_trv import QuadrupoleTrv
 from .scheff_trv import ScState, SpaceChargeSetupTrv, SpaceChargeTrv

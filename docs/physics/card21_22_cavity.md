@@ -1,5 +1,7 @@
 # Cards 21 and 22 - buncher cavity and RF phase tracking (`CavityTrv`)
 
+*xsuite counterpart, model differences and the LINAC4 effect of a swap: `../element_map.md`.*
+
 Port of TRAVEL's `SUBROUTINE CAVITY` (`src/Cavity.f90`), `RFPHASE` (`src/RFPhase.f90`), the
 WC part of `AVGOUTPUT` (`src/AvgOut.f90`) and RayRun cards 21 and 22, commit `d452ecc`.
 Code: `xtravel/beam_elements/cavity_trv.py` (Python: synchronous particle and beam state),
