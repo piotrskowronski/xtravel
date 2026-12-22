@@ -2,6 +2,28 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - M3: LINAC4 MEBT bit-identical; Windows/Linux difference explained
+
+**Done.** Card 20 (beam rotation) as native `xt.Rotation` (D22); `lattice.PHYSICAL` (ISPHYSICAL)
+split from `lattice.ADDS_ELEMENT` (ADDPHYSICAL); M1 1h, 14 rotation cases at 0 ULP. `read_dat` reads
+the packed 2010 layout of `chop_in.DAT`; d452ecc cannot (Q19), so the MEBT runs on `MEBT_IN.DAT`
+(bit-identical data). Q13 extended to card 20. Harnesses take AvgOut/RMSOut names from the deck.
+MEBT (`chopperoff.txt`): 121 cards 0 ULP, 1,825 + 1,825 printed rows identical, xt.Line
+bit-identical, 89,202 of 92,841 alive. `tools/m3_linac4.py` and `tests/test_m3.py` include it.
+
+**Finding.** Our MEBT output differs from the stored Windows output (1e-4; core sections 6e-13).
+Located by comparing printed rows: agreement 1e-12 up to the first SC step after the first buncher
+(card 20, -90 deg), then a jump. Not the 5 % mesh threshold (closest approach 2e-4) and not a
+different threshold (the many earlier rebuilds agree). The Windows log shows a mesh rebuild at the
+first SC step of card 21; forcing exactly that rebuild in xtravel reproduces all 1,825 Windows rows
+to 1e-10. Cause: CHECKMESH's exact `P0 /= LASTP0` test after the cavity's P0 -> W -> P0 round trip;
+the Windows builds are 32-bit MinGW gfortran (x87); an 80-bit emulation moves P0 by ~20 ULP at the
+bunchers (pattern not exact). The user cloned TRAVEL master (`~/cern/travel-master`, read only): its
+52 .f90 files equal d501fb6; the user's commits d501fb6..d452ecc were made to remove Linux/Windows
+differences. A fork for merge requests is possible later (user's offer); nothing pushed.
+
+**Next:** transfer line (cards 4, 7, 17, 32, 70), then LINAC3 ITM.
+
 ## 2026-12-21 - M3: LINAC4 core bit-identical
 
 **Done.** Card 16 (`RFCouplerTrv`, RFPHI += DATA if RFPH /= 0) and cards 36-39 (file writers, no

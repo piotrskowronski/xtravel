@@ -17,12 +17,14 @@ the TRAVEL developers. Source references are to commit `d501fb6`.
 | Q10 | `Aperture_mod.f90` APPLYAPERTURE | A particle with a NaN coordinate passes every aperture test (all comparisons with NaN are false) and is never lost. | A numerically broken particle survives silently | reproduced; report; fix suggested below |
 | Q11 | `Cavity.f90:90` | RF phase tracking takes the cavity phase DPHI only if `RFPHI == 0` exactly when the cavity is reached. Any drift or quadrupole between card 21 and the first gap advances RFPHI, so DPHI of that gap is ignored and the gap runs at RFPHI - 2pi RFPH + correction (e.g. -4.45 rad instead of -35 deg). | Card 21 must sit directly before the first gap (it does in DTL.txt); a misplaced card gives a wrong phase silently | reproduced (test `drift_before_first`); report, fix suggested below |
 | Q12 | `AvgOut.f90`, `Cavity.f90` | One particle with a NaN coordinate (never lost, Q10) makes WC = NaN; with RF phase tracking the next gap then gets RFPHI = NaN, P0 = NaN, and every particle becomes NaN. | One bad particle silently destroys the whole run | reproduced; report, fix suggested below |
-| Q13 | `RayRun.f90` card 22 | The cavity applies no aperture, but as a physical card it ends a one-shot aperture (`13 1`), which then applies to nothing. | `13 1` just before a gap has no effect | reproduced (test `aperture_consumed`); fix suggested below |
+| Q13 | `RayRun.f90` cards 22 and 20 | The cavity and the beam rotation apply no aperture, but as physical cards they end a one-shot aperture (`13 1`), which then applies to nothing. | `13 1` just before a gap or a rotation has no effect | reproduced (tests `aperture_consumed`, `rot_once_aperture`); fix suggested below |
 | Q14 | `Cavity.f90:68` | `IF (NGOOD <= 0) RETURN`: with no particle alive, P0 is not updated, so the reference energy after the gap depends on whether particles survive. | Only in fully lost runs | reproduced (not tested); fix suggested below |
 | Q15 | `Spacecharges_mod.f90` CHECKMESH, `RayRun.f90` card 24 | `LASTP0` starts at 0, so the CHECKMESH called by card 24 always sees a P0 change and replaces DR and DZ with values from the beam (1.5 x the 95.4 % radius / NMAXR, likewise in phase). The mesh sizes on the card (words 3, 4) never have an effect; a "fixed mesh" does not exist. Afterwards the mesh follows the beam with a 5 % hysteresis and is rebuilt after every P0 change. | Card words 3-4 are dead input; `24 62.44 0.05 0.5 ...` and `24 62.44 0 0 ...` give bit-identical results | reproduced (tests `fixed_*` = `dyn_*`); fix suggested below |
 | Q16 | `Spacecharges_mod.f90:830-837` SCHEFF | The mesh filter `R1 >= RMAX .OR. ...` lets NaN through (comparisons with NaN are false). One alive particle with a NaN coordinate (never lost, Q10) makes XC NaN, so every R1 is NaN, `IR = INT(NaN)+1 = -2**31+1`, and `RSSQ(IR)` is read far out of bounds. | SIGSEGV (seen with the boundary beam) | port raises `RuntimeError` instead (test `test_sc_nan_refused`); fix suggested below |
 | Q17 | `Spacecharges_mod.f90` SCHEFFINIT vs SCHEFF | The field table uses `C0 = 1D-16*CLIGHT**2/Q0`, the kick `C0 = 1D-16*CLIGHT2/Q0` with the literal `CLIGHT2 = 8.98755178736818E16`, which is not CLIGHT**2 (3.6e-16 relative). `TOTCHARGE` is an INTEGER: every `TOTCHARGE + CHARGESTATE` is truncated. | Last-bit level (c^2); TOTCHARGE wrong only for non-integer charge states | reproduced; fix suggested below |
 | Q18 | `RFPhase.f90` | RFPHASE advances RFPHI with BETA0 computed from the *reference* momentum P0, although its own comment says "AVERAGE BETA" and the manual (section 21) says "beam average particle velocity". | Phase slip between gaps uses the reference, not the beam-average velocity (they differ when the beam centroid energy differs from P0) | reproduced (M1 1e, 0 ULP); ask which is intended |
+| Q19 | `Output_mod.f90` DATREAD | The reader expects a 4-byte marker before and a 2-byte marker after every particle and has no format detection; the coordinate `READ` has no `IOSTAT`. A .DAT file in the older packed layout (one marker, 72 bytes per particle; LINAC4 `3.chopper/chop_in.DAT`, 2010) makes it read past the end and stop with a runtime error. TRAVEL 4.06 (Windows, 2023) read the same file. | The MEBT deck's input beam cannot be read by the current source; `MEBT_IN.DAT` (the 2023 run's card-37 rewrite) holds the same data bit for bit and is used instead | `xtravel.io.read_dat` reads both layouts; fix suggested below |
+| Q20 | `Cavity.f90` + `Spacecharges_mod.f90` CHECKMESH | The cavity recomputes P0 through BG0 -> GAMMA0 -> WSYNC -> NEWSYNC -> NEWP0 even when the energy gain is zero (phase -90 deg), and CHECKMESH rebuilds the SC tables whenever `P0 /= LASTP0` (exact). Whether the round trip returns P0 exactly depends on the floating-point unit (x87 80-bit in the 32-bit MinGW Windows builds, SSE2 double on Linux). | A few-ULP platform difference becomes a discrete mesh rebuild: LINAC4 MEBT Windows vs Linux 1e-4 in the beam (one rebuild after the first buncher, `validation/m3_linac4/report.md`) | reproduced as in d452ecc (no rebuild); fix suggested below |
 
 ## Comparison with the TRAVEL manual
 
@@ -168,13 +170,28 @@ after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **non
 * Effect: none on runs without NaN (the checks only read values); runs that produce NaN today stop or
   lose the bad particle instead of finishing with a NaN beam.
 
-**Q13 - a one-shot aperture before a gap does nothing.**
+**Q13 - a one-shot aperture before a gap or a rotation does nothing.**
 * Fix (preferred): apply the aperture at the gap, `IF (CAP) CALL APPLYAPERTURE` at the start of card 22,
   like every other physical element; a thin gap is a natural aperture position.
 * Alternative: only cards that apply an aperture end a one-shot aperture (move
   `IF (.NOT. KEEPAP) CAP = .FALSE.` from the OPTIONS block into those cards), so `13 1` applies to the
   next element that can use it.
-* Effect: only decks with `13 1` (without keep) directly before a gap; none found.
+* Effect: only decks with `13 1` (without keep) directly before a gap or a card 20; none found.
+
+**Q19 - DATREAD cannot read the older packed .DAT layout.**
+* Fix: detect the layout from the file size (header + N x 78 bytes with markers, header + 4 + N x 72 + 4
+  without), as `xtravel.io.read_dat` does, and add `IOSTAT` with a clear message to the coordinate read.
+* Alternative: convert the old files in the repository once (TRAVEL's own card 37 does it).
+* Effect: none on results; old input beams become readable again.
+
+**Q20 - a zero-gain cavity can trigger a mesh rebuild, depending on the platform.**
+* Fix: in CHECKMESH rebuild only on a relative change, `ABS(P0 - LASTP0) > EPS * P0` with e.g. EPS = 1e-12
+  (a real energy change is far larger); and/or in CAVITY keep P0 when `GVOLT * COS(ALPHA)` is below the
+  resolution of WSYNC (no energy change, no recomputation).
+* Also: compute W from P0 without cancellation, `W = P0**2 / (SQRT(P0**2 + M**2) + M)`, which makes the
+  round trip accurate at low energy on every platform.
+* Effect: Windows and Linux builds take the same mesh decisions; results change only where a rebuild was
+  triggered by such a P0 change (LINAC4 MEBT after the first buncher, 1e-4).
 
 **Q14 - no update of P0 when the beam is fully lost.**
 * Fix: compute NEWP0 even if `NGOOD == 0` (the synchronous particle does not need the beam); with RF

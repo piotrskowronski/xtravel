@@ -10,6 +10,8 @@ Layout written by ``DATWRITE`` (Output_mod.f90), stream access, no record marker
 Reals are 8 bytes in our gfortran build (-fdefault-real-8). Older Windows builds
 may have written 4-byte reals or the other byte order; ``read_dat`` detects the
 variant from the file size and the plausibility of the header.
+Packed variant (LINAC4 `3.chopper/chop_in.DAT`, 2010): the same header, then one 4 B
+marker, CORD(1:9) of all particles without per-particle markers, and a 4 B trailer.
 """
 from __future__ import annotations
 
@@ -98,6 +100,13 @@ def read_dat(path: str | Path) -> TravelBeam:
         cord = parts["c"].astype(np.float64)
         return TravelBeam(*[float(v) for v in ref], cord=cord, title=title,
                           date=date, time=time, real_dtype=dt.str)
+    head = 134 + 2 + 40 + 2 + 4 + 1                     # packed variant, 8-byte reals
+    n = int(np.frombuffer(raw, dtype="<i4", count=1, offset=head - 5)[0])
+    if n >= 0 and head + 4 + 72 * n + 4 == len(raw):
+        ref = np.frombuffer(raw, dtype="<f8", count=5, offset=136)
+        cord = np.frombuffer(raw, dtype="<f8", count=9 * n, offset=head + 4).reshape(n, 9).copy()
+        return TravelBeam(*[float(v) for v in ref], cord=cord, title=title, date=date,
+                          time=time, real_dtype="<f8")
     raise ValueError(f"{path}: size {len(raw)} matches no known .DAT layout")
 
 

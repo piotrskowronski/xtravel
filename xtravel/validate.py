@@ -106,8 +106,11 @@ def run_m2_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
     # moments of TRAVEL's particles and of ours at every printed row, then TRAVEL's printed values
     keys = list(stats.AVG_COLUMNS) + list(stats.RMS_COLUMNS)
     mref, mtest, mismatch, maxrel, mu = [], [], [], 0.0, 0
-    files = ((33, stats.read_avgout(workdir / "AvgOut.xls"), stats.AVG_COLUMNS),
-             (34, stats.read_rmsout(workdir / "RMSOut.xls"), stats.RMS_COLUMNS))
+    parsed_deck = read_deck(deck)
+    files = ((33, stats.read_avgout(workdir / output_file(parsed_deck, 33, "AvgOut.xls")),
+              stats.AVG_COLUMNS),
+             (34, stats.read_rmsout(workdir / output_file(parsed_deck, 34, "RMSOut.xls")),
+              stats.RMS_COLUMNS))
     for own, rows, cols in files:
         sref = _moment_snapshots(ref, PHYSICAL, own)
         stest = _moment_snapshots(test, PHYSICAL, own)
@@ -242,8 +245,10 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
 
     # TRAVEL's printed moments
     mismatch, maxrel, nrows = [], 0.0, {}
-    for f, reader, cols, name in ((33, stats.read_avgout, stats.AVG_COLUMNS, "AvgOut.xls"),
-                                  (34, stats.read_rmsout, stats.RMS_COLUMNS, "RMSOut.xls")):
+    avg_name = output_file(parsed, 33, "AvgOut.xls")
+    for f, reader, cols, name in ((33, stats.read_avgout, stats.AVG_COLUMNS, avg_name),
+                                  (34, stats.read_rmsout, stats.RMS_COLUMNS,
+                                   output_file(parsed, 34, "RMSOut.xls"))):
         printed_rows = reader(workdir / name) if (workdir / name).exists() else []
         nrows[f] = len(printed_rows)
         if len(printed_rows) != len(rows[f]):
@@ -255,7 +260,7 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
                     mismatch.append((f, i, row.ncard, k, m[k], tv))
                 if tv != 0 and np.isfinite(tv):
                     maxrel = max(maxrel, abs(o - tv) / abs(tv))
-    avg = stats.read_avgout(workdir / "AvgOut.xls") if (workdir / "AvgOut.xls").exists() else []
+    avg = stats.read_avgout(workdir / avg_name) if (workdir / avg_name).exists() else []
 
     # the deck as one xt.Line
     line_ulp, rows_same, line_seconds = -1, False, 0.0
@@ -278,3 +283,13 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
 def card_data_on(card) -> bool:
     """Cards 33/34: output switched on (word 2 /= 0)."""
     return len(card.words) > 1 and card.words[1] != 0
+
+
+def output_file(deck, ntype: int, default: str) -> str:
+    """Name of the AvgOut (33) or RMSOut (34) file the deck writes: word 3 of the cards that switch
+    the output on (a file number into the deck's file list). One file per type is supported."""
+    names = {deck.file(c.words[2]) for c in deck.cards
+             if c.ntype == ntype and card_data_on(c) and len(c.words) > 2}
+    if len(names) > 1:
+        raise NotImplementedError(f"card {ntype} writes to several files: {sorted(names)}")
+    return names.pop() if names else default

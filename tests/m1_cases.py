@@ -142,3 +142,27 @@ SPACECHARGE_QUAD = {
     "cells": ("first 4 DTL cells with SC (drifts, quadrupoles, gaps: P0 changes, mesh rebuilt)",
               SC_DTL + "\n" + _DTL_CELLS),
 }
+
+# 1h: beam rotation (card 20, xt.SRotation with TRAVEL's cos/sin). Slits (15 word 5/6) are not
+# rotation-symmetric, so the losses show whether rotation and aperture are applied in order.
+_SLITS = "15 0 0 0 0 0.15 0.1;"
+ROTATION = {
+    "rot90": ("20 90 (as in the LINAC4 MEBT), then a drift", '20 90 "rot";\n3 0.1 "d1";'),
+    "rot_generic": ("20 37.5, quadrupole, drift, 20 -37.5 (rotate back)",
+                    '20 37.5;\n' + quad(313.752) + '\n3 0.2 "d1";\n20 -37.5;'),
+    "rot_keep_aperture": ("slits kept (13 1 1) through drift, 20 90, drift: no aperture at the "
+                          "rotation itself, losses after it keep NELM of the drift",
+                          '13 1 1;\n' + _SLITS + '\n3 0.05 "d1";\n20 90;\n3 0.1 "d2";'),
+    "rot_once_aperture": ("one-shot aperture (13 1) followed by 20 90: the rotation is a physical "
+                          "card and uses up CAP without applying it (Q13); the drift after it has "
+                          "no aperture",
+                          '13 1;\n' + _SLITS + '\n20 90;\n3 0.1 "d1";'),
+    "rot_sc": ("space charge (62.44 mA, NS = 4), drift, 20 90, drift: SC mesh and WC after "
+               "the rotation", SC_DTL + '\n23 4;\n3 0.05 "d1";\n20 90;\n3 0.05 "d2";'),
+}
+
+
+def uses_sc(body: str) -> bool:
+    """The deck has a card 24 (space-charge snapshots are dumped and compared)."""
+    import re
+    return re.search(r"(^|\n)\s*24 ", body) is not None

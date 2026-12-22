@@ -189,3 +189,27 @@ every SC kick (53 snapshots).
   particle differs (up to 2e-5 relative) yet the same particles survive and beam moments agree
   to 6e-13. A different compiler/runtime gives a different but statistically identical beam; the
   1-ULP study (M0.6) predicted this. Hence bit-level references must come from one build.
+
+## LINAC4 MEBT, and why Windows and Linux TRAVEL disagree there (M3)
+
+- MEBT (chopper off, 3 MeV, 64.99 mA, 25 SC steps per element, 92,841 particles): 121 cards 0 ULP,
+  1,825 AvgOut and 1,825 RMSOut rows identical, deck as one `xt.Line` bit-identical. Card 20 (beam
+  rotation) is xtrack's own `xt.Rotation`: the first native xsuite element that reproduces TRAVEL
+  bit for bit in the TRAVEL frame.
+- Against the stored Windows run (2023, TRAVEL 4.06) the MEBT differs at 1e-4 (DTL, CCDTL, PIMS:
+  6e-13). Traced to one event: the Windows run rebuilt the space-charge mesh at the first SC step
+  after the first buncher (its log says so), ours did not (mesh changed by 0.67 %, below the 5 %
+  rule). Forcing that one rebuild in xtravel reproduces all 1,825 printed Windows rows to 1e-10.
+- Mechanism: CHECKMESH also rebuilds when P0 changes at all (`P0 /= LASTP0`), and the cavity
+  recomputes P0 through P0 -> W -> P0 even at zero energy gain (-90 deg buncher). At 3 MeV, W = E - M
+  loses ~8 bits; whether the round trip returns P0 exactly depends on the floating-point unit. The
+  Windows binaries are built with 32-bit MinGW gfortran (`winbuild/Make.bat`), which uses x87 80-bit
+  arithmetic by default: emulating 80-bit intermediates moves P0 by ~20 ULP at the -90 deg bunchers,
+  double precision does not (supporting, not proof: x87 spill points are compiler-dependent).
+- Message: an exact-equality test on a recomputed float (`P0 /= LASTP0`) turns a few-ULP
+  platform difference into a discrete decision and 1e-4 differences in the beam. Fix options: rebuild
+  only on a relative P0 change above a tolerance, or skip the P0 update when the energy gain is zero.
+- Context: P. Skowronski's commits on top of the received code (d501fb6..d452ecc) were made to
+  remove Linux/Windows differences; the stored Windows outputs predate them.
+- TRAVEL master (gitlab be-abp-hsl/travel) equals the received code d501fb6 file for file; it builds
+  on Linux with one small patch (0001, Output_mod MERGE of OPTIONAL arguments).

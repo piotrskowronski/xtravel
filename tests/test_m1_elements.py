@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from m1_cases import (APERTURE, CAVITY, DRIFT, QUAD, RFPHASE, SPACECHARGE_DRIFT,
-                      SPACECHARGE_QUAD)
+from m1_cases import (APERTURE, CAVITY, DRIFT, QUAD, RFPHASE, ROTATION,
+                      SPACECHARGE_DRIFT, SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
 from xtravel.fortran import travel_executable
@@ -52,7 +52,10 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
          + [("1f", k, v[1], b) for k, v in SPACECHARGE_DRIFT.items()
             for b in ("dtl", "handpicked")]
          + [("1g", k, v[1], b) for k, v in SPACECHARGE_QUAD.items()
-            for b in ("dtl", "handpicked")])
+            for b in ("dtl", "handpicked")]
+         + [("1h", k, v[1], b) for k, v in ROTATION.items()
+            for b in ("dtl", "handpicked", "boundary")
+            if not (uses_sc(v[1]) and b == "boundary")])   # NaN under SC crashes TRAVEL (Q16)
 
 
 @needs_travel
@@ -60,7 +63,7 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
                          ids=[f"{t}-{n}-{b}" for t, n, _, b in CASES])
 def test_bit_identical(test, name, body, beam_name, beams, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body, f"M1 {test} {name}")
-    sc = test in ("1f", "1g")
+    sc = uses_sc(body)
     cmp = run_case(deck, beams[beam_name], tmp_path / "trv", sc=sc)
     shutil.rmtree(tmp_path / "trv")            # TRAVEL output: up to ~100 MB per case
     assert cmp.passes(max_ulp=0), (cmp.max_ulp, cmp.missing_in_test, cmp.missing_in_ref,

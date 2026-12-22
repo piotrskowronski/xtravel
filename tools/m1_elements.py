@@ -1,6 +1,6 @@
 """M1 single-element tests against TRAVEL, criterion 0 ULP (D10).
 
-usage: python3 tools/m1_elements.py [1a] [1b] [1c] [1d] [1e] [1f] [1g] [--keep]      (default: all)
+usage: python3 tools/m1_elements.py [1a] [1b] [1c] [1d] [1e] [1f] [1g] [1h] [--keep]      (default: all)
 
 For every deck x beam: TRAVEL (d452ecc+dump) dumps the beam after every card; xtravel tracks
 the same deck card by card (xtravel.validate.run_case); every snapshot is compared.
@@ -21,8 +21,8 @@ from xtravel.validate import DUMP_BUILD, run_case, write_deck
 
 ROOT = REFERENCE_DIR.parent
 sys.path.insert(0, str(ROOT / "tests"))
-from m1_cases import (APERTURE, CAVITY, DRIFT, QUAD, RFPHASE, SPACECHARGE_DRIFT,  # noqa: E402
-                      SPACECHARGE_QUAD)
+from m1_cases import (APERTURE, CAVITY, DRIFT, QUAD, RFPHASE, ROTATION,  # noqa: E402
+                      SPACECHARGE_DRIFT, SPACECHARGE_QUAD, uses_sc)
 
 DTL_BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
 TESTS = {
@@ -39,8 +39,10 @@ TESTS = {
            SPACECHARGE_DRIFT, ("dtl", "handpicked")),
     "1g": ("m1_1g_spacecharge_quad", "SpaceChargeTrv (card 24, SCHEFF) in quadrupoles",
            SPACECHARGE_QUAD, ("dtl", "handpicked")),
+    "1h": ("m1_1h_rotation", "Beam rotation (card 20) as xt.SRotation", ROTATION,
+           ("dtl", "handpicked", "boundary")),
 }
-SC_TESTS = {"1f", "1g"}
+SC_TESTS = {"1f", "1g"}           # tests whose report describes the SC snapshots
 
 
 def run_test(key, beams, runs):
@@ -50,9 +52,11 @@ def run_test(key, beams, runs):
     for bname in beam_names:
         bdesc, bfile = beams[bname]
         for cname, (cdesc, body) in cases.items():
+            if uses_sc(body) and bname == "boundary":
+                continue                       # NaN under SC crashes TRAVEL (Q16)
             case = f"{cname}_{bname}"
             deck = write_deck(runs / f"{key}_{cname}.txt", body, f"M1 {key} {cname}")
-            cmp = run_case(deck, bfile, runs / f"{key}_{case}", sc=key in SC_TESTS)
+            cmp = run_case(deck, bfile, runs / f"{key}_{case}", sc=uses_sc(body))
             ok = cmp.passes(max_ulp=0)
             write_report(cmp, out / case, f"M1 {key} - {what}: {cdesc}; {bdesc}",
                          f"Deck:\n\n```\n{deck.read_bytes().decode().replace(chr(13), '')}```\n\n"

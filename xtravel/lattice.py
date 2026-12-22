@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+import xtrack as xt
+
 from .beam_elements import (ApertureTrv, AvgOutTrv, CavityTrv, DriftTrv, QuadrupoleTrv,
                             RFCouplerTrv, RFPhaseTrv, RFSwitchTrv, SpaceChargeSetupTrv,
                             SpaceChargeTrv, TrvState, twopifreq_from_freq)
@@ -22,8 +24,10 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {33, 34, 36, 37, 38, 39}
-PORTED = {3, 5, 13, 15, 16, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {3, 5, 22}          # ported cards for which ISPHYSICAL (Nu.f90) is true
+PORTED = {3, 5, 13, 15, 16, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {3, 5, 20, 22}      # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+                               # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
+ADDS_ELEMENT = {3, 5, 22}      # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
 
 
 @dataclass
@@ -94,7 +98,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             raise NotImplementedError(
                 f"card type {t} (card {card.index}, line {card.line}) has no *Trv port yet")
         data = card_data(card)
-        if t in PHYSICAL:
+        if t in ADDS_ELEMENT:
             nelm += 1                          # ADDPHYSICAL: NELM = NELM + 1
         if t == 23:
             ns = int(data[1])                  # RayRun: NS = DATA(I+1) (INTEGER)
@@ -149,6 +153,16 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
                 if rfph != 0:                  # RFPHASE(D2) between the halves of each section
                     body.append(RFPhaseTrv(length / ns, ns, state))
             add(card, aper.wrap(body, nelm) + [AvgOutTrv(state)])
+        elif t == 20:
+            # RayRun card 20: CSV = COS(ANGLE), SNV = SIN(ANGLE); for alive particles
+            # x = x CSV + y SNV, y = -x SNV + y CSV, the same for (x', y'). xtrack's Rotation
+            # (rot_s_rad) does exactly this arithmetic (SRotation_single_particle) on (x, px, y, py),
+            # which hold x' and y' in the TRAVEL frame (D12), skips lost particles, and takes
+            # cos/sin from libm like gfortran (CPU contexts). No aperture, no ADDPHYSICAL; then the
+            # OPTIONS block (AVGOUTPUT: WC; CAP reset).
+            rot = xt.Rotation(rot_s_rad=float(data[1]))
+            aper.end_physical()
+            add(card, [rot, AvgOutTrv(state)])
         elif t == 22:
             # VOLT [V], DPHI [rad], HARM, E0LTP; no aperture (RayRun card 22), MULTVOLT needs
             # card 99, which is not ported
@@ -200,7 +214,6 @@ def line_from_deck(deck: Deck, beam: TravelBeam):
     (line, state); ``line.track(particles)`` gives the beam at the end of the deck, bit-identical
     to ``track_cards``. xtrack's global aperture (|x|, |y| > 1 m) is switched off: TRAVEL has
     none."""
-    import xtrack as xt
     entries = elements_from_deck(deck, beam)
     state = entries[0].state if entries else TrvState(beam.mass, beam.charge, beam.freq)
     elements, names = [AvgOutTrv(state)], ["start_avgout"]

@@ -1,4 +1,4 @@
-"""M3: LINAC4 core decks against TRAVEL (opt-in: XTRAVEL_M3=1; about 7 minutes and 3 GB of
+"""M3: LINAC4 MEBT and core decks against TRAVEL (opt-in: XTRAVEL_M3=1; about 10 minutes and 3 GB of
 scratch per section; needs the LINAC4 repository, see xtravel.repos)."""
 import os
 import shutil
@@ -9,8 +9,10 @@ from xtravel.fortran import REFERENCE_DIR
 from xtravel.repos import linac4_repository
 from xtravel.validate import run_lattice_case
 
-SECTIONS = [("4.DTL/DTL2015.txt", "CCDTL_in.dat"), ("5.CCDTL/CCDTL.txt", "PIMS_in.dat"),
-            ("6.PIMS/PIMS.txt", "TL_in.dat")]
+# deck, card-37 output, stored input (None: our previous section's output)
+SECTIONS = [("3.chopper/chopperoff.txt", "DTL_in.dat", "3.chopper/MEBT_IN.DAT"),
+            ("4.DTL/DTL2015.txt", "CCDTL_in.dat", "4.DTL/DTL_IN.DAT"),
+            ("5.CCDTL/CCDTL.txt", "PIMS_in.dat", None), ("6.PIMS/PIMS.txt", "TL_in.dat", None)]
 
 
 def _repo():
@@ -27,8 +29,9 @@ def test_linac4_core_chain():
     tmp_path = REFERENCE_DIR.parent / "reference/runs/test_m3"    # not /tmp: 3 GB per section
     shutil.rmtree(tmp_path, ignore_errors=True)
     tmp_path.mkdir(parents=True)
-    beam = repo / "4.DTL/DTL_IN.DAT"
-    for i, (deck, outname) in enumerate(SECTIONS):
+    beam = None
+    for i, (deck, outname, stored) in enumerate(SECTIONS):
+        beam = repo / stored if stored else beam
         wd = tmp_path / f"s{i}"
         r = run_lattice_case(repo / deck, beam, wd)
         assert r.passes(), (deck, r.cmp.max_ulp, r.text_mismatch[:3], r.line_max_ulp)

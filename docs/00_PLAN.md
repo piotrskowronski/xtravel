@@ -167,7 +167,8 @@ the first cells of the existing Linac4 DTL deck, so the lattice is realistic and
    0 ULP, 3,521 AvgOut and 3,521 RMSOut rows identical, each section as one xt.Line bit-identical).
    LINAC4 core: DTL -> CCDTL -> PIMS (3 -> 160 MeV, 62.44 mA), decks from
    `/box/Public/L4/Model_Repository_al_oct2012` (`xtravel.repos`). Needs only card 16 beyond M1.
-   Extensions, each through the M1 procedure: MEBT (card 20), transfer line (4, 7, 17, 32, 70).
+   Extensions, each through the M1 procedure: **MEBT (card 20): Done 2026-12-22** (D22, 121 cards
+   0 ULP, card 20 as native `xt.Rotation`), transfer line (4, 7, 17, 32, 70).
    Field-map sections (LEBT, chopper on) are a separate decision.
    LINAC3: ITM (Pb29+, RFQ -> IH; beam `RFQ_out29.dat` available) right after the LINAC4 core.
    ITL needs field maps and its input beam is missing. The IH tanks are not in the repository.

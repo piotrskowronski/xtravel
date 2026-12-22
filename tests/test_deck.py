@@ -81,8 +81,8 @@ def test_unit_conversions(tmp_path):
 
 
 def test_unsupported_card(tmp_path):
-    with pytest.raises(NotImplementedError, match="card type 4"):
-        deck_data(read_deck(write(tmp_path, "4 1 2 3 ;\n")))
+    with pytest.raises(NotImplementedError, match="card type 6"):
+        deck_data(read_deck(write(tmp_path, "6 1 2 3 ;\n")))
 
 
 def _have_dump_build():
