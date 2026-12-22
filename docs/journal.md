@@ -2,6 +2,18 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - RFGap bootstrapped from xt.Cavity (D28)
+
+Done: the user chose a new element. `xtravel.beam_elements.RFGap` (`rf_gap.py`, `elements_src/rf_gap.h`):
+same fields and kernel function as `xt.Cavity`; `tests/test_rf_gap.py` (11 tests) shows it is
+bit-identical to `xt.Cavity` (thin, thick all models, lag, absolute time, harmonic in a line,
+backtracking, ions, lost particles, serialisation). Proposal `docs/proposals/rf_gap.md`; Q24 (TRAVEL's
+Bessel argument without gamma: 1.2e-4 of the gain at 3 mm); presentation item on whether gap physics
+should become default.
+
+State: RFGap stage 1 done. Next step: stage 2, the gap physics (radial_model, update_p0c) validated
+against `CavityTrv` on a single gap, then the ablation runs and the LINAC4 chain.
+
 ## 2026-12-22 - Ultimate goal: native-only linac modelling (D27); M4.4 redefined
 
 The user stated the ultimate goal: linac modelling with native xsuite elements only; xtravel is the

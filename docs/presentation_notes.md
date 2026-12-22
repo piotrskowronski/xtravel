@@ -343,3 +343,29 @@ and the transfer line (nominal 2019). One change at a time against the bit-exact
   visible differences come from exact kinematics in the MEBT and from the input mass. The cavity and
   space charge (M4.4, M4.5) are where the models really differ (`element_map.md`, N1-N5).
 
+## Native RF gap `RFGap` and the question of defaults (M4.4, to discuss)
+
+*Proposal: `proposals/rf_gap.md`; decision D28; prototype `xtravel.beam_elements.RFGap`.*
+
+* **A swap to `xt.Cavity` would only measure known missing physics** (no radial dependence of the
+  energy gain, no RF focusing), and no combination of existing elements can supply it: the gap's
+  RF focusing is axially symmetric (dx' and dy' with the same sign), which a normal or skew
+  multipole (`xt.RFMultipole`) cannot give. So xsuite gets a new element.
+* **`RFGap` is bootstrapped from `xt.Cavity`:** same fields, same kernel function; with the gap
+  physics off it tracks bit for bit as `xt.Cavity` (regression test over thin and thick models,
+  lag/phase, absolute time, harmonic in a line, backtracking, ions, lost particles, serialisation).
+  That test stays when the physics is added, so "behaves like `xt.Cavity` when needed" is guarded.
+* **Gap physics, opt-in** (in xsuite's conventions, not TRAVEL's): energy gain with the radial
+  dependence I0(K r), RF (de)focusing from the I1 term at the mid-gap velocity, the reference momentum
+  following the reference particle through the gap. K with gamma (TRAVEL omits it: quirk Q24,
+  1.2e-4 of the gain at 3 mm).
+* **To discuss with the xsuite developers: should some of this become the default?** The radial terms
+  are real physics of every RF cavity; for the high-energy machines they are negligible
+  (K r ~ 2 pi r / (gamma lambda) is tiny at gamma >> 1), so making them default would make the model
+  more accurate everywhere at a negligible cost, but it would change results of PSB, PS, SPS, LHC and
+  FCC studies in the last digits, which breaks the D27 rule "defaults unchanged". Options: (a) opt-in
+  forever; (b) opt-in now, default in a major release after the ring teams have checked their
+  regression tests; (c) default only for new elements (`RFGap`), `xt.Cavity` unchanged.
+  Questions: how large is the effect in the PSB (low gamma, large beams)? Who signs off a change of
+  default physics?
+

@@ -282,7 +282,9 @@ transverse focusing of every DTL, CCDTL and PIMS period, so without it the beam 
 matched.
 
 ### Native xsuite equivalent
-N1, a new thin RF-gap element in xtrack, with: effective voltage V T (or T(beta) from a table),
+In progress: `RFGap` (D28, `proposals/rf_gap.md`), a new element bootstrapped from `xt.Cavity`
+(bit-identical with the gap physics off), prototyped in xtravel. Planned content (N1), a thin RF gap
+with: effective voltage V T (or T(beta) from a table),
 frequency, phase; energy gain q V T cos(phi) I0(K r), K = 2 pi f / (beta gamma c); radial kick
 proportional to sin(phi) I1(K r)/(K r) r, evaluated at the mid-gap velocity (TRAVEL's `DEL`, with
 its constants, in the physics file); adiabatic damping of px, py follows from xtrack's normalisation
