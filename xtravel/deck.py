@@ -27,7 +27,7 @@ NU.update({k: 11 for k in range(60, 70)})
 NU.update({70: 2, 71: 6, 72: 6, 80: 2, 81: 3, 82: 5, 83: 5, 84: 2, 85: 4, 86: 2, 87: 2,
            88: 3, 90: 2, 91: 2, 95: 2, 96: 6, 97: 8, 98: 2, 99: 3})
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {3, 5, 7, 13, 15, 16, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39}
+SUPPORTED = {3, 4, 5, 7, 13, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -184,6 +184,23 @@ def card_data(card: Card) -> np.ndarray:
     d[0] = t
     if t == 3:                                    # drift: length [m]
         d[1] = w(2)
+    elif t == 4:                                  # bending magnet
+        d[1] = w(2)                               # length [m]
+        d[2] = w(3) * 0.1                         # field kG -> T
+        d[3] = w(4)                               # field gradient N
+        d[4] = w(5) / 1.0e-4                      # BDB (2nd derivative of B)
+        if nw >= 6:
+            d[5] = w(6) * 0.01                    # half gap cm -> m
+            d[6] = w(7)                           # entrance fringe flag
+            d[7] = w(8) * DEGREE                  # entrance face angle [rad]
+            d[8] = w(9) / 0.01                    # 1/R entrance face [1/m]
+            d[9] = w(10)                          # exit fringe flag
+            d[10] = w(11) * DEGREE                # exit face angle [rad]
+            d[11] = w(12) / 0.01                  # 1/R exit face [1/m]
+            d[12] = w(13)                         # first-order fringe integral
+            d[13] = w(14)                         # second-order fringe integral
+        else:
+            d[13] = 0.5
     elif t == 5:                                  # quadrupole
         d[1] = w(2)                               # length [m]
         d[2] = w(3) * 0.1                         # pole-tip field kG -> T
@@ -213,6 +230,10 @@ def card_data(card: Card) -> np.ndarray:
             d[7] = int(w(8))
     elif t in (16, 20):                           # RF phase coupler / beam rotation [deg -> rad]
         d[1] = w(2) * DEGREE
+    elif t == 17:                                 # second order flag: NINT(WORK(2))
+        d[1] = nint(w(2))
+    elif t == 70:                                 # acceptance output: file number
+        d[1] = int(w(2))
     elif t == 21:                                 # RF phase calculation flag
         d[1] = w(2)
     elif t == 22:                                 # buncher cavity

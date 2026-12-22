@@ -213,3 +213,29 @@ every SC kick (53 snapshots).
   remove Linux/Windows differences; the stored Windows outputs predate them.
 - TRAVEL master (gitlab be-abp-hsl/travel) equals the received code d501fb6 file for file; it builds
   on Linux with one small patch (0001, Output_mod MERGE of OPTIONAL arguments).
+
+## LINAC4 transfer line, bit-identical to TRAVEL (M3)
+
+- Every transfer-line deck of the LINAC4 repository (9 decks, 2011-2019, 2,874 cards), unchanged,
+  on its `Run.bat` input beam (89,574 H- at 160 MeV): every card 0 ULP, all 5,960 AvgOut and 6,158
+  RMSOut rows identical, each deck as one `xt.Line` bit for bit on TRAVEL's beam. The 2019 nominal line to
+  the PSB (`L4T1.txt`, 25 mA): 530 cards, 1,326 + 1,372 rows; TRAVEL 41 s.
+- New: card 4 (bend, exact circular-arc tracking, second-order TRANSPORT-like fringe fields),
+  card 17 (second-order switch), card 7 (shift; the decks use 37 zero shifts as markers), NS = 0,
+  cards 32 and 70 (output). Vertical bends are `20 -90`, bend, `20 90`: xtrack's own `xt.Rotation`
+  around a `BendTrv`.
+- Three new TRAVEL findings, all from reading the code once the numbers disagreed:
+  - Q21: without card 17 a bend's fringe field does nothing: BENDFRINGE computes the first-order
+    edge kick into a local array and never stores it. Every LINAC4 deck sets `17 1` around each
+    bend, perhaps because of this; a user who leaves it out silently loses the edge focusing.
+  - Q22: the bend's matrix branch (gradient or second derivative) uses a matrix whose setup call is
+    commented out: results depend on the compiler's treatment of uninitialised variables. Not used
+    by any LINAC4 deck; xtravel refuses it.
+  - Q23: the two RMSOut rows printed inside every bend (an `!ELEONORA` diagnostic) subtract the
+    centroids of the previous card: rms sizes off by about 1e-5 there. Tracking is unaffected; the
+    harness reproduces the rows exactly once modelled. The 2012 Windows outputs in the repository
+    do not have these rows: they were added between 2012 and the received code (d501fb6).
+- Against the stored 2012 Windows runs (nominal, zero current, dispersion studies, dump line): same
+  survivors, moments within 1e-14 to 5e-7 (rms energy spread the loosest, as in M3).
+- Methodology point: a per-card 0-ULP check located each of these in minutes (the first mismatch
+  named the card, the coordinate and whether it was the beam or only the printout).

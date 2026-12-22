@@ -14,20 +14,21 @@ from dataclasses import dataclass
 
 import xtrack as xt
 
-from .beam_elements import (ApertureTrv, AvgOutTrv, CavityTrv, DriftTrv, QuadrupoleTrv,
-                            RFCouplerTrv, RFPhaseTrv, RFSwitchTrv, SpaceChargeSetupTrv,
-                            SpaceChargeTrv, TrvState, twopifreq_from_freq)
+from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, DriftTrv,
+                            QuadrupoleTrv, RFCouplerTrv, RFPhaseTrv, RFSwitchTrv, RmsRowTrv,
+                            ShiftTrv, SpaceChargeSetupTrv, SpaceChargeTrv, TrvState,
+                            he1_from_freq, twopifreq_from_freq)
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .deck import Card, Deck, card_data
 from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
-NO_BEAM_EFFECT = {33, 34, 36, 37, 38, 39}
-PORTED = {3, 5, 13, 15, 16, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {3, 5, 20, 22}      # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
+PORTED = {3, 4, 5, 7, 13, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {3, 4, 5, 7, 20, 22}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = {3, 5, 22}      # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
+ADDS_ELEMENT = {3, 4, 5, 7, 22}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
 
 
 @dataclass
@@ -87,11 +88,33 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     nelm = 0                                   # POSITION_MOD: physical elements so far
     rfph = 0.0                                 # RFVALUES_MOD RFPH, known from the card order
     twopifreq = twopifreq_from_freq(beam.freq)
+    he1 = he1_from_freq(beam.freq)
+    sec = False                                # SECONDORDER_MOD SEC (card 17), known from card order
     state = TrvState(mass=beam.mass, charge=beam.charge, freq=beam.freq)
     aper = _ApertureState()
     sc_card = False                            # a card 24 with a positive current was seen
     entries = []
     add = lambda card, els: entries.append(CardEntry(card, els, state))
+
+    def sections(make, length):
+        """NS sections of a drift, quadrupole or bend: two half steps each, with SPACECHARGES(D2)
+        between them (it acts only if card 24 found charge, SCHEFFCALC) and RFPHASE(D2) after it
+        (so RFPHI is right at the SC snapshots). D2 = FLL / NS; NS = 0 gives no section."""
+        if ns == 0:
+            return []
+        if sc_card:
+            body = []
+            for _ in range(ns):
+                body += [make(1), SpaceChargeTrv(length / ns, state, nelm)]
+                if rfph != 0:
+                    body.append(RFPhaseTrv(length / ns, 1, state))
+                body.append(make(1))
+            return body
+        body = [make(2 * ns)]
+        if rfph != 0:                          # RFPHASE(D2) between the halves of each section
+            body.append(RFPhaseTrv(length / ns, ns, state))
+        return body
+
     for card in deck.cards:
         t = card.ntype
         if t not in PORTED:
@@ -101,9 +124,8 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
         if t in ADDS_ELEMENT:
             nelm += 1                          # ADDPHYSICAL: NELM = NELM + 1
         if t == 23:
-            ns = int(data[1])                  # RayRun: NS = DATA(I+1) (INTEGER)
-            if ns < 1:
-                raise ValueError(f"card {card.index}: NS = {ns}")
+            ns = int(data[1])                  # RayRun: NS = DATA(I+1) (INTEGER), >= 0 (NINT(ABS))
+            # NS = 0: D2 = FLL / 0 is never used, the section loops run zero times
             add(card, [])
         elif t == 13:
             aper.card13(data)
@@ -138,21 +160,53 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
                 make = lambda n: QuadrupoleTrv(length=length, bstrength=float(data[2]),
                                                raper=float(data[3]), ns=ns,
                                                twopifreq=twopifreq, n_half_steps=n)
-            if sc_card:
-                # SPACECHARGES(D2) between the half steps of every section (Drift.f90,
-                # Quadrupole.f90); it acts only if card 24 found charge (SCHEFFCALC).
-                # RFPHASE follows it in each section, so RFPHI is right at the SC snapshots.
-                body = []
-                for _ in range(ns):
-                    body += [make(1), SpaceChargeTrv(length / ns, state, nelm)]
-                    if rfph != 0:
-                        body.append(RFPhaseTrv(length / ns, 1, state))
-                    body.append(make(1))
-            else:
-                body = [make(2 * ns)]
-                if rfph != 0:                  # RFPHASE(D2) between the halves of each section
-                    body.append(RFPhaseTrv(length / ns, ns, state))
-            add(card, aper.wrap(body, nelm) + [AvgOutTrv(state)])
+            if t == 5 and ns == 0:
+                raise NotImplementedError(f"card {card.index}: quadrupole with NS = 0")
+            add(card, aper.wrap(sections(make, length), nelm) + [AvgOutTrv(state)])
+        elif t == 4:
+            # RayRun card 4: [entrance BENDFRINGE] RMSOUTPUT [aperture] NS x BENDINGMAGNET(D2)
+            # (or NS x DRIFT(D2) if BSTRENGTH = 0) RMSOUTPUT [aperture] [exit BENDFRINGE];
+            # then the OPTIONS block. data: FLL, B [T], N, BDB, half gap [m], entrance flag,
+            # face [rad], 1/R [1/m], exit flag, face, 1/R, LAY(1), LAY(2)
+            length, b = float(data[1]), float(data[2])
+            n_grad, bdb = (float(data[3]), float(data[4])) if abs(b) > 0 else (0.0, 0.0)
+            if b != 0 and (n_grad != 0 or bdb != 0):
+                raise NotImplementedError(
+                    f"card {card.index}: bending magnet with field gradient or second derivative "
+                    "(matrix branch of BEND, Q22) is not ported")
+            fringe = dict(bstrength=b, n=n_grad, bendgap=2.0 * float(data[5]),
+                          lay1=float(data[12]), lay2=float(data[13]), sec=int(sec))
+            els = []
+            if data[6] != 0:
+                els.append(BendFringeTrv(entrance=1, face=float(data[7]), rab=float(data[8]),
+                                         **fringe))
+            els.append(RmsRowTrv(state))
+            if aper.cap:
+                els.append(ApertureTrv.from_qap(aper.qap, nelm))
+            if b != 0:
+                make = lambda n: BendTrv(length=length, ns=ns, bstrength=b, he1=he1, nelm=nelm,
+                                         n_half_steps=n)
+            else:                              # ' - WARNING - BENDING WITHOUT FIELD - USING DRIFT'
+                make = lambda n: DriftTrv(length=length, ns=ns, twopifreq=twopifreq,
+                                          n_half_steps=n)
+            els += sections(make, length)
+            els.append(RmsRowTrv(state))
+            if aper.cap:
+                els.append(ApertureTrv.from_qap(aper.qap, nelm))
+            if data[9] != 0:
+                els.append(BendFringeTrv(entrance=0, face=float(data[10]), rab=float(data[11]),
+                                         **fringe))
+            aper.end_physical()
+            add(card, els + [AvgOutTrv(state)])
+        elif t == 7:
+            # RayRun card 7: ADDPHYSICAL; CORD(1:6) += DATA for alive particles; no aperture;
+            # then the OPTIONS block
+            aper.end_physical()
+            add(card, [ShiftTrv(dx=data[1], dxp=data[2], dy=data[3], dyp=data[4], dphi=data[5],
+                                ddp=data[6]), AvgOutTrv(state)])
+        elif t == 17:
+            sec = data[1] != 0                 # SEC = DATA(I+1) /= 0
+            add(card, [])
         elif t == 20:
             # RayRun card 20: CSV = COS(ANGLE), SNV = SIN(ANGLE); for alive particles
             # x = x CSV + y SNV, y = -x SNV + y CSV, the same for (x', y'). xtrack's Rotation
@@ -191,6 +245,8 @@ def track_cards(entries: list[CardEntry], particles, template: TravelBeam) -> li
     current = {"card": None, "isc": 0}
 
     def recorder(kind):                        # kind 2/3: before/after the SC kick
+        if kind not in (2, 3):                 # kind 4: RMSOUTPUT in card 4, no TRAVEL dump
+            return
         if kind == 2:
             current["isc"] += 1
         c = current["card"]

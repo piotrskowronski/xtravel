@@ -255,3 +255,19 @@ class RFCouplerTrv:
     def track(self, particles):
         if self.state.rfph != 0:
             self.state.rfphi = self.state.rfphi + self.dphi
+
+
+class RmsRowTrv:
+    """A ``CALL RMSOUTPUT`` that only prints (RayRun card 4 calls it after the entrance fringe and
+    after the body): no beam effect; tells ``state.recorder`` (kind 4) so that harnesses can
+    reproduce TRAVEL's RMSOut rows."""
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, state: TrvState):
+        self.state = state
+
+    def track(self, particles):
+        if self.state.recorder is not None:
+            self.state.recorder(4)

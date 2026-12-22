@@ -62,11 +62,15 @@ def ellipse(x, y):
     return _sqrt(emit2) if emit2 >= 1e-30 else 0.0
 
 
-def moments(cord: np.ndarray, p0: float, mass: float) -> dict:
+def moments(cord: np.ndarray, p0: float, mass: float, centroids: dict | None = None) -> dict:
     """TRAVEL's AVGOUTPUT, RMSOUTPUT and rms EMITTANCE for the alive rows of ``cord``.
 
     p0 [GeV/c] and mass [GeV] are the reference values (REFVALUES_MOD). Keys: see RMS_COLUMNS and
-    AVG_COLUMNS; also ``n_alive``."""
+    AVG_COLUMNS; also ``n_alive``.
+
+    ``centroids``: the averages (xc, xpc, ...) RMSOUTPUT subtracts, i.e. CENTERVALUES_MOD as the last
+    AVGOUTPUT left it (default: those of ``cord``). They differ inside card 4, whose RMSOUTPUT calls
+    have no AVGOUTPUT before them (quirk Q23)."""
     c = cord[cord[:, 6] == 0]
     n = len(c)
     out = {"n_alive": n}
@@ -81,18 +85,19 @@ def moments(cord: np.ndarray, p0: float, mass: float) -> dict:
            (("xc", x), ("xpc", xp), ("yc", y), ("ypc", yp), ("dphic", phi), ("dpc", dp),
             ("wc", energy), ("mc", m))}
     out.update(avg)
+    cen = avg if centroids is None else centroids
     out["pc"] = p0 * (1.0 + avg["dpc"])                       # P0*(1.D0 + DPC)
     sq = {k: _div(_sum(v * v), nf) for k, v in
           (("x2c", x), ("xp2c", xp), ("y2c", y), ("yp2c", yp), ("dphi2c", phi), ("dp2c", dp),
            ("w2c", energy), ("m2c", m))}
     rms = lambda a2, a: _sqrt(max(a2 - a * a, 0.0))          # SQRT(MAX(A2C-AC*AC, 0.0D0))
-    out["sig_x"] = rms(sq["x2c"], avg["xc"])
-    out["sig_xp"] = rms(sq["xp2c"], avg["xpc"])
-    out["sig_y"] = rms(sq["y2c"], avg["yc"])
-    out["sig_yp"] = rms(sq["yp2c"], avg["ypc"])
-    out["sig_phi"] = rms(sq["dphi2c"], avg["dphic"])
-    out["sig_p"] = p0 * rms(sq["dp2c"], avg["dpc"])
-    out["sig_w"] = rms(sq["w2c"], avg["wc"])
+    out["sig_x"] = rms(sq["x2c"], cen["xc"])
+    out["sig_xp"] = rms(sq["xp2c"], cen["xpc"])
+    out["sig_y"] = rms(sq["y2c"], cen["yc"])
+    out["sig_yp"] = rms(sq["yp2c"], cen["ypc"])
+    out["sig_phi"] = rms(sq["dphi2c"], cen["dphic"])
+    out["sig_p"] = p0 * rms(sq["dp2c"], cen["dpc"])
+    out["sig_w"] = rms(sq["w2c"], cen["wc"])
     # EMITTANCE planes 1-4 (Emittance.f90)
     with np.errstate(all="ignore"):
         bg1 = p1 / m

@@ -189,7 +189,11 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
     particles = particles_from_beam(beam, context=context)
 
     steps, missing, rows = [], [], {33: [], 34: []}   # rows: xtravel moments at printed rows
-    cur = {"card": None, "isc": 0, "on": set()}
+    # indx: INDX(1:NGOOD), the alive set at the last ADJOURNINDX (start, OPTIONS block of a physical
+    # card, every SC step); RMSOUTPUT sums over it without checking CORD(7) (Q23)
+    # cen: CENTERVALUES_MOD, the averages of the last AVGOUTPUT (same places), which RMSOUTPUT
+    # subtracts (Q23)
+    cur = {"card": None, "isc": 0, "on": set(), "indx": None, "cen": None}
 
     def snap(key, ntype):
         b = beam_from_particles(particles, beam)
@@ -210,15 +214,31 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
                 m = m or stats.moments(t.cord, t.scalars["p0"], beam.mass)
                 rows[f].append(m)
 
+    def refresh(t):                        # ADJOURNINDX and AVGOUTPUT
+        cur["indx"] = t.cord[:, 6] == 0
+        cur["cen"] = t                     # moments computed only if a card-4 row needs them
+
     def recorder(kind):                    # SC: AvgOut/RMSOut rows are printed before the kick
+        if kind == 4:                      # RMSOUTPUT inside card 4: an RMSOut row only, over the
+            if 34 in cur["on"]:            # stale INDX (particles killed since count, frozen)
+                c = cur["card"]
+                t = snap((c.index, 4, cur["isc"]), c.ntype)
+                cord = t.cord.copy()
+                cord[cur["indx"], 6] = 0.0
+                a = cur["cen"]
+                cen = stats.moments(a.cord, a.scalars["p0"], beam.mass)
+                rows[34].append(stats.moments(cord, t.scalars["p0"], beam.mass, cen))
+            return
         if kind == 2:
             cur["isc"] += 1
             c = cur["card"]
-            record(snap((c.index, 2, cur["isc"]), c.ntype))
+            t = snap((c.index, 2, cur["isc"]), c.ntype)
+            refresh(t)
+            record(t)
 
     t0 = time.perf_counter()
     AvgOutTrv(state).track(particles)
-    check((0, 0, 0), 0)
+    refresh(check((0, 0, 0), 0))
     state.recorder = recorder
     try:
         for e in entries:
@@ -235,6 +255,7 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
                 else:
                     cur["on"].discard(nt)
             elif nt in PHYSICAL:
+                refresh(t)
                 record(t)
     finally:
         state.recorder = None

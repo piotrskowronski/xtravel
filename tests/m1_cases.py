@@ -166,3 +166,38 @@ def uses_sc(body: str) -> bool:
     """The deck has a card 24 (space-charge snapshots are dumped and compared)."""
     import re
     return re.search(r"(^|\n)\s*24 ", body) is not None
+
+# 1i: bends (card 4, exact-geometry branch, fringes, card 17), shift (card 7), NS = 0, cards 32
+# and 70. The test beams are at 3 MeV (P0 = 0.075 GeV/c): fields are the transfer line's scaled
+# by 0.0750/0.5725, so radius and angles are as in L4T (MBH: 23 deg, faces 11.667 deg).
+_MBH = '4 0.876041 -1.16288 0 0 2.5 1 11.667 0 1 11.667 0 2.8 0.45 "MBH";'
+_MBV = '4 0.872317 -0.72429 0 0 2.5 1 7.237 0 1 7.237 0 0 0.45 "MBV";'
+BEND = {
+    "mbh_sec": ("L4T.MBH (23 deg, faces 11.667 deg) with second order (17 1), NS = 3",
+                '23 3;\n17 1;\n' + _MBH + '\n17 0;\n3 0.2 "d1";'),
+    "mbh_first_order": ("the same bend without card 17: fringes leave the beam unchanged (Q21)",
+                        '23 3;\n' + _MBH + '\n3 0.2 "d1";'),
+    "sec_then_first": ("a second-order bend, then one without card 17 (no-op fringes, Q21; no state kept "
+                       "between fringe calls)", '23 2;\n17 1;\n' + _MBH + '\n17 0;\n3 0.1 "d1";\n'
+                       + _MBH.replace('"MBH"', '"MBH2"') + '\n3 0.1 "d2";'),
+    "mbv_rotated": ("vertical bend as in L4T: 20 -90, bend, 20 90",
+                    '23 3;\n20 -90;\n17 1;\n' + _MBV + '\n17 0;\n20 90;\n3 0.2 "d1";'),
+    "curved_faces": ("entrance and exit faces curved (1/R = 0.05 and -0.03 1/cm), opposite field, "
+                     "second order", '23 2;\n17 1;\n4 0.6 1.0 0 0 3.5 1 -10 0.05 1 15 -0.03 0.5 0.3 "B";'
+                     '\n17 0;'),
+    "no_fringe_words": ("bend with five words only (no fringe: LAY(2) defaults to 0.5)",
+                        '23 4;\n4 0.5 -0.8 0 0;\n3 0.1 "d1";'),
+    "field_free": ("bend with B = 0 (tracked as drifts) and fringe flags on", 
+                   '23 2;\n17 1;\n4 0.5 0 0 0 2.5 1 10 0 1 10 0 0.5 0.45 "B0";\n17 0;'),
+    "strong": ("strong bend (110 deg) and slits kept: large angles, losses at the apertures",
+               '13 1 1;\n15 0 0 0 0 1.5 1.0;\n23 6;\n17 1;\n4 0.5 -5.0 0 0 2.5 1 20 0 1 20 0 0.5 0.45 "S";\n17 0;'),
+    "shift": ("card 7 with all six words, then a drift", '7 0.1 0.5 -0.2 1 3 0.2 "s";\n3 0.1 "d1";'),
+    "markers_ns0": ("zero shifts as markers, kept aperture, NS = 0 before zero-length drifts, "
+                    "cards 32 and 70", "32 1 'ref.xls';\n13 1 1;\n15 0.4;\n23 2;\n3 0.3 \"d1\";\n"
+                    '7 0 0 0 0 0 0 "m1";\n23 0;\n3 0 "d0";\n7 0 0 0 0 0 0 "m2";\n23 2;\n3 0.3 "d2";\n'
+                    "70 'acc.dat';"),
+    "bend_sc": ("space charge (62.44 mA) through an L4T.MBH with NS = 4, kept slits: SC between "
+                "the half steps of the bend, two RMSOUTPUT rows inside card 4",
+                SC_DTL + '\n13 1 1;\n15 0 0 0 0 2.5 2.0;\n23 4;\n3 0.1 "d1";\n17 1;\n' + _MBH
+                + '\n17 0;\n3 0.1 "d2";'),
+}

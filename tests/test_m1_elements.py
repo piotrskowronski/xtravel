@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from m1_cases import (APERTURE, CAVITY, DRIFT, QUAD, RFPHASE, ROTATION,
+from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, QUAD, RFPHASE, ROTATION,
                       SPACECHARGE_DRIFT, SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
@@ -53,8 +53,8 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
             for b in ("dtl", "handpicked")]
          + [("1g", k, v[1], b) for k, v in SPACECHARGE_QUAD.items()
             for b in ("dtl", "handpicked")]
-         + [("1h", k, v[1], b) for k, v in ROTATION.items()
-            for b in ("dtl", "handpicked", "boundary")
+         + [(t, k, v[1], b) for t, group in (("1h", ROTATION), ("1i", BEND))
+            for k, v in group.items() for b in ("dtl", "handpicked", "boundary")
             if not (uses_sc(v[1]) and b == "boundary")])   # NaN under SC crashes TRAVEL (Q16)
 
 

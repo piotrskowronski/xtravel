@@ -1,5 +1,5 @@
-"""M3: LINAC4 MEBT and core decks against TRAVEL (opt-in: XTRAVEL_M3=1; about 10 minutes and 3 GB of
-scratch per section; needs the LINAC4 repository, see xtravel.repos)."""
+"""M3: LINAC4 MEBT, core and transfer-line decks against TRAVEL (opt-in: XTRAVEL_M3=1; about 15
+minutes and up to 3 GB of scratch per deck; needs the LINAC4 repository, see xtravel.repos)."""
 import os
 import shutil
 
@@ -39,3 +39,21 @@ def test_linac4_core_chain():
         shutil.copy(wd / outname, beam)
         shutil.rmtree(wd)
     shutil.rmtree(tmp_path)
+
+
+# transfer line: deck, input beam (the decks' Run.bat inputs)
+TL = "7.TransferLine/"
+TRANSFER_LINE = [(TL + "nominal2019/L4T.txt", TL + "nominal2019/LAYOUTDB_TLSTART.dat"),
+                 (TL + "todump/L4T-L4Z.txt", TL + "todump/TL_IN.DAT")]
+
+
+@pytest.mark.skipif(os.environ.get("XTRAVEL_M3") != "1", reason="opt-in: XTRAVEL_M3=1")
+@pytest.mark.skipif(_repo() is None, reason="LINAC4 repository not available")
+@pytest.mark.parametrize("deck,beam", TRANSFER_LINE)
+def test_linac4_transfer_line(deck, beam):
+    repo = _repo()
+    wd = REFERENCE_DIR.parent / "reference/runs/test_m3_tl"
+    shutil.rmtree(wd, ignore_errors=True)
+    r = run_lattice_case(repo / deck, repo / beam, wd)
+    assert r.passes(), (deck, r.cmp.max_ulp, r.text_mismatch[:3], r.line_max_ulp)
+    shutil.rmtree(wd)

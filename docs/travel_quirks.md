@@ -25,6 +25,9 @@ the TRAVEL developers. Source references are to commit `d501fb6`.
 | Q18 | `RFPhase.f90` | RFPHASE advances RFPHI with BETA0 computed from the *reference* momentum P0, although its own comment says "AVERAGE BETA" and the manual (section 21) says "beam average particle velocity". | Phase slip between gaps uses the reference, not the beam-average velocity (they differ when the beam centroid energy differs from P0) | reproduced (M1 1e, 0 ULP); ask which is intended |
 | Q19 | `Output_mod.f90` DATREAD | The reader expects a 4-byte marker before and a 2-byte marker after every particle and has no format detection; the coordinate `READ` has no `IOSTAT`. A .DAT file in the older packed layout (one marker, 72 bytes per particle; LINAC4 `3.chopper/chop_in.DAT`, 2010) makes it read past the end and stop with a runtime error. TRAVEL 4.06 (Windows, 2023) read the same file. | The MEBT deck's input beam cannot be read by the current source; `MEBT_IN.DAT` (the 2023 run's card-37 rewrite) holds the same data bit for bit and is used instead | `xtravel.io.read_dat` reads both layouts; fix suggested below |
 | Q20 | `Cavity.f90` + `Spacecharges_mod.f90` CHECKMESH | The cavity recomputes P0 through BG0 -> GAMMA0 -> WSYNC -> NEWSYNC -> NEWP0 even when the energy gain is zero (phase -90 deg), and CHECKMESH rebuilds the SC tables whenever `P0 /= LASTP0` (exact). Whether the round trip returns P0 exactly depends on the floating-point unit (x87 80-bit in the 32-bit MinGW Windows builds, SSE2 double on Linux). | A few-ULP platform difference becomes a discrete mesh rebuild: LINAC4 MEBT Windows vs Linux 1e-4 in the beam (one rebuild after the first buncher, `validation/m3_linac4/report.md`) | reproduced as in d452ecc (no rebuild); fix suggested below |
+| Q21 | `BendFringe.f90` | Without second order (card 17 off) BENDFRINGE computes the first-order fringe kick into the local `RAY2(1:4)` and never stores it in `CORD`; only the second-order branch writes `CORD(1:4)`. (`SECB`, `SINB2`, `TCOR`, used by the first-order `PSI`, are also never set in that branch.) | A bend's edge focusing exists only with `17 1`: without it, entrance and exit faces act as normal faces whatever the deck gives. All LINAC4 transfer-line decks wrap every bend in `17 1` / `17 0`, so they are unaffected | reproduced in `BendFringeTrv` (no-op without SEC; M1 1i `mbh_first_order`, `sec_then_first`, 0 ULP); fix suggested below |
+| Q22 | `Bending.f90` BEND | The matrix branch (field index N /= 0 or BDB /= 0) uses `RH(1:4)` and `KHL`, which `CALL FOCUS(KH2, DLEN, KH, KHL, RH)` should set; that call is commented out, so they are uninitialised (0 with the reference build's `-finit-local-zero`, arbitrary otherwise). | Bends with a gradient or second derivative give compiler-dependent results | not ported: xtravel refuses such a card 4; no repository deck uses one; fix suggested below |
+| Q23 | `RayRun.f90` card 4 + `RMSOut.f90` | Card 4 calls RMSOUTPUT twice (after the entrance fringe and after the body, marked `!ELEONORA`) without AVGOUTPUT and ADJOURNINDX before it. RMSOUTPUT prints `SQRT(X2C - XC*XC)` with the centroids XC, XPC, ... of the last AVGOUTPUT and sums over `INDX(1:NGOOD)` of the last ADJOURNINDX. | The two rows inside every bend subtract stale centroids (from before the fringe, or from the last SC step in the body): rms sizes 1e-5 relative off in the L4T bends; particles lost in the bend would still be counted. The rows are in the received code (d501fb6) but not in the 2012 Windows outputs of the repository, so they were added after 2012 | reproduced in the harness (`RmsRowTrv`, `stats.moments(centroids=...)`); all 417 RMSOut rows of L4T identical; fix suggested below |
 
 ## Comparison with the TRAVEL manual
 
@@ -192,6 +195,23 @@ after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **non
   round trip accurate at low energy on every platform.
 * Effect: Windows and Linux builds take the same mesh decisions; results change only where a rebuild was
   triggered by such a P0 change (LINAC4 MEBT after the first buncher, 1e-4).
+
+**Q21 - a bend's first-order fringe field is discarded.**
+* Fix: in the `.NOT. SEC` branch store the result, `CORD(1:4,NR) = RAY2(1:4)`, and set `SECB`, `SINB2`
+  and `TCOR` before the `IF (SEC)` block (they belong to the first-order PSI as well).
+* Effect: decks that use bends with fringe flags but no card 17 gain the intended edge focusing; the
+  LINAC4 decks (all with `17 1`) do not change.
+
+**Q22 - the matrix branch of BEND uses uninitialised RH and KHL.**
+* Fix: restore `CALL FOCUS(KH2, DLEN, KH, KHL, RH)` (with KH2 = H^2 (1 - N)) before the matrix is used,
+  or refuse N /= 0 and BDB /= 0 with a message until the branch is validated.
+* Effect: only bends with a gradient or second derivative; none in the LINAC4 repository.
+
+**Q23 - the RMS rows inside a bend subtract stale centroids.**
+* Fix: call ADJOURNINDX and AVGOUTPUT (or a variant that does not print) before each of the two
+  RMSOUTPUT calls in card 4, or let RMSOUTPUT compute its own centroids.
+* Alternative: remove the two calls (they look like a temporary diagnostic, `!ELEONORA`).
+* Effect: the two rows inside every bend in RMSOut; no effect on tracking.
 
 **Q14 - no update of P0 when the beam is fully lost.**
 * Fix: compute NEWP0 even if `NGOOD == 0` (the synchronous particle does not need the beam); with RF

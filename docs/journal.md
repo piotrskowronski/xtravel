@@ -2,6 +2,29 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - M3: LINAC4 transfer line bit-identical (cards 4, 7, 17, 32, 70); Q21-Q23
+
+Done:
+- Committed the MEBT work (632d0a2) after the full M3 tool (all four sections PASS) and all test files.
+- Cards 4 (bend: `BendTrv`, exact-geometry branch; `BendFringeTrv`; `RmsRowTrv` for the two
+  RMSOUTPUT calls inside the card), 7 (`ShiftTrv`), 17 (SEC, resolved at translation), 32 and 70
+  (output only), NS = 0. Deck conversions for 4, 17, 70. Lattice: a shared `sections()` builder for
+  drift, quadrupole and bend (SC and RFPHASE between the half steps). D23,
+  `docs/physics/card04_bend.md`.
+- M1 1i: 32 cases at 0 ULP (`validation/m1_1i_bend_shift`).
+- `tools/m3_transfer_line.py`: all 9 transfer-line decks of the repository, every card 0 ULP, all
+  printed rows identical, each xt.Line bit-identical (`validation/m3_transfer_line/report.md`);
+  cross-check with the 2012 Windows outputs within 1e-14..5e-7, same survivors (the nominal deck has one card more since; the 2012 runs lack the in-bend rows).
+- Findings: Q21 (BENDFRINGE without card 17 discards its kick: found as a 0-ULP failure of the
+  first-order case), Q22 (matrix branch of BEND with uninitialised RH/KHL; refused), Q23 (the two
+  in-bend RMSOut rows use stale centroids and alive list; added after 2012). Harness: kind-4 recorder
+  rows, `stats.moments(centroids=...)`.
+- `test_m3` (opt-in) gains the nominal L4T and L4T-L4Z decks.
+
+State: M3 LINAC4 complete (MEBT, DTL, CCDTL, PIMS, transfer line), all tests pass.
+
+Next: LINAC3 ITM (card 7 now ported; parked IH tanks / ITL beam questions for the user), then M4.
+
 ## 2026-12-22 - M3: LINAC4 MEBT bit-identical; Windows/Linux difference explained
 
 **Done.** Card 20 (beam rotation) as native `xt.Rotation` (D22); `lattice.PHYSICAL` (ISPHYSICAL)

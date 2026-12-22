@@ -1,6 +1,6 @@
 """M1 single-element tests against TRAVEL, criterion 0 ULP (D10).
 
-usage: python3 tools/m1_elements.py [1a] [1b] [1c] [1d] [1e] [1f] [1g] [1h] [--keep]      (default: all)
+usage: python3 tools/m1_elements.py [1a] [1b] [1c] [1d] [1e] [1f] [1g] [1h] [1i] [--keep]      (default: all)
 
 For every deck x beam: TRAVEL (d452ecc+dump) dumps the beam after every card; xtravel tracks
 the same deck card by card (xtravel.validate.run_case); every snapshot is compared.
@@ -21,7 +21,7 @@ from xtravel.validate import DUMP_BUILD, run_case, write_deck
 
 ROOT = REFERENCE_DIR.parent
 sys.path.insert(0, str(ROOT / "tests"))
-from m1_cases import (APERTURE, CAVITY, DRIFT, QUAD, RFPHASE, ROTATION,  # noqa: E402
+from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, QUAD, RFPHASE, ROTATION,  # noqa: E402
                       SPACECHARGE_DRIFT, SPACECHARGE_QUAD, uses_sc)
 
 DTL_BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
@@ -39,8 +39,10 @@ TESTS = {
            SPACECHARGE_DRIFT, ("dtl", "handpicked")),
     "1g": ("m1_1g_spacecharge_quad", "SpaceChargeTrv (card 24, SCHEFF) in quadrupoles",
            SPACECHARGE_QUAD, ("dtl", "handpicked")),
-    "1h": ("m1_1h_rotation", "Beam rotation (card 20) as xt.SRotation", ROTATION,
+    "1h": ("m1_1h_rotation", "Beam rotation (card 20) as xt.Rotation", ROTATION,
            ("dtl", "handpicked", "boundary")),
+    "1i": ("m1_1i_bend_shift", "BendTrv, BendFringeTrv (cards 4, 17), ShiftTrv (card 7), NS = 0",
+           BEND, ("dtl", "handpicked", "boundary")),
 }
 SC_TESTS = {"1f", "1g"}           # tests whose report describes the SC snapshots
 

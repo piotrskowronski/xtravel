@@ -12,11 +12,15 @@ Lost particles' rows (TRAVEL's KILLPARTICLE resets x', y', phase and dp) and the
 | first 4 DTL gaps with drifts and quadrupoles, as in DTL.txt | Linac4 DTL input, 89 204 particles | 17 | 0 | 0 | identical | 89204/89204 | **PASS** | [dtl_cells_dtl](dtl_cells_dtl/report.md) |
 | 0.3 m drift between gaps: RFPHI wraps (INT(RFPHI/2pi) /= 0) | Linac4 DTL input, 89 204 particles | 6 | 0 | 0 | identical | 89204/89204 | **PASS** | [long_drift_wrap_dtl](long_drift_wrap_dtl/report.md) |
 | drift between 21 and the first gap: RFPHI /= 0 there, so DPHI is never used (Q11) | Linac4 DTL input, 89 204 particles | 6 | 0 | 0 | identical | 89204/89204 | **PASS** | [drift_before_first_dtl](drift_before_first_dtl/report.md) |
+| card 16 (RF phase coupler, +180 deg) between two gaps, as in the CCDTL; then 21 0 and card 16 again (no effect without RF phase tracking) | Linac4 DTL input, 89 204 particles | 10 | 0 | 0 | identical | 89204/89204 | **PASS** | [coupler_dtl](coupler_dtl/report.md) |
+| beam output cards 36-39 (XLS, DAT, DST, TXT) between elements: no beam effect | Linac4 DTL input, 89 204 particles | 9 | 0 | 0 | identical | 89204/89204 | **PASS** | [output_cards_dtl](output_cards_dtl/report.md) |
 | 21 2 (two periods per cell), then 21 0: back to DPHI | Linac4 DTL input, 89 204 particles | 8 | 0 | 0 | identical | 89204/89204 | **PASS** | [rfph2_then_off_dtl](rfph2_then_off_dtl/report.md) |
 | 21 1 then a gap: RFPHI = DPHI | 23 hand-picked particles (`xtravel.beams`) | 3 | 0 | 0 | identical | 21/23 | **PASS** | [first_gap_handpicked](first_gap_handpicked/report.md) |
 | first 4 DTL gaps with drifts and quadrupoles, as in DTL.txt | 23 hand-picked particles (`xtravel.beams`) | 17 | 0 | 0 | identical | 19/23 | **PASS** | [dtl_cells_handpicked](dtl_cells_handpicked/report.md) |
 | 0.3 m drift between gaps: RFPHI wraps (INT(RFPHI/2pi) /= 0) | 23 hand-picked particles (`xtravel.beams`) | 6 | 0 | 0 | identical | 20/23 | **PASS** | [long_drift_wrap_handpicked](long_drift_wrap_handpicked/report.md) |
 | drift between 21 and the first gap: RFPHI /= 0 there, so DPHI is never used (Q11) | 23 hand-picked particles (`xtravel.beams`) | 6 | 0 | 0 | identical | 21/23 | **PASS** | [drift_before_first_handpicked](drift_before_first_handpicked/report.md) |
+| card 16 (RF phase coupler, +180 deg) between two gaps, as in the CCDTL; then 21 0 and card 16 again (no effect without RF phase tracking) | 23 hand-picked particles (`xtravel.beams`) | 10 | 0 | 0 | identical | 20/23 | **PASS** | [coupler_handpicked](coupler_handpicked/report.md) |
+| beam output cards 36-39 (XLS, DAT, DST, TXT) between elements: no beam effect | 23 hand-picked particles (`xtravel.beams`) | 9 | 0 | 0 | identical | 21/23 | **PASS** | [output_cards_handpicked](output_cards_handpicked/report.md) |
 | 21 2 (two periods per cell), then 21 0: back to DPHI | 23 hand-picked particles (`xtravel.beams`) | 8 | 0 | 0 | identical | 20/23 | **PASS** | [rfph2_then_off_handpicked](rfph2_then_off_handpicked/report.md) |
 
 Overall: **PASS**
