@@ -61,6 +61,9 @@ xtravel checks the same rule for every card (`deck.check_length`).
 Validation: M1 harness groups 6b (card 8, 12 cases), 6c (card 6, 21 cases), 6d (card 30, 18
 cases), 6f (card 82, 20 cases), 0 ULP against TRAVEL, on the DTL, handpicked and boundary beams.
 
+Card 28 (SELTWISS, types 1-3) and card 88 (SMATRIX): `xtravel/beam_elements/selectnd_trv.py`, its
+docstrings follow the Fortran; M1 group 6g, 24 cases 0 ULP; Q25, Q28, Q29.
+
 ## Native xsuite equivalent
 
 * Slit in x or y: `xt.LimitRect` (one side open with a large limit), or `xt.LimitEllipse` for an

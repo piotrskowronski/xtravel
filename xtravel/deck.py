@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 29, 30, 82, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -74,6 +74,7 @@ class Card:
     words: list[float]    # DATUM(1:NWORD), deck units; words[0] is the card type
     label: str            # label between double quotes, or 'UNNAMED CARD'
     line: int             # 1-based line number where the card starts
+    datum_len: int = 0    # size of DATUM: MAXVAL(TOTARG), the most words of any card in the deck
 
     @property
     def ntype(self) -> int:
@@ -84,8 +85,15 @@ class Card:
         return len(self.words)
 
     def w(self, i: int) -> float:
-        """WORK(i) with Fortran 1-based indexing; 0 beyond NWORD (DATUM is cleared)."""
-        return self.words[i - 1] if i <= len(self.words) else 0.0
+        """WORK(i) with Fortran 1-based indexing; 0 beyond NWORD up to the size of DATUM (cleared
+        for every card); beyond DATUM TRAVEL reads past the allocation (undefined, Q29): refused."""
+        if i <= len(self.words):
+            return self.words[i - 1]
+        if self.datum_len and i > self.datum_len:
+            raise DeckError(f"card {self.index} (type {self.ntype}): ESETUP reads WORK({i}) but the "
+                            f"longest card of the deck has {self.datum_len} words: TRAVEL reads past "
+                            "DATUM, an undefined value (Q29); give the card all its words")
+        return 0.0
 
 
 @dataclass
@@ -200,6 +208,9 @@ def read_deck(path: str | Path) -> Deck:
         words = [_fortran_float(t) for t in cline.split("\t") if t]
         cards.append(Card(ncard, words, (label or "UNNAMED CARD").rstrip(), start + 1))
         check_length(cards[-1])
+    datum_len = max((c.nword for c in cards), default=0)   # DATUM => ALLOCDBL(MAXVAL(TOTARG))
+    for c in cards:
+        c.datum_len = datum_len
     return Deck(cards, files)
 
 
@@ -291,6 +302,14 @@ def card_data(card: Card) -> np.ndarray:
         d[1], d[2], d[3] = nint(w(2)), w(3), w(4)
         if nw >= 4:                               # (sic) NWORD >= 4: WORK(5), 0 if not given
             d[4] = w(5)
+    elif t == 28:                                 # select ND: type, dimensions, 9 Twiss or emittance
+        d[1], d[2] = nint(w(2)), w(3)
+        if d[1] != 2:
+            d[3:12] = [w(k) for k in range(4, 13)]
+        else:
+            d[3] = w(4)
+    elif t == 88:                                 # sigma matrix entry: index, value
+        d[1], d[2] = nint(w(2)), w(3)
     elif t == 29:                                 # linac flag: ANINT(WORK(2)) (only == 0 matters)
         d[1] = float(nint(w(2)))
     elif t == 17:                                 # second order flag: NINT(WORK(2))

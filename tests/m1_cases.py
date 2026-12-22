@@ -274,15 +274,35 @@ LINACFLAG = {
 
 # M6 6f: filter (card 82): window in one coordinate (internal units: m, rad, GeV), once or continuous.
 FILTER = {
-    "x_once": ("x in [-1 mm, 0.5 mm], once", '82 1 -0.001 0.0005;\n3 0.1 "d";'),
-    "xp_inside": ("plane -2: x' inside [-1, 1] mrad lost", '82 -2 -0.001 0.001;\n3 0.1 "d";'),
-    "phase_swapped": ("phase in [0.3, -0.3] rad (bounds swapped)", '82 5 0.3 -0.3;\n3 0.1 "d";'),
-    "energy": ("kinetic energy window [2.99, 3.01] MeV", '82 6 0.00299 0.00301;\n3 0.1 "d";'),
+    "x_once": ("x in [-1 mm, 0.5 mm], once", '82 1 -0.001 0.0005 0;\n3 0.1 "d";'),
+    "xp_inside": ("plane -2: x' inside [-1, 1] mrad lost", '82 -2 -0.001 0.001 0;\n3 0.1 "d";'),
+    "phase_swapped": ("phase in [0.3, -0.3] rad (bounds swapped)", '82 5 0.3 -0.3 0;\n3 0.1 "d";'),
+    "energy": ("kinetic energy window [2.99, 3.01] MeV", '82 6 0.00299 0.00301 0;\n3 0.1 "d";'),
     "mass_charge": ("mass window [0.9, 1.0] GeV and charge window [-2, 2]",
-                    '82 7 0.9 1.0;\n82 8 -2 2;\n3 0.1 "d";'),
+                    '82 7 0.9 1.0 0;\n82 8 -2 2 0;\n3 0.1 "d";'),
     "continuous": ("continuous x filter (word 5 = 1) through a drift, a quad and a gap, then off",
                    '82 1 -0.0015 0.0015 1;\n3 0.1 "d1";\n' + quad(313.752) + '\n'
                    + cav(-0.160165, -35) + '\n82 1 -1 1 0;\n3 0.3 "d2";'),
     "continuous_y_sc": ("continuous y filter with space charge in a drift",
                         '82 3 -0.0012 0.0012 1;\n' + SC_DTL + '\n23 3;\n3 0.2 "d";'),
+}
+
+
+# M6 6g: select ND (card 28) and sigma matrix entries (card 88). DTL beam: x alpha 3.69, beta 0.482,
+# y alpha -1.16, beta 0.379, (phase, W) alpha -0.01, beta 5220 rad/GeV; total emittance = 5 rms.
+SELECTND = {
+    "x2d": ("type 1, N = -2: (x, x') at 1.2e-5 m rad", '28 1 -2 3.69 0.482 1.2e-5 0 0 0 0 0 0;\n3 0.1 "d";'),
+    "xy4d": ("type 1, N = -4: (x, x', y, y')",
+             '28 1 -4 3.69 0.482 1.5e-5 -1.16 0.379 1.4e-5 0 0 0;\n3 0.1 "d";'),
+    "full6d": ("type 1, N = -6, the phase centred on 0 (Q25)",
+               '28 1 -6 3.69 0.482 1.8e-5 -1.16 0.379 1.6e-5 -0.01 5220 1.2e-5;\n3 0.1 "d";'),
+    "type3": ("type 3: each plane in turn (N = 2), ADJOURNINDX between",
+              '28 3 -1 3.69 0.482 1.2e-5 -1.16 0.379 1.2e-5 -0.01 5220 1e-5;\n3 0.1 "d";'),
+    "count_only": ("N = +4: only counted", '28 1 4 3.69 0.482 1.5e-5 -1.16 0.379 1.4e-5 0 0 0;\n3 0.1 "d";'),
+    "missing_plane": ("N = -4 with one plane (emittance 0 in y): SELECT SKIPPED",
+                      '28 1 -4 3.69 0.482 1.5e-5 -1.16 0.379 0 0 0 0;\n3 0.1 "d";'),
+    "extra_planes": ("N = -2 with two planes: the first is used",
+                     '28 1 -2 3.69 0.482 1.2e-5 -1.16 0.379 1.4e-5 0 0 0;\n3 0.1 "d";'),
+    "sigma": ("type 2: sigma matrix from card 88 (x plane), E4D 1.2e-5",
+              '88 1 1.7585e-6;\n88 2 -1.344e-5;\n88 3 1.1029e-4;\n28 2 -2 1.2e-5;\n3 0.1 "d";'),
 }

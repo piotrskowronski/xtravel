@@ -7,4 +7,5 @@ from .frame_trv import ToNativeTrv, ToTravelTrv
 from .quadrupole_trv import QuadrupoleTrv
 from .rf_gap import RFGap
 from .select_trv import FilterTrv, Select2DBlockTrv, Select2DTrv
+from .selectnd_trv import SelectNDBlockTrv, SelectNDTrv
 from .scheff_trv import ScState, SpaceChargeSetupTrv, SpaceChargeTrv

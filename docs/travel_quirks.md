@@ -34,6 +34,7 @@ Fixes actually applied to the TRAVEL source (P. Skowronski's version): `travel_f
 | Q26 | `RayRun.f90` card 29 | Card 29 with 0 sets `HE1 = 0`, commented 'PHASE WON'T BE UPDATED'. But drifts (`Drift.f90`) and the quadrupole body (QUAD) advance the phase with TWOPIFREQ; only the bend body, QUADC, QUADFRINGE and the octupole use HE1. | With card 29 0 the phase still advances in drifts and quadrupoles but not in bends: an inconsistent phase, unlike what the comment says | reproduced (bends built with HE1 = 0; M1 6e); fix suggested below |
 | Q27 | `RdDeck.f90` ESETUP card 82, `Filter.f90` | The comments give the bounds in cm, rad, MeV, MeV/c2, but ESETUP stores the words unconverted, so FILTER compares them with CORD in m and ENERGY, MASSP in GeV. The plane check `(PLANE.GE.1).OR.(PLANE.LE.8)` is always true: plane 0 reads CORD(0,NR) (out of bounds), planes > 8 compare an undefined X. | A deck written after the comments cuts at bounds 100x (x, y) or 1000x (energy) too wide | reproduced (internal units); planes outside 1-8 refused; fix suggested below |
 | Q28 | `BaseMods.f90` SELECT_MOD CLEAR | CLEAR (called by CLEARALL) resets `SMATRIX(1:6)`, but SMATRIX has 21 elements (card 88). | In the DLL (Path Manager runs several decks in one process) a card 28 type 2 can use SMATRIX(7:21) left by an earlier deck; the stand-alone executable starts from zeros | stand-alone behaviour reproduced (zeros at start); fix: `SMATRIX = 0.` |
+| Q29 | `RdDeck.f90` RDNEW/ESETUP | DATUM is allocated with MAXVAL(TOTARG), the most words of any card in the deck, and cleared to that length for each card. ESETUP reads some words without checking NWORD: card 28 types 1, 3 read WORK(4:12), and cards 22 and 82 read WORK(5) when NWORD >= 4 (sic, for NWORD >= 5). When no card of the deck is that long, the read is past the allocation: heap garbage. | Measured: a deck with only `28 1 -4 ...` (6 words) and a drift gets denormal garbage as y and phase Twiss parameters, a NaN sigma matrix, and TRAVEL loops forever in DTRM (`DO WHILE (I.NE.INX(I))` with an INX broken by NaN pivots). Real decks are safe: none of the 208 known decks hits it (they contain longer cards) | refused by xtravel (`Card.w`); fix suggested below |
 
 ## Comparison with the TRAVEL manual
 
@@ -256,6 +257,13 @@ after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **non
 * Fix: convert in ESETUP as the comments say (cm -> m, MeV -> GeV), or correct the comments and the
   manual to internal units; `IF ((PLANE.GE.1).AND.(PLANE.LE.8))`.
 * Effect: decks that follow the comments; an invalid plane.
+
+**Q29 - optional words read past DATUM.**
+* Fix: guard every optional read with its own NWORD test (`IF (NWORD >= 5) DATA(I+4) = WORK(5)` in
+  cards 22 and 82; `IF (NWORD >= K)` for each of card 28's words), or allocate DATUM with the
+  largest NU and clear it fully. Also in ELGS: initialise K and stop on a zero or NaN pivot column, so
+  that DTRM cannot loop.
+* Effect: none on the known decks; removes a hang and silent garbage for short decks.
 
 **Q14 - no update of P0 when the beam is fully lost.**
 * Fix: compute NEWP0 even if `NGOOD == 0` (the synchronous particle does not need the beam); with RF

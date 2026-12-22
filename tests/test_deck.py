@@ -64,8 +64,8 @@ def conv(tmp_path, card):
 def test_unit_conversions(tmp_path):
     q = conv(tmp_path, "5 0.045 -38.5 1.0")
     assert q.tolist() == [5, 0.045, -38.5 * 0.1, 1.0 * 0.01, 0, 0, 0, 0]
-    c = conv(tmp_path, "22 -0.160165 -35.0 1.")
-    assert c.tolist() == [22, -0.160165 * 1e6, -35.0 * DEGREE, 1, 0]   # E0LT' needs 5 words
+    with pytest.raises(DeckError, match="Q29"):    # 4 words: WORK(5) read past DATUM (sic)
+        conv(tmp_path, "22 -0.160165 -35.0 1.")
     c = conv(tmp_path, "22 1.5 -30 -2.4 0.95")
     assert c.tolist() == [22, 1.5e6, -30 * DEGREE, 2, 0.95]
     s = conv(tmp_path, "24 62.44 0.1 0.2")
@@ -129,3 +129,21 @@ def test_rdnew_word_count(body, ok, tmp_path):
     else:
         with pytest.raises(DeckError):
             read_deck(f)
+
+
+def test_reads_beyond_datum_refused(tmp_path):
+    """Q29: DATUM has as many elements as the longest card; ESETUP of card 28 reads WORK(4:12) and
+    card 82 WORK(5) unconditionally: beyond DATUM TRAVEL reads garbage (a card 28 then hangs in
+    DTRM). Refused; fine when a longer card makes DATUM large enough (then the words are 0)."""
+    from xtravel.deck import DeckError, read_deck
+    short = tmp_path / "short.txt"
+    short.write_text('28 1 -2 3.69 0.482 1.2e-5;\n3 0.1 "d";\nSENTINEL\n')
+    with pytest.raises(DeckError, match="Q29"):
+        deck_data(read_deck(short))
+    f82 = tmp_path / "f82.txt"
+    f82.write_text('82 1 -0.001 0.0005;\n3 0.1 "d";\nSENTINEL\n')
+    with pytest.raises(DeckError, match="Q29"):
+        deck_data(read_deck(f82))
+    ok = tmp_path / "ok.txt"
+    ok.write_text('82 1 -0.001 0.0005;\n24 62.44 0 0 0 0 0 0 0 0;\n3 0.1 "d";\nSENTINEL\n')
+    assert deck_data(read_deck(ok))[4] == 0.0

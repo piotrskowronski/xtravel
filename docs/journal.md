@@ -16,20 +16,22 @@ Done:
   emittance x4.7. Single gap: the whole difference is Q24 (K with gamma). Bug found by the first run:
   TRAVEL's voltage carries the signed charge, xtrack uses abs(q0): voltage = sign(CHARGE) VOLT.
 * **M6:** text beam IO (`io.read_txt`, `write_txt`); cards 2 (`RFFrequencyTrv`), 6 (`SlitTrv`, no
-  random addition), 8 (`ScaleTrv`), 29 (HE1 in the builder), 30 (`Select2DTrv`), 82 (`FilterTrv`,
-  also continuous): M1 groups 6a-6f, 95 cases, all 0 ULP. RDNEW's word-count rule
+  random addition), 8 (`ScaleTrv`), 28 + 88 (`SelectNDBlockTrv`: SELTWISS, DTRM, MIGS in Python
+  floats), 29 (HE1 in the builder), 30 (`Select2DTrv`), 82 (`FilterTrv`, also continuous): M1
+  groups 6a-6g, 119 cases, all 0 ULP. RDNEW's word-count rule
   (`deck.check_length`); all 189 known decks still read.
 * Quirks Q25 (card 28 phase average over the dead flag), Q26 (card 29 vs drifts), Q27 (card 82
-  units, plane check). Docs: element map (cards 2, 6, 8, 22, 28/30, 29, 82), physics files
+  units, plane check), Q28 (SMATRIX CLEAR), Q29 (optional words read past DATUM: a short card 28
+  hangs TRAVEL; refused by xtravel, no known deck affected). Card 88 is read by card 28 (the plan
+  said "read by nothing"). Docs: element map (cards 2, 6, 8, 22, 28/30, 29, 82), physics files
   `card02_rf_frequency.md`, `card06_08_30_beam_cuts.md`, `card21_22_cavity.md`; plan; D30;
   presentation notes.
 
-State: M4.4 stage 2 done (gap alone). M6 step 1: 2, 6, 8, 29, 30, 82 and text input done; 28 and 19
-open. All tests pass (one file at a time). Everything committed and pushed.
+State: M4.4 stage 2 done (gap alone). M6 step 1: 2, 6, 8, 28, 29, 30, 82, 88 and text input done;
+19 open. All tests pass (one file at a time). Everything committed and pushed.
 
 Next step (in this order):
-1. M6: card 28 (SELTWISS: port DTRM and MIGS in TRAVEL's operation order; reproduce Q25), then
-   card 19 (solenoid; read `Solenoid.f90` first), then copy the EOS Linac2 decks to
+1. M6: card 19 (solenoid; read `Solenoid.f90` first), then copy the EOS Linac2 decks to
    `reference/decks/` and run Linac2 end to end against TRAVEL (EOS lattices 6, 7).
 2. M4.4: combined swap (native drift + quadrupole + `RFGap`) on LINAC4; then N3, the reference
    phase without TRAVEL's beam-following RFPHI.

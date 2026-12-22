@@ -297,8 +297,8 @@ Coulomb SC); (4) the reporting cards in Python. M4's native swaps are extended t
 
 **Status (2026-12-22):** done, each 0 ULP against TRAVEL in the M1 harness: text beam IO
 (`io.read_txt`, `write_txt`), card 2 (6a), 8 (6b), 6 without random addition (6c), 30 (6d), 29 (6e),
-82 incl. the continuous filter (6f); RDNEW's word-count check for every card. Next: 28 (SELTWISS,
-with Q25; needs DTRM/MIGS), 19 (solenoid), then Linac2 end to end (copy the EOS decks to
+82 incl. the continuous filter (6f), 28 with 88 (6g); RDNEW's word-count check for every card;
+reads past DATUM refused (Q29). Next: 19 (solenoid), then Linac2 end to end (copy the EOS decks to
 `reference/decks/` first).
 
 ## 6. Risks

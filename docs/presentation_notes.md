@@ -162,9 +162,12 @@ every SC kick (53 snapshots).
 
 ## M6: more cards, bit-exact (2026-12-22)
 
-* Cards 2 (RF frequency), 6 (slit), 8 (scale), 29 (linac flag), 30 (2D ellipse cut), 82 (filter,
-  also the continuous mode that acts after every physical element) and text beam files: 0 ULP against
-  TRAVEL in 95 harness cases.
+* Cards 2 (RF frequency), 6 (slit), 8 (scale), 28 + 88 (N-dimensional selection, with its own
+  Gaussian elimination reproduced to the bit), 29 (linac flag), 30 (2D ellipse cut), 82 (filter, also
+  the continuous mode that acts after every physical element) and text beam files: 0 ULP against
+  TRAVEL in 119 harness cases.
+* Q29: a short card can make TRAVEL read past an array (heap garbage); with card 28 TRAVEL then hangs
+  forever. No real deck is affected; xtravel refuses such decks with a message.
 * New quirks: Q25 (card 28 centres the phase on the dead flag, a stale loop index), Q26 (card 29
   stops the phase advance in bends but not in drifts and quadrupoles), Q27 (card 82 boundaries in
   internal units although the comments say cm and MeV; planes outside 1-8 read an undefined value).

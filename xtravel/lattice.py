@@ -16,7 +16,7 @@ import xtrack as xt
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, DriftTrv,
                             QuadrupoleTrv, RFCouplerTrv, RFFrequencyTrv, RFPhaseTrv, RFSwitchTrv,
-                            FilterTrv, RmsRowTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
+                            FilterTrv, RmsRowTrv, SelectNDBlockTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
                             ShiftTrv, SpaceChargeSetupTrv, SpaceChargeTrv, TrvState,
                             he1_from_freq, twopifreq_from_freq)
 from .compare import Snapshot
@@ -26,10 +26,10 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
-PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 29, 30, 82, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 20, 22, 30, 82}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 20, 22, 28, 30, 82}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 22, 30, 82}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
+ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 22, 28, 30, 82}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
 
 
 @dataclass
@@ -97,6 +97,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     sc_card = False                            # a card 24 with a positive current was seen
     entries = []
     filt = None                                # FILTERFLAG /= 0: (PINDXF, XMINF, XMAXF)
+    smatrix = [0.0] * 21                       # SELECT_MOD SMATRIX(1:21) (card 88), zero at start
 
     def add(card, els):
         # OPTIONS block of an ISPHYSICAL card: with the continuous filter on, FILTER runs first,
@@ -267,6 +268,18 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             else:
                 filt = (pl, xmin, xmax)
                 add(card, [AvgOutTrv(state)])
+        elif t == 88:
+            # RayRun card 88: SMATRIX(INT(DATA(I+1))) = DATA(I+2) if the index is 1-21; not physical
+            if 1 <= int(data[1]) <= 21:
+                smatrix[int(data[1]) - 1] = float(data[2])
+            add(card, [])
+        elif t == 28:
+            # RayRun card 28: ADDPHYSICAL('SELECT_ND'); SELTYPE = DATA(I+1), PLANEINDEX = DATA(I+2)
+            # (INTEGER: truncated); SELTWISS once (type 1, 2) or per plane (type 3); no ONETRACK;
+            # then the OPTIONS block
+            aper.end_physical()
+            add(card, [SelectNDBlockTrv(int(data[1]), int(data[2]), data, list(smatrix), nelm),
+                       AvgOutTrv(state)])
         elif t == 29:
             # RayRun card 29: HE1 = 0 (DATA(I+1) == 0) or -TWOPI FREQ / CLIGHT. Of the ported
             # elements only the bend body reads HE1 (drifts and quadrupoles use TWOPIFREQ, Q26).

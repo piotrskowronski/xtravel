@@ -696,7 +696,10 @@ emittance; the phase is centred on the dead flag (Q25).
 
 ### xtravel
 Card 30: `Select2DTrv` + `Select2DBlockTrv` (averages in TRAVEL's order), M6 2026-12-22; M1 harness
-group 6d, 18 cases 0 ULP. Card 28: not yet (M6 next, with Q25).
+group 6d, 18 cases 0 ULP. Card 28: `SelectNDBlockTrv` (SELTWISS, DTRM, MIGS, ELGS statement by
+statement in Python floats; Q25 reproduced) + `SelectNDTrv` (per-particle test), types 1, 2 (with
+card 88) and 3; M1 harness group 6g, 24 cases 0 ULP (M6 2026-12-22). A card 28 with fewer than 12
+words reads past DATUM in TRAVEL (Q29; it hangs in DTRM): refused.
 
 ### xsuite counterpart
 None.
