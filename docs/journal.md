@@ -2,6 +2,19 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - Q22 fixed in the user's TRAVEL working tree
+
+Done: at the user's request, `~/cern/travel/src/Bending.f90` (working tree, not committed): the matrix
+branch of BEND now sets RH, KHL, KH2 (restored `CALL FOCUS`, `KH` declared) and uses the curvature
+`H / (P0*GEVC)` instead of q*B, which was a second, hidden error. Built out of tree from
+`git stash create` (`reference/build/3179e00-q22`). `tools/q22_bend_matrix_check.py`: N = 0.5 within
+1e-9 of the textbook matrix (d452ecc: x_out = 0); N -> 0 agrees with the exact branch.
+
+State: the TRAVEL change is uncommitted in the user's tree; xtravel still reproduces d452ecc and
+refuses N /= 0.
+
+Next: M4.
+
 ## 2026-12-22 - M3: LINAC4 transfer line bit-identical (cards 4, 7, 17, 32, 70); Q21-Q23
 
 Done:

@@ -234,6 +234,10 @@ every SC kick (53 snapshots).
     build leaves in memory: 0 with gfortran `-finit-local-zero` (our build), stack leftovers without
     it, anything with other compilers. Even with 0 the physics is wrong (no horizontal focusing
     matrix). Not used by any LINAC4 deck; xtravel refuses it.
+    Restoring the call is not enough: in that branch H is q*B (C T) instead of the curvature 1/rho
+    (1/m), so the focusing strengths come out ~1e-38. Measured with N = 0.5: d452ecc puts every
+    particle at x = 0 after the bend. Fixed in the user's TRAVEL (13 lines): within 1e-9 of the
+    textbook sector-bend matrix (`tools/q22_bend_matrix_check.py`).
   - Q23: the two RMSOut rows printed inside every bend (an `!ELEONORA` diagnostic) subtract the
     centroids of the previous card: rms sizes off by about 1e-5 there. Tracking is unaffected; the
     harness reproduces the rows exactly once modelled. The 2012 Windows outputs in the repository
