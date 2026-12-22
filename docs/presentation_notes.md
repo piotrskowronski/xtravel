@@ -236,7 +236,7 @@ every SC kick (53 snapshots).
     matrix). Not used by any LINAC4 deck; xtravel refuses it.
     Restoring the call is not enough: in that branch H is q*B (C T) instead of the curvature 1/rho
     (1/m), so the focusing strengths come out ~1e-38. Measured with N = 0.5: d452ecc puts every
-    particle at x = 0 after the bend. Fixed in the user's TRAVEL (13 lines): within 1e-9 of the
+    particle at x = 0 after the bend. Fixed in the user's TRAVEL (commit 9338fc6, 13 lines): within 1e-9 of the
     textbook sector-bend matrix (`tools/q22_bend_matrix_check.py`).
     Why nobody saw it: no deck uses the branch (722 bends in the LINAC4/LINAC3 decks, all N = 0);
     probably broken in the 2015 rewrite of the bend delay (the deleted block computed RH as a by-product);

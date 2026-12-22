@@ -2,6 +2,15 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - F6 (Q22) committed by the user; long description
+
+Done: the user committed the Bending.f90 fix as `9338fc6` in their TRAVEL (identical to the tested
+build). `travel_fixes.md` (both repositories) gains "F6 in detail": the element and N, the two errors
+(missing FOCUS setup; q*B instead of curvature), history, measured consequence, the fix, checks,
+what is not checked, how to catch such errors. Q22, CLAUDE.md and notes now cite `9338fc6`.
+
+State: `~/cern/travel/docs/travel_fixes.md` is still untracked there, for the user to commit.
+
 ## 2026-12-22 - List of fixes in the user's TRAVEL source
 
 Done: `docs/travel_fixes.md` (also written to `~/cern/travel/docs/travel_fixes.md`, uncommitted there,

@@ -20,7 +20,7 @@ native xsuite elements and report to the xsuite and TRAVEL developers.
   sensitivity such as the 1-ULP study), goes into `docs/presentation_notes.md` (for the talks).
 - Every decision goes into `docs/decisions.md`; every work step into `docs/journal.md`.
 - `~/cern/travel` is the user's tree: never build in it; modify it only when the user asks (they asked
-  for the Q22 fix in `src/Bending.f90`, 2026-12-22, uncommitted there); use `reference/build_travel.sh`
+  for the Q22 fix in `src/Bending.f90`, committed by them as `9338fc6`); use `reference/build_travel.sh`
   (a working tree builds from `git stash create`).
 - Commit and push xtravel freely. Do not push to the xtrack/xfields/xsuite forks or open
   upstream PRs without asking.
