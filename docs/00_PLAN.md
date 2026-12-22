@@ -218,6 +218,83 @@ counterpart, the model differences and the expected or measured LINAC4 effect: `
 * **Every item in `presentation_notes.md`** (scope exclusions X1-X6, version, model questions) is put
   to the users and developers explicitly.
 
+### M6 - Port every TRAVEL card (full coverage, D29)
+Aim (user, 2026-12-22): port **everything** in TRAVEL. A card is left out only if
+(a) it is not needed (dead code, or a flag nothing reads),
+(b) a native xsuite element reproduces it identically (shown by a test to the M1 precision criteria in
+    TRAVEL's frame; otherwise it is ported), or
+(c) it only reports, and a Python call on monitors or particles does the same (statistics, files).
+A reporting card that also changes the tracking is ported for that side effect. Every port follows
+the M1 recipe (`*Trv` element, `docs/physics` file, single-element deck against TRAVEL, element-map
+section with its native equivalent, D27), and every card gets a test lattice (below or a new
+single-element deck). This supersedes the scope exclusions X1-X6 of `presentation_notes.md` except
+where the table says "not needed".
+
+**Card classification** (from `src/RayRun.f90`, `d501fb6`; "port" = `*Trv` element or deck-reader
+feature; RNG = uses Fortran `RANDOM_NUMBER`, validated statistically plus a deterministic test with
+injected random numbers):
+
+| Card | What it does | Decision | Test lattice |
+|---|---|---|---|
+| 1 | random addition to the coordinates (`RANDADD`) | port (RNG) | single-element |
+| 2 | RF frequency change | port | EOS 1 |
+| 6 | slit (any coordinate) | port | EOS 2, 3 |
+| 8 | beam scale (momentum spread, emittance) | port | EOS 2 |
+| 9 | repeat a block of cards | port, in the deck reader | single-element |
+| 10 | absorber (energy loss, scattering) | port (RNG) | single-element |
+| 11 | MAFIA 3D field | port, with the field maps | single-element |
+| 12 | reference particle definition (new P0, phase, mass, charge) | port | single-element |
+| 14 | arbitrary R matrix | port | single-element |
+| 18 | sextupole | port | single-element |
+| 19 | solenoid | port | EOS 3 |
+| 24, I < 0 | Coulomb-law space charge (X1) | port (O(N^2): GPU context) | LINAC4 MEBT, single-element |
+| 5 fringe flags, 25 | quadrupole fringes (`QUADFRINGE`, X2) with card 25's multipole aberrations `DB` and third-order flag | port | single-element |
+| 25 Colton flag | `QUADC` | **not needed**: dead code (`COLTON = .FALSE.` on entry, X3) | - |
+| 26 | octupole impulse | port | single-element |
+| 27 | accelerator column (electrostatic) | port | single-element |
+| 28, 30 | N-dimension and 2D ellipse cuts | port (they remove particles) | EOS 2, 3 |
+| 29 | linac flag: `HE1 = 0` stops the phase advance in drifts and bends (DC beams) | port | EOS 3, 4 (LEBT) |
+| 31 | decay (pions, muons) | port (RNG) | single-element |
+| 40-59 | 2D and 3D static and RF field maps (X4) | port | EOS 2, 4; LINAC4 LEBT, chopper |
+| 60-69 | absorber with mapped field | port (RNG) | single-element |
+| 71 | **RFQ quadrant field map** (`EB3DMapRFQ.f90`; X5 revised: TRAVEL can track an RFQ) | port | to find (LINAC4 or LINAC3 RFQ map) |
+| 80 | RF phase synchronisation of consecutive field maps | port | with 40-59 |
+| 82 | filter (charge state, energy window; X6) | port | EOS 5 |
+| 85 | Twiss: rematches the beam to given Twiss parameters | port | single-element |
+| 87 | read a new beam (.DAT) mid-deck | port, in the driver | single-element |
+| 90, 95 | start/stop R-matrix calculation; 90 **switches space charge off** | port the side effects; matrix display in Python | LINAC4 TL zero-dispersion deck |
+| 96 | centre the beam (subtract centroids) | port | single-element |
+| 99 | multiply the card 22 voltages by a factor | port | single-element |
+| 32-34, 36-39, 70 | outputs, acceptance | done (M1) | - |
+| 35, 72, 81, 83, 84, 86, 91, 97, 98 | single-particle output, envelopes, field output, spectrum, ND emittance, wanted-emittance level, R-matrix display, SEM-grid simulation, phase folding in the averages output | Python (reporting only) | compared with TRAVEL's files |
+| 88 | sigma-matrix entry (`SMATRIX`, read by nothing) | **not needed** | - |
+| 89 | commented out in TRAVEL | **not needed** | - |
+| text beam input | TRAVEL's formatted `.DAT` (`DATREAD`, `Output_mod.f90:419`) with a charge and mass per particle | port, in `xtravel.io` | EOS 3 |
+
+**Test lattices from EOS** (`/eos/project/h/hsl/HadronLinacs`, found 2026-12-22; `J/` =
+`Linac3/Misc/Joshua/JSHCERNWorkspace/Travel Simulations/`). Copy each into `reference/decks/` with its
+beam and field maps before use (EOS is not always mounted):
+
+| # | Deck + beam | Covers | State |
+|---|---|---|---|
+| 1 | `J/Path Manager/Travel/Example/BeamLine.in` + `InputBeam.dat` (Pb25+, 976) | card 2, SC 10 mA, bends, bunchers; `ExpectedResults/` from the original Windows TRAVEL | blocked: 2 |
+| 2 | `Linac3/Argon/Argon_Measurement_Campaign_Spring14_Spring15/PATH_Travel_Line/ITL_opAr_LEBT_Corrected2015_04_16.in` + `Ar11_operational_dE_per_E_2percent_shuffled.dat` (Ar11+, 208 654), maps `SOL3cut1/2.mf2` | 6, 8, 28, 46 | blocked: 4 cards |
+| 3 | `J/Path Manager/Early work/Beam Dynamics/PATH/LINAC3-LEBT/lebtlinac3.in` + `pathInput.dat` (16 365, text format); variant `J/Travel (no path) Work/1.LEBT/itl/27plus-path.in` | 19 (+ 6, 28) | blocked: 19, text input |
+| 4 | `J/Travel (no path) Work/1.LEBT/itl/giulia/ITL_op.in` + `multi10.dat` (+ `_1percentdpp`, `_5percentdpp`, `multi10_29`), map `../SOL3.mf2` | 46 with several charge states | blocked: 46 |
+| 5 | `J/Path Manager/Early work/Beam Dynamics/PATH/Import Files/mebt30.in` | 82 with SC | blocked: 82; beam `mebt_in.dat` in an unknown binary layout (try `29MEBT_in.dat`) |
+| 6 | `Linac2/PATH/linac2/travel/Linac2/Linac2.in` + `travelBeam.dat` (50 000 p, 202.56 MHz) | full Linac2: 3 tanks, 130 gaps, card 21, SC; `TRAVEL.OUT` beside it | builds today |
+| 7 | `Linac2/PATH/linac2/Transfer line Linac2/bending4a.in` + `TravelBeam.dat` | 22 bends, 24 rotations, 36 quads | builds today |
+| 8 | `J/Travel (no path) Work/IH/27_IHtuned_apon2.in` + `27MEBT_OUT.dat` (Pb27+, 9 464) | LINAC3 IH tanks, 99 gaps | builds today; **wait for the expert (Jan 2027)**: student files, to be confirmed |
+
+The TRAVEL outputs on EOS (lattices 1, 6, 7) come from the old Windows TRAVEL: a version comparison
+with our `d501fb6` build, reported in the presentation notes.
+
+**Order:** (1) text beam input, then the cards of EOS 1-5 (2, 8, 6, 28/30, 19, 29, 82) and Linac2
+(EOS 6, 7) end to end; (2) field maps 46, then 40-59, 80, 11, 71; (3) the remaining physics cards
+(1, 9, 10, 12, 14, 18, 25 and quadrupole fringes, 26, 27, 31, 60-69, 85, 87, 90/95, 96, 99,
+Coulomb SC); (4) the reporting cards in Python. M4's native swaps are extended to each new card
+(element map, D27).
+
 ## 6. Risks
 
 | Risk | Mitigation |

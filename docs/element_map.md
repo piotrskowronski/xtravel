@@ -498,7 +498,7 @@ Python on `xt.Particles` (add random numbers to the coordinates).
 ## Card 2: RF frequency change
 
 ### Used in
-No deck.
+No LINAC4 or LINAC3 deck; EOS Path Manager example (M6, test lattice 1).
 
 ### xsuite counterpart
 The frequency of each `xt.Cavity` (per element).
@@ -510,7 +510,7 @@ frequency from there on.
 ## Card 6: slit
 
 ### Used in
-LINAC3 ITL spectrometer.
+LINAC3 ITL spectrometer; EOS LINAC3 ITL and LEBT decks (M6, test lattices 2, 3).
 
 ### xsuite counterpart
 `xt.LimitRect` (one coordinate limited); for x' or dp, `xt.LongitudinalLimitRect` covers zeta and
@@ -523,7 +523,7 @@ for LINAC3 ITL.
 ## Card 8: beam scale
 
 ### Used in
-No deck.
+No LINAC4 or LINAC3 repository deck; EOS LINAC3 ITL argon deck (M6, test lattice 2).
 
 ### xsuite counterpart
 None.
@@ -600,7 +600,8 @@ No deck.
 ## Card 19: solenoid, (r, z) magnetostatic field
 
 ### Used in
-No deck (the LINAC4 LEBT and LINAC3 ITL solenoids are field maps, card 46).
+No repository deck (the LINAC4 LEBT and LINAC3 ITL solenoids are field maps, card 46); EOS
+LINAC3 LEBT decks (M6, test lattice 3).
 
 ### xsuite counterpart
 `xt.UniformSolenoid`, `xt.VariableSolenoid`.
@@ -644,7 +645,7 @@ A DC accelerating gap (N1 with f = 0) plus its focusing; not planned.
 ## Cards 28 and 30: N-dimension ellipse, ellipse (beam cuts)
 
 ### Used in
-No deck.
+No repository deck; card 28 in the EOS LINAC3 ITL and LEBT decks (M6, test lattices 2, 3).
 
 ### xsuite counterpart
 None.
@@ -733,7 +734,7 @@ With N8 and N3.
 ## Card 82: filter (charge state, energy window)
 
 ### Used in
-LINAC4 MEBT commissioning deck; LINAC3 ITL 29+ deck.
+LINAC4 MEBT commissioning deck; LINAC3 ITL 29+ deck; EOS LINAC3 MEBT deck (M6, test lattice 5).
 
 ### xsuite counterpart
 None.
@@ -773,6 +774,25 @@ None.
 
 ### Native xsuite equivalent
 Out of scope (X5): start from the RFQ output beam.
+
+## Cards 96-99: centre the beam, SEM grid, phase folding, voltage factor
+
+*Found 2026-12-22 (M6); not in the earlier inventory.*
+
+### Used in
+No deck found.
+
+### What they do
+96 subtracts the centroids (chosen coordinates) from every particle; 97 simulates a SEM-grid
+measurement (output file); 98 folds the phase only in the averages output (`AvgOut.f90`); 99
+multiplies the voltage of the following card 22 gaps by a factor (`RayRun.f90:1649`).
+
+### xsuite counterpart
+96: none (Python on particles); 97, 98: Python; 99: the voltage of each cavity.
+
+### Native xsuite equivalent
+96: a small shift element reading the centroids (collective), or Python between line segments;
+99: scale the gap voltages when building the line; 97, 98: Python (reporting).
 
 ## Card 24 with a negative current: Coulomb-law space charge
 

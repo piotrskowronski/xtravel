@@ -2,6 +2,18 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - EOS HadronLinacs decks; plan M6: port every TRAVEL card (D29)
+
+Done: EOS mounted; 115 TRAVEL decks (88 unique) in `/eos/project/h/hsl/HadronLinacs` (Linac2,
+LINAC3 ITL/LEBT/MEBT/IH). Unported card types in them: 2, 6, 8, 19, 28, 46, 82; plus a text beam format
+and one binary beam of unknown layout. Linac2 linac and transfer line and the LINAC3 IH tanks build
+today. Classified every card of `RayRun.f90` (D29); new findings: card 71 is an RFQ field map, cards
+96-99 exist (centre beam, SEM grid, phase folding, voltage factor), card 85 rematches the beam,
+card 88 is read by nothing, card 90 switches space charge off. Plan M6 written; element map updated.
+
+State: M4.4 (RFGap stage 2) next; M6 queued. Next step: RFGap gap physics, then M6 step 1 (text
+beam input, cards 2, 8, 6, 28/30, 19, 29, 82, Linac2 end to end).
+
 ## 2026-12-22 - RFGap bootstrapped from xt.Cavity (D28)
 
 Done: the user chose a new element. `xtravel.beam_elements.RFGap` (`rf_gap.py`, `elements_src/rf_gap.h`):

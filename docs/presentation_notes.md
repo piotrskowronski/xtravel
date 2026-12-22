@@ -13,6 +13,12 @@ effect of the swap, elements not ported): `element_map.md`.*
 
 ## Features of TRAVEL left out of the port (scope exclusions)
 
+*Revised 2026-12-22 (D29, plan M6): the aim is now to port every TRAVEL card; only dead code, cards with
+an identical native xsuite element and reporting-only cards (done in Python) are left out. X1, X2, X4,
+X6 and the live parts of X3 (card 25 aberrations) are ported in M6; X5: TRAVEL has an RFQ quadrant
+field map (card 71), ported in M6 (PARMTEQ itself stays outside). The questions below remain useful
+to set priorities.*
+
 The port leaves these out because no LINAC4 or LINAC3 deck in the repositories uses them. We need
 the users to confirm that they don't need them, today or for future studies.
 
