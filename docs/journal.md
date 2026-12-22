@@ -2,6 +2,14 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - List of fixes in the user's TRAVEL source
+
+Done: `docs/travel_fixes.md` (also written to `~/cern/travel/docs/travel_fixes.md`, uncommitted there,
+for the user to commit): every source change since d501fb6 with commit, problem, fix, effect and
+check. Bug fixes F1-F6 (F1 MERGE of absent OPTIONAL args = Q4; F2 `PRESENT(...) .AND. arg`, hit by the
+final BEAMT.DAT write; F3 POINTER dummy; F4 DIFABS* interface size; F5 ONETRACK constant kind;
+F6 = Q22, uncommitted); portability and debug changes P1-P4 (no effect on results, M0).
+
 ## 2026-12-22 - Q22 fixed in the user's TRAVEL working tree
 
 Done: at the user's request, `~/cern/travel/src/Bending.f90` (working tree, not committed): the matrix

@@ -2,6 +2,7 @@
 
 Decision D8: each item is reproduced in the `*Trv` port, never fixed silently, and discussed with
 the TRAVEL developers. Source references are to commit `d501fb6`.
+Fixes actually applied to the TRAVEL source (P. Skowronski's version): `travel_fixes.md`.
 
 | # | Where | What | Effect | Status |
 |---|---|---|---|---|
