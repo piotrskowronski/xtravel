@@ -16,7 +16,7 @@ import xtrack as xt
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, DriftTrv,
                             QuadrupoleTrv, RFCouplerTrv, RFFrequencyTrv, RFPhaseTrv, RFSwitchTrv,
-                            RmsRowTrv, ScaleTrv, SlitTrv,
+                            RmsRowTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
                             ShiftTrv, SpaceChargeSetupTrv, SpaceChargeTrv, TrvState,
                             he1_from_freq, twopifreq_from_freq)
 from .compare import Snapshot
@@ -26,10 +26,10 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
-PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 20, 22}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 30, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 20, 22, 30}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 22}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
+ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 22, 30}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
 
 
 @dataclass
@@ -225,6 +225,12 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             aper.end_physical()
             add(card, [SlitTrv(iff=int(data[1]), hof=float(data[2]), ifg=int(data[3]),
                                hog=float(data[4]), nelm=nelm), AvgOutTrv(state)])
+        elif t == 30:
+            # RayRun card 30: ADDPHYSICAL('SELECT_2D'); SELECT2D(PLANEINDEX, ALPHA, BETA, EPSILON);
+            # no ONETRACK; then the OPTIONS block
+            aper.end_physical()
+            add(card, [Select2DBlockTrv(int(data[1]), float(data[2]), float(data[3]),
+                                        float(data[4]), nelm), AvgOutTrv(state)])
         elif t == 8:
             # RayRun card 8: ADDPHYSICAL; CORD(1:6) *= DATA for alive particles; no aperture;
             # then the OPTIONS block

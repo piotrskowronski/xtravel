@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 30, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -235,6 +235,8 @@ def card_data(card: Card) -> np.ndarray:
         for k in range(7):
             if nw >= 6 + k:
                 d[5 + k] = w(6 + k) * conv[k]
+    elif t == 30:                                 # select 2D: plane, alpha, beta, epsilon
+        d[1], d[2], d[3], d[4] = nint(w(2)), w(3), w(4), w(5)
     elif t == 8:                                  # scale factors x, x', y, y', phase, dp
         d[1:7] = [w(k) for k in range(2, 8)]
     elif t == 3:                                  # drift: length [m]

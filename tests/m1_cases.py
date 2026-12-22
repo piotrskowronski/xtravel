@@ -245,3 +245,15 @@ SLIT = {
             '3 0.1 "d1";\n6 1 0.25 3 100;\n3 0.1 "d2";'),
     "zero_opening": ("6 1 0 0 0 (half opening 0: no cut)", '6 1 0 0 0;\n3 0.1 "d";'),
 }
+
+
+# M6 6d: select 2D (card 30): emittance ellipse cut; plane < 0 kills, plane > 0 only counts.
+SELECT2D = {
+    "x_kill": ("(x, x') ellipse, alpha 0.5, beta 2 m, eps 4 mm mrad, kill", '30 -1 0.5 2 4e-6;\n3 0.1 "d";'),
+    "y_kill": ("(y, y') ellipse, alpha -1.2, beta 0.8 m, eps 3 mm mrad, kill",
+               '30 -2 -1.2 0.8 3e-6;\n3 0.1 "d";'),
+    "long_kill": ("(phase, W) ellipse around the averages, kill", '30 -3 0.3 200 2e-4;\n3 0.1 "d";'),
+    "count_only": ("plane +1: particles outside are only counted", '30 1 0.5 2 1e-6;\n3 0.1 "d";'),
+    "neg_eps": ("negative emittance: error, nothing done", '30 -1 0.5 2 -1e-6;\n3 0.1 "d";'),
+    "after_gap": ("gap, then the longitudinal cut", cav(-0.160165, -35) + '\n30 -3 0 300 1e-4;\n3 0.1 "d";'),
+}

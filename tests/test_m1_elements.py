@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, QUAD, RFFREQ, RFPHASE, ROTATION, SCALE,
-                      SLIT, SPACECHARGE_DRIFT, SPACECHARGE_QUAD, uses_sc)
+                      SELECT2D, SLIT, SPACECHARGE_DRIFT, SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
 from xtravel.fortran import travel_executable
@@ -57,7 +57,7 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
             for k, v in group.items() for b in ("dtl", "handpicked", "boundary")
             if not (uses_sc(v[1]) and b == "boundary")]   # NaN under SC crashes TRAVEL (Q16)
          + [("6a", k, v[1], b) for k, v in RFFREQ.items() for b in ("dtl", "handpicked")]
-         + [(t, k, v[1], b) for t, group in (("6b", SCALE), ("6c", SLIT))
+         + [(t, k, v[1], b) for t, group in (("6b", SCALE), ("6c", SLIT), ("6d", SELECT2D))
             for k, v in group.items() for b in ("dtl", "handpicked", "boundary")])
 
 
@@ -88,7 +88,7 @@ def test_flag_dead_rules():
 
 @needs_travel
 @pytest.mark.parametrize("body,match", [
-    ('6 1 2 3 4 5 6 7 8 9 10 11 "slit";', "card type 6"),
+    ('6 1 2 3 4 5 6 7 8 9 10 11 "slit";', "random addition"),
     ('5 0.045 313.752 100 1 4 0 0 "quad with entry fringe";', "fringe"),
     ('5 0.045 313.752 100 0 0 1 4 "quad with exit fringe";', "fringe"),
     ('15 0.25 0 0 0 0 0 1;', "from file"),
