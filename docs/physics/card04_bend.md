@@ -89,3 +89,23 @@ Every expression keeps Fortran's order; libm `sin`, `cos`, `tan`, `atan`, `asin`
 Validation: M1 1i (32 cases, 0 ULP: horizontal and vertical L4T bends with and without SEC,
 curved faces, B = 0, a 110 deg bend with losses, space charge inside the bend, shifts, NS = 0) and
 all ten transfer-line decks of the LINAC4 repository (`validation/m3_transfer_line/report.md`).
+
+## Native xsuite equivalent
+
+*Summary and status of all elements: `../element_map.md`.*
+
+* Body (card 4, N = 0, BDB = 0): `xt.Bend(model="bend-kick-bend")` (exact in the bending plane, drift
+  vertically for k1 = 0) with h = k0 = 1/rho = B c q0 / P0 at the local P0 (N2: the field is fixed,
+  k0 must follow P0 along an accelerating line). TRAVEL loses particles with |SINT2| >= 1: add an
+  aperture after the bend if that matters.
+* Field index N, BDB (matrix branch, Q22): k1 = -N h^2 in `xt.Bend` (and k2 for BDB); compare with
+  the fixed TRAVEL (F6).
+* Edges (card 4 words 6-13, with card 17): `edge_entry_model="full"`, `edge_entry_angle` = face
+  angle, `edge_entry_hgap` = half gap, `edge_entry_fint` = LAY1 (same for the exit). xtrack has no
+  pole-face curvature (1/R) term and its second-order terms are not TRANSPORT's: N6, add the
+  curvature term to the edge. Do not copy Q21 (no edge without card 17).
+* Card 17: no flag in xsuite; use the full models.
+* Shift (card 7): `xt.XYShift(dx=-dx, dy=-dy)` and `xt.ZetaShift` for the phase
+  (dzeta = beta0 c dphi/(2 pi f)); angle and dp offsets need `xt.FirstOrderTaylorMap` (constant term,
+  equal to TRAVEL's to first order in delta) or a new shift element (N7).
+* RMSOut rows inside the bend (Q23) are diagnostics: monitors.

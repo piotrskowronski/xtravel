@@ -2,6 +2,22 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - M4.3 quadrupole swap; element map restructured
+
+Done: D26. `xtravel.native.GradientQuadrupole` (collective; xt.Quadrupole with k1 from the gradient and
+the actual P0) and `swap_line(..., quad=<model>)`. `tools/m4_quad.py` -> `validation/m4_3_quadrupole/`
+(single quadrupoles with the analytic trapezoid-vs-integral phase check, chained linac, TL). Two tests
+added to `tests/test_native.py` (7 in total). `element_map.md` rewritten: one section per element with
+sub-sections (TRAVEL, xtravel, xsuite counterpart, model differences, LINAC4 effect, native xsuite
+equivalent, physics file), a summary of the xtrack/xfields changes needed (N1-N8), and Part 2 for
+the elements not ported; every `docs/physics` file has a "Native xsuite equivalent" section.
+
+Results: mat-kick-mat = TRAVEL to <= 7e-6 on moments (no losses differ); exact 1e-4 to 7e-4, 16
+particles lost differently (MEBT).
+
+State: M4.1-M4.3 done. Next step: M4.4, the cavity: `xt.Cavity` + `ReferenceEnergyIncrease` (and
+`RFMultipole` for the transverse terms) with lags and dp0c from the synchronous particle.
+
 ## 2026-12-22 - M4.2 drift swap; element map
 
 Done: D25. Frame converters `ToNativeTrv` / `ToTravelTrv` (C, `to_native_trv.h`, `to_travel_trv.h`;

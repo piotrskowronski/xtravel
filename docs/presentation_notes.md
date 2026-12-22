@@ -316,3 +316,24 @@ and the transfer line (nominal 2019). One change at a time against the bit-exact
 * **Methodology:** compare moments, not particles: per-particle differences grow to several beam rms
   through the linac (space charge mixes the beam) while the moments stay at 1e-3.
 
+## Quadrupole: TRAVEL against xt.Quadrupole (M4.3)
+
+*Details: `validation/m4_3_quadrupole/report.md` (regenerate with `tools/m4_quad.py`); swap:
+`xtravel.native.GradientQuadrupole` (D26); section "Card 5" of `element_map.md`.*
+
+* **Strength convention is the first thing to get right in a linac.** TRAVEL fixes the gradient
+  [T/m]; xtrack's k1 is normalised to the reference momentum, which changes at every RF gap. The
+  swap sets k1 = G c q0 / P0 from the actual P0 at each quadrupole. A native linac model needs the
+  same (proposal N2 for xtrack: gradient-defined strengths using the local p0c).
+* **xsuite's `mat-kick-mat` (the `adaptive` choice) is TRAVEL's matrix.** Transverse coordinates agree
+  to rounding after a quadrupole. The time of flight differs: TRAVEL averages the speeds at the two
+  ends of each half quadrupole (a trapezoid for the path), xtrack integrates the path along the
+  trajectory; the measured difference equals the analytic one to 3e-15 rad. Through the linac:
+  moments <= 7e-6, nobody lost differently; transfer line: a systematic 2.9e-4 deg phase shift.
+* **Exact kinematics (`mat-kick-mat-exact`)**: 1e-4 to 7e-4 on the moments and 16 particles lost
+  differently, again from the MEBT (angles grow to ~50 mrad inside its strong quadrupoles at 3 MeV).
+  Smaller than the exact drift (0.1-0.3 %) because the linac has 12 m of quadrupoles and 58 m of drifts.
+* **So far (M4.1-M4.3): xsuite's default drift and quadrupole reproduce TRAVEL to <= 1e-5**; the only
+  visible differences come from exact kinematics in the MEBT and from the input mass. The cavity and
+  space charge (M4.4, M4.5) are where the models really differ (`element_map.md`, N1-N5).
+

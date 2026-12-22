@@ -105,3 +105,22 @@ Mutations caught: XC summed with `np.sum` (up to 6.5e6 ULP over the DTL cells), 
 CLIGHT2 in SCHEFF (up to 30 720 ULP). Found during the port: RFPHASE applied once per element
 instead of after each section's SC kick leaves every particle at 0 ULP but RFPHI wrong at the SC
 snapshots; only the scalar check caught it.
+
+## Native xsuite equivalent
+
+*Summary and status of all elements: `../element_map.md`.*
+
+xfields `SpaceCharge3D` (3D FFT PIC) is the native counterpart; `SpaceChargeBiGaussian` (frozen
+Gaussian) gives a quick estimate. For an equivalent model:
+
+* **N4:** `SpaceCharge3D` fixes beta0 and gamma0 (the Lorentz scaling of the bunch length) and its
+  grid when it is built; in a linac both must follow the beam: read beta0 / gamma0 from the particles
+  at each kick, and adapt the grid to the beam size as TRAVEL's `CHECKMESH` does (rebuild when the
+  95.4 % radius or phase extent changes by more than 5 %, or P0 changes).
+* Placement: one kick of length D2 = FLL/NS at the middle of each section of drifts and quadrupoles
+  (TRAVEL's half step - kick - half step), i.e. uniform slicing with NS slices.
+* Elliptical beams: TRAVEL scales x, y to a round beam (EPSQ); a 3D solver needs no scaling.
+* Adjacent bunches (card 24 words 6, 8): periodic boundary in z or image bunches in the 3D solver.
+* **N5 (optional):** an r-z rings-of-charge solver in xfields for round bunched beams, faster than 3D
+  FFT and like-for-like with TRAVEL.
+* Coulomb-law model (X1): not planned.

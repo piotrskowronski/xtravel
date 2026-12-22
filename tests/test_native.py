@@ -107,3 +107,46 @@ def test_swap_line_structure(tmp_path):
         assert any(isinstance(e, QuadrupoleTrv) for e in els(s))
     with pytest.raises(ValueError):
         swap_line(line, drift="bogus")
+
+
+def test_one_quad_mat_kick_mat():
+    """mat-kick-mat = TRAVEL's matrix in x, x', y, y'; the phase differs by the analytic amount
+    (TRAVEL's trapezoid for the time of flight against xtrack's path integral)."""
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    from m4_quad import analytic_dphi
+    from xtravel.native import GradientQuadrupole
+    beam = _beam()
+    w = twopifreq_from_freq(beam.freq)
+    L, B, a = 0.045, 0.6, 0.012          # 50 T/m
+    trv = beam_from_particles(_track(beam, [QuadrupoleTrv(length=L, bstrength=B, raper=a, ns=1,
+                                                          twopifreq=w)]), beam).cord
+    nat = beam_from_particles(_track(beam, [ToNativeTrv(twopifreq=w),
+                                            GradientQuadrupole(L / 2, B / a, "mat-kick-mat"),
+                                            GradientQuadrupole(L / 2, B / a, "mat-kick-mat"),
+                                            ToTravelTrv(twopifreq=w)]), beam).cord
+    al = beam.cord[:, 6] == 0
+    for j in range(4):
+        np.testing.assert_allclose(nat[al, j], trv[al, j], rtol=0, atol=1e-13 * trv[al, j].std())
+    an = analytic_dphi(beam.cord[al], beam.p0, w, L, B / a)
+    assert np.abs(an).max() > 1e-9
+    np.testing.assert_allclose(nat[al, 4] - trv[al, 4], an, rtol=0, atol=1e-13)
+
+
+def test_swap_line_quad(tmp_path):
+    deck = write_deck(tmp_path / "d.txt", '23 2;\n3 0.2 "d1";\n5 0.1 0.5 0.01 0 0 0 0 "q";\n3 0.2 "d3";')
+    line, _ = line_from_deck(read_deck(deck), _beam(200))
+    els = lambda ln: [ln.element_dict[n] for n in ln.element_names]
+    s = swap_line(line, quad="mat-kick-mat")
+    types = [type(e).__name__ for e in els(s)]
+    assert "QuadrupoleTrv" not in types and types.count("GradientQuadrupole") == 1
+    assert types.count("DriftTrv") == 2 and types.count("ToNativeTrv") == 1
+    q = next(e for e in els(s) if type(e).__name__ == "GradientQuadrupole")
+    orig = next(e for e in els(line) if isinstance(e, QuadrupoleTrv))
+    assert q.length == orig.length and q.gradient == orig.bstrength / orig.raper
+    both = swap_line(line, drift="expanded", quad="mat-kick-mat")   # AvgOutTrv after every card
+    t2 = [type(e).__name__ for e in els(both)]
+    assert t2.count("ToNativeTrv") == t2.count("ToTravelTrv") == 3
+    assert t2.count("Drift") == 2 and t2.count("GradientQuadrupole") == 1
+    with pytest.raises(ValueError):
+        swap_line(line, quad="bogus")

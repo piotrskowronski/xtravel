@@ -41,3 +41,11 @@ M1 1h (`tests/m1_cases.py` ROTATION, `tools/m1_elements.py 1h`): 90 deg, a gener
 kept slits through a rotation (losses after it carry the NELM of the following drift), a one-shot
 aperture used up by the rotation (Q13), and space charge around a rotation; 0 ULP on the dtl,
 handpicked and boundary beams (the SC case without the boundary beam: Q16). LINAC4 MEBT (D22): 0 ULP.
+
+## Native xsuite equivalent
+
+*Summary and status of all elements: `../element_map.md`.*
+
+Already native: `xt.Rotation(rot_s_rad=angle)` is used in the `*Trv` lines (D22), 0 ULP against
+TRAVEL on Linux. In a fully native line it is used as is (it rotates x, y, px, py, which in the native
+frame equals rotating x' and y').

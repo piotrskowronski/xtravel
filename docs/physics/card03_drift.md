@@ -51,3 +51,21 @@ of scope (X2).
 * Discrimination: on the DTL beam, replacing the two half steps of a 0.5 m drift by one step
   `x + L x'` changes x of 5.1 % of the particles, by up to 16 ULP. The 0-ULP result therefore
   checks the operation order, not only the formula.
+
+## Native xsuite equivalent
+
+*Summary and status of all elements: `../element_map.md`.*
+
+`xt.Drift(model="expanded")` is equivalent to TRAVEL's drift and needs no change (measured in M4.2,
+`validation/m4_2_drift/`):
+
+* position: x += L px/(1+delta) = L x' with x' = P_x/P (D12), identical to TRAVEL;
+* time of flight: path factor 1 + (x'^2 + y'^2)/2 against TRAVEL's sqrt(1 + tan^2 x' + tan^2 y');
+  the difference, (x'^4 + y'^4)/3 - (x'^2 + y'^2)^2/8 + ..., is 4th order (<= 5e-6 on LINAC4
+  moments);
+* `xt.Drift(model="exact")` adds the 3rd-order term L x' (x'^2 + y'^2)/2 that TRAVEL lacks; it is the
+  better physics at 3 MeV and changes the MEBT results by 0.1-0.3 %.
+
+Coordinates: a TRAVEL beam enters native elements through `ToNativeTrv` (px = x'(1+delta),
+zeta = -beta0 c phi/(2 pi f)); for a fully native line, convert once at the start
+(`coords.particles_from_beam(frame="native")`).

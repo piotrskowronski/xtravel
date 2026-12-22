@@ -59,3 +59,14 @@ and `aperture_beam`: particles on each boundary and 1 ULP either side, with x' =
 the circle, `x*x == r^2` holds bit-exactly for the on-boundary particle, so the test separates
 `>` from `>=`. Criterion: 0 ULP for survivors, identical loss set and CORD(7), and lost
 particles' rows bit-identical.
+
+## Native xsuite equivalent
+
+*Summary and status of all elements: `../element_map.md`.*
+
+`xt.LimitEllipse` (circle, ellipse), `xt.LimitRect`, `xt.LimitRectEllipse` placed at the entry and
+the exit of each element the aperture covers (TRAVEL tests nowhere else; one-shot apertures `13 1`
+cover the next physical element only, D17). Nothing to add to xtrack. Differences: particles exactly
+on the boundary (strict or non-strict inequality), state codes, and xtrack's optional loss
+refinement (switch it off to keep TRAVEL's loss positions). Aperture from file (card 15 word 8):
+`xt.LimitPolygon` per element.

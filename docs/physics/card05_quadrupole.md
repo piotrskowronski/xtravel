@@ -58,3 +58,28 @@ BETAP is computed once per particle: CORD(6) and CORD(9) do not change in QUADR.
   (-53.1 T/m) in x, Taylor branch (1e-4 T/m), `K2 == 0` (zero field, and the neutral particle),
   opposite charge (focusing and defocusing planes swap), NS = 1, 2, 4, and a 3-quadrupole
   cell with drifts.
+
+## Native xsuite equivalent
+
+*Summary and status of all elements: `../element_map.md`.*
+
+* Per element, `xt.Quadrupole(model="mat-kick-mat")` (what `adaptive` selects for a pure quadrupole)
+  applies TRAVEL's thick matrix: x, x', y, y' agree to rounding (M4.3). The time of flight differs:
+  TRAVEL uses dt = h / ((vz1 + vz2)/2) (speeds at the two ends of each half section, a trapezoid
+  for the path), xtrack integrates the path h + (1/2) integral of (x'^2 + y'^2) along the
+  trajectory; the difference is second order in the angles times (K h)^2 (checked analytically,
+  `tools/m4_quad.py`).
+* Strength: TRAVEL fixes the gradient G = BSTRENGTH / PAPER [T/m]; xtrack's k1 is normalised to the
+  reference momentum, k1 = G c q0 / P0 [1/m^2] with P0 in eV/c (c 1e-9 with P0 in GeV/c). In an
+  accelerating line P0 changes at every gap, so k1 must be set per quadrupole from P0 at its position.
+  Today: compute it from a reference run, or use `xtravel.native.GradientQuadrupole` (a collective
+  wrapper that sets k1 from the particles' P0, D26). Proposed for xtrack (N2 in the element map): an
+  option to give the gradient and let the kernel use the local p0c.
+* Each particle sees K^2 = k1 chi/(1+delta), equal to TRAVEL's CAYSQ = G c q / P for particles of the
+  reference mass; multi-mass beams (LINAC3) need a check of xtrack's chi convention.
+* Exact kinematics: `mat-kick-mat-exact` (agrees with `drift-kick-drift-exact`, 200 kicks): 3rd order
+  in the angles, large in the MEBT (4.6e-3 of the rms in y after one quadrupole at 3 MeV).
+* Measured on LINAC4 (M4.3, `validation/m4_3_quadrupole/`): `mat-kick-mat` moves the moments by
+  <= 7e-6 and loses nobody differently; `mat-kick-mat-exact` changes them by 1e-4 to 7e-4 and 16
+  particles are lost differently, all from the MEBT.
+* Fringe fields (X2): `edge_entry_qint1/2` (hard-edge fringe) if ever needed.

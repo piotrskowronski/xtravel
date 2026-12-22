@@ -84,3 +84,29 @@ touches only `TrvState.rfphi`. Tested at 0 ULP (M1 1e, decks `coupler` and `outp
 
 Cards 36-39 (beam output in XLS, DAT, DST, TXT format) only write files (`XLSWRITE`, `DATWRITE`,
 `DSTWRITE`, `TXTWRITE` read CORD and P0, change nothing) and are translated to nothing.
+
+## Native xsuite equivalent
+
+*Summary and status of all elements: `../element_map.md`.*
+
+`xt.Cavity` + `xt.ReferenceEnergyIncrease` reproduce only the longitudinal part of TRAVEL's gap.
+For an equivalent native model, xtrack needs:
+
+* **N1, a thin RF gap element** with, per particle:
+  * energy gain q V T cos(phi) I0(K r) with K = 2 pi f/(beta gamma c) (TRAVEL: `DW = Q GVOLT COS(ALPHA)
+    XI0`, `XI0` the series of I0, `CAY2 = (HARM 2 pi / (beta0 lambda))^2` from the reference);
+  * radial kick from the I1 term evaluated at the mid-gap velocity (TRAVEL: `DEL = -CON SIN(ALPHA)
+    XI1OKR (1 - BETAV BETA0)/BETAV`, `CON = 2 pi E0T Q/M1`, `XI1OKR` the series of I1(Kr)/(Kr));
+  * x', y' rescaled by the momentum change (automatic in xtrack once px is updated and p0c follows);
+  * the particle stopped if its energy becomes negative.
+  `xt.RFMultipole` (Panofsky-Wenzel consistent RF kicks) can approximate the transverse part for
+  small r; it should be compared with TRAVEL in M4.4.
+* **N3, the reference through the gap**: TRAVEL updates P0 from the synchronous particle (energy
+  gain q V cos(phi_s)) and advances the RF phase RFPHI along the line, correcting it at each gap with
+  the beam's mean kinetic energy WC (card 21). xtrack's zeta already measures the delay relative to a
+  reference moving at beta0 c, so a gap's `lag` is the phase seen by the reference particle. Native
+  route: run the synchronous particle once (TRAVEL's formulas, or one reference particle tracked by
+  xtrack) and set every gap's `lag` and every `ReferenceEnergyIncrease` dp0c from it; card 16 adds
+  its value to the following lags. This equals TRAVEL when WC equals the synchronous energy; TRAVEL's
+  beam-following reference itself would need a collective element (not standard xsuite physics).
+* Constants: xsuite's (CODATA 2018), with the correct H- mass (M4.1).
