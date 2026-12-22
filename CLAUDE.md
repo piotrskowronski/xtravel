@@ -25,7 +25,10 @@ native xsuite elements and report to the xsuite and TRAVEL developers.
 - Plain ASCII only in Markdown files and in source code, comments included (write ^2, x', deg, mu;
   checked by `tests/test_ascii.py`).
 - Licence is Apache-2.0 (D11). Use only the author name "Piotr Skowronski", no email.
-- Parked question for the user: LINAC3 IH tanks and the ITL input beam. Ask only when M3 reaches LINAC3.
+- LINAC3 IH tanks and ITL input beam: asked by the user to the expert (2026-12-22); reply expected in
+  January 2027. Do not start LINAC3 ITM until it arrives.
+- TRAVEL fixes: present the quirks first; open a TRAVEL fork and merge requests only if the TRAVEL
+  code owners say they want them. Until then do not push anything to TRAVEL repositories.
 
 ## End of a session
 Add a journal entry ("done / state / next step"), commit, push.

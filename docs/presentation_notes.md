@@ -228,9 +228,12 @@ every SC kick (53 snapshots).
   - Q21: without card 17 a bend's fringe field does nothing: BENDFRINGE computes the first-order
     edge kick into a local array and never stores it. Every LINAC4 deck sets `17 1` around each
     bend, perhaps because of this; a user who leaves it out silently loses the edge focusing.
-  - Q22: the bend's matrix branch (gradient or second derivative) uses a matrix whose setup call is
-    commented out: results depend on the compiler's treatment of uninitialised variables. Not used
-    by any LINAC4 deck; xtravel refuses it.
+  - Q22: the bend's matrix branch (gradient or second derivative) reads the horizontal matrix RH
+    and KHL, but the one call that sets them (`CALL FOCUS`) is commented out while the code using
+    them is not. Fortran leaves never-set local variables undefined, so the numbers are whatever the
+    build leaves in memory: 0 with gfortran `-finit-local-zero` (our build), stack leftovers without
+    it, anything with other compilers. Even with 0 the physics is wrong (no horizontal focusing
+    matrix). Not used by any LINAC4 deck; xtravel refuses it.
   - Q23: the two RMSOut rows printed inside every bend (an `!ELEONORA` diagnostic) subtract the
     centroids of the previous card: rms sizes off by about 1e-5 there. Tracking is unaffected; the
     harness reproduces the rows exactly once modelled. The 2012 Windows outputs in the repository

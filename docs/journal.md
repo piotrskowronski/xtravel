@@ -23,7 +23,9 @@ Done:
 
 State: M3 LINAC4 complete (MEBT, DTL, CCDTL, PIMS, transfer line), all tests pass.
 
-Next: LINAC3 ITM (card 7 now ported; parked IH tanks / ITL beam questions for the user), then M4.
+Next: M4 (native xsuite elements against the `*Trv` ones). LINAC3 ITM waits for the expert's reply
+on the IH tanks (expected January 2027). TRAVEL fixes: presentation first; a fork and merge requests
+only if the TRAVEL code owners want them.
 
 ## 2026-12-22 - M3: LINAC4 MEBT bit-identical; Windows/Linux difference explained
 
