@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 29, 30, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 29, 30, 82, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -287,6 +287,10 @@ def card_data(card: Card) -> np.ndarray:
             d[7] = int(w(8))
     elif t in (16, 20):                           # RF phase coupler / beam rotation [deg -> rad]
         d[1] = w(2) * DEGREE
+    elif t == 82:                                 # filter: plane, min, max, continuous flag
+        d[1], d[2], d[3] = nint(w(2)), w(3), w(4)
+        if nw >= 4:                               # (sic) NWORD >= 4: WORK(5), 0 if not given
+            d[4] = w(5)
     elif t == 29:                                 # linac flag: ANINT(WORK(2)) (only == 0 matters)
         d[1] = float(nint(w(2)))
     elif t == 17:                                 # second order flag: NINT(WORK(2))

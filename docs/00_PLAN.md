@@ -196,7 +196,7 @@ counterpart, the model differences and the expected or measured LINAC4 effect: `
 | constants -> CODATA | `Q0` and masses (~ 1e-6 relative). **Done 2026-12-22** (D24, `validation/m4_1_constants/`): code constants <= 2e-8 on moments; mass of the input beams is the real effect |
 | `DriftTrv` -> `xt.Drift` (expanded and exact) | TRAVEL's `x += L*x'` and `tan()`-based time of flight versus canonical drift. **Done 2026-12-22** (D25, `validation/m4_2_drift/`): expanded = TRAVEL to <= 5e-6; exact: 0.1-0.3 % from the MEBT |
 | `QuadrupoleTrv` -> `xt.Quadrupole` | hard-edge linear matrix with phase from the mean v_z, versus xtrack's integrator. **Done 2026-12-22** (D26, `validation/m4_3_quadrupole/`): mat-kick-mat = TRAVEL to <= 7e-6; exact: 1e-4 to 7e-4 from the MEBT |
-| `CavityTrv` -> **native RF gap** (redefined 2026-12-22, D27) | `xt.Cavity` gives a longitudinal kick only: no radial `XI0` dependence and no RF focusing `DEL`; `xt.RFMultipole` cannot give the axially symmetric RF focusing (normal/skew multipoles have opposite signs in x and y). A swap to `xt.Cavity` would only measure known missing physics, so instead: (1) quantify the missing terms with switches in `CavityTrv` (radial dependence, RF focusing off); (2) proposal `docs/proposals/rf_gap.md` for an opt-in native RF gap (N1) and a reference following the synchronous particle (N3), in xsuite's conventions; (3) prototype in xtravel, validate against `CavityTrv` (single gap, then LINAC4 with native drift and quadrupole); (4) move to the xtrack fork as a PR when the user decides. New element `RFGap` bootstrapped from `xt.Cavity` (D28): **bootstrap done 2026-12-22** (bit-identical to `xt.Cavity`). |
+| `CavityTrv` -> **native RF gap** (redefined 2026-12-22, D27) | `xt.Cavity` gives a longitudinal kick only: no radial `XI0` dependence and no RF focusing `DEL`; `xt.RFMultipole` cannot give the axially symmetric RF focusing (normal/skew multipoles have opposite signs in x and y). A swap to `xt.Cavity` would only measure known missing physics, so instead: (1) quantify the missing terms with switches in `CavityTrv` (radial dependence, RF focusing off); (2) proposal `docs/proposals/rf_gap.md` for an opt-in native RF gap (N1) and a reference following the synchronous particle (N3), in xsuite's conventions; (3) prototype in xtravel, validate against `CavityTrv` (single gap, then LINAC4 with native drift and quadrupole); (4) move to the xtrack fork as a PR when the user decides. New element `RFGap` bootstrapped from `xt.Cavity` (D28): **bootstrap done 2026-12-22** (bit-identical to `xt.Cavity`); **stage 2 done 2026-12-22**: gap physics (radial_model 1, transit-time factor, update_p0c), `native.NativeGap` swap (D30); LINAC4 MEBT -> PIMS with every gap swapped: within 0.2 % in rms sizes and emittances, `xt.Cavity` physics loses 3600 more particles (`validation/m4_4_gap/report.md`). Next: combined swap with native drift and quadrupole; N3 (reference phase). |
 | `SpaceChargeSchefTrv` -> xfields `SpaceCharge3D` (FFT PIC) / `SpaceChargeBiGaussian` | r-z rings versus 3D PIC. `SpaceCharge3D` fixes the Lorentz scaling `gamma0` when built, which matters in an accelerating linac. Mesh and slicing sensitivity. As for the cavity, missing linac physics (N4, N5) is added to xfields opt-in rather than only measured. |
 
 * For each swap: single-element numbers, M2 and M3 numbers, a first-order analytic estimate of
@@ -267,7 +267,7 @@ injected random numbers):
 | 99 | multiply the card 22 voltages by a factor | port | single-element |
 | 32-34, 36-39, 70 | outputs, acceptance | done (M1) | - |
 | 35, 72, 81, 83, 84, 86, 91, 97, 98 | single-particle output, envelopes, field output, spectrum, ND emittance, wanted-emittance level, R-matrix display, SEM-grid simulation, phase folding in the averages output | Python (reporting only) | compared with TRAVEL's files |
-| 88 | sigma-matrix entry (`SMATRIX`, read by nothing) | **not needed** | - |
+| 88 | sigma-matrix entry (`SMATRIX`); read by card 28 type 2 (corrected 2026-12-22: not 'read by nothing') | **port** (with 28) | - |
 | 89 | commented out in TRAVEL | **not needed** | - |
 | text beam input | TRAVEL's formatted `.DAT` (`DATREAD`, `Output_mod.f90:419`) with a charge and mass per particle | port, in `xtravel.io` | EOS 3 |
 
@@ -294,6 +294,12 @@ with our `d501fb6` build, reported in the presentation notes.
 (1, 9, 10, 12, 14, 18, 25 and quadrupole fringes, 26, 27, 31, 60-69, 85, 87, 90/95, 96, 99,
 Coulomb SC); (4) the reporting cards in Python. M4's native swaps are extended to each new card
 (element map, D27).
+
+**Status (2026-12-22):** done, each 0 ULP against TRAVEL in the M1 harness: text beam IO
+(`io.read_txt`, `write_txt`), card 2 (6a), 8 (6b), 6 without random addition (6c), 30 (6d), 29 (6e),
+82 incl. the continuous filter (6f); RDNEW's word-count check for every card. Next: 28 (SELTWISS,
+with Q25; needs DTRM/MIGS), 19 (solenoid), then Linac2 end to end (copy the EOS decks to
+`reference/decks/` first).
 
 ## 6. Risks
 

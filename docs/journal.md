@@ -2,6 +2,41 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-22 - RFGap gap physics and LINAC4 swap (M4.4); M6 cards 2, 6, 8, 29, 30, 82 (status)
+
+Done:
+* **RFGap stage 2** (`rf_gap.py`, `elements_src/rf_gap.h`): opt-in `radial_model = 1` (energy gain
+  q V T I0(Kr) sin(psi), K with gamma; RF kick from I1(Kr)/(Kr) at the mid-gap velocity),
+  `transit_time_factor`, `update_p0c` (reference follows the synchronous particle), loss codes -60
+  (stopped in the gap) and -61 (invalid). radial_model 0 without update stays bit-identical to
+  `xt.Cavity`. NumPy reference model `xtravel/rf_gap_reference.py`; `tests/test_rf_gap.py` 22 tests.
+* **LINAC4 swap** (`native.NativeGap`, D30; `tools/m4_gap.py`, `validation/m4_4_gap/report.md`):
+  MEBT -> PIMS with space charge, all 261 gaps swapped: `RFGap` within 0.2 % in rms sizes and
+  emittances, +0.27 keV, 14 particles lost differently; `xt.Cavity` physics: 3600 more lost, y
+  emittance x4.7. Single gap: the whole difference is Q24 (K with gamma). Bug found by the first run:
+  TRAVEL's voltage carries the signed charge, xtrack uses abs(q0): voltage = sign(CHARGE) VOLT.
+* **M6:** text beam IO (`io.read_txt`, `write_txt`); cards 2 (`RFFrequencyTrv`), 6 (`SlitTrv`, no
+  random addition), 8 (`ScaleTrv`), 29 (HE1 in the builder), 30 (`Select2DTrv`), 82 (`FilterTrv`,
+  also continuous): M1 groups 6a-6f, 95 cases, all 0 ULP. RDNEW's word-count rule
+  (`deck.check_length`); all 189 known decks still read.
+* Quirks Q25 (card 28 phase average over the dead flag), Q26 (card 29 vs drifts), Q27 (card 82
+  units, plane check). Docs: element map (cards 2, 6, 8, 22, 28/30, 29, 82), physics files
+  `card02_rf_frequency.md`, `card06_08_30_beam_cuts.md`, `card21_22_cavity.md`; plan; D30;
+  presentation notes.
+
+State: M4.4 stage 2 done (gap alone). M6 step 1: 2, 6, 8, 29, 30, 82 and text input done; 28 and 19
+open. All tests pass (one file at a time). Everything committed and pushed.
+
+Next step (in this order):
+1. M6: card 28 (SELTWISS: port DTRM and MIGS in TRAVEL's operation order; reproduce Q25), then
+   card 19 (solenoid; read `Solenoid.f90` first), then copy the EOS Linac2 decks to
+   `reference/decks/` and run Linac2 end to end against TRAVEL (EOS lattices 6, 7).
+2. M4.4: combined swap (native drift + quadrupole + `RFGap`) on LINAC4; then N3, the reference
+   phase without TRAVEL's beam-following RFPHI.
+3. Open: units of the IBSimu `pathInput.dat` (dp -1.43, -4.76); layout of `mebt_in.dat`.
+Reminders: `~/cern/travel/docs/travel_fixes.md` is untracked in the user's TRAVEL tree (user to
+commit). LINAC3 IH/ITL waits for the expert (January 2027).
+
 ## 2026-12-22 - EOS HadronLinacs decks; plan M6: port every TRAVEL card (D29)
 
 Done: EOS mounted; 115 TRAVEL decks (88 unique) in `/eos/project/h/hsl/HadronLinacs` (Linac2,

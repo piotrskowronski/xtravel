@@ -89,6 +89,17 @@ Cards 36-39 (beam output in XLS, DAT, DST, TXT format) only write files (`XLSWRI
 
 *Summary and status of all elements: `../element_map.md`.*
 
+**Status (M4.4, 2026-12-22):** N1 is implemented as `RFGap` (D28; prototype in xtravel,
+`beam_elements/rf_gap.py`, `elements_src/rf_gap.h`, `proposals/rf_gap.md`) and swapped for every
+LINAC4 gap (`native.NativeGap`, phase from TRAVEL's synchronous particle, D30):
+`validation/m4_4_gap/report.md`. Measured at the PIMS end (MEBT -> PIMS with space charge): with
+`RFGap` radial_model 1, rms sizes and emittances within 0.2 %, +0.27 keV mean energy, 14 of 89200
+particles lost differently; with `xt.Cavity`'s physics (radial_model 0) 3600 more particles lost and
+the y emittance x4.7. Single gap: `RFGap` = the NumPy model to rounding; the NumPy model with
+TRAVEL's approximations = `CavityTrv` to rounding; K with gamma (Q24) is the whole physics
+difference (5e-4 of the rms energy kick). N3 (the reference phase without TRAVEL's beam-following
+RFPHI) is still open.
+
 `xt.Cavity` + `xt.ReferenceEnergyIncrease` reproduce only the longitudinal part of TRAVEL's gap.
 For an equivalent native model, xtrack needs:
 
@@ -99,8 +110,7 @@ For an equivalent native model, xtrack needs:
     XI1OKR (1 - BETAV BETA0)/BETAV`, `CON = 2 pi E0T Q/M1`, `XI1OKR` the series of I1(Kr)/(Kr));
   * x', y' rescaled by the momentum change (automatic in xtrack once px is updated and p0c follows);
   * the particle stopped if its energy becomes negative.
-  `xt.RFMultipole` (Panofsky-Wenzel consistent RF kicks) can approximate the transverse part for
-  small r; it should be compared with TRAVEL in M4.4.
+  (`xt.RFMultipole` cannot give axially symmetric RF focusing: D28.)
 * **N3, the reference through the gap**: TRAVEL updates P0 from the synchronous particle (energy
   gain q V cos(phi_s)) and advances the RF phase RFPHI along the line, correcting it at each gap with
   the beam's mean kinetic energy WC (card 21). xtrack's zeta already measures the delay relative to a

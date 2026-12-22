@@ -16,7 +16,7 @@ import xtrack as xt
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, DriftTrv,
                             QuadrupoleTrv, RFCouplerTrv, RFFrequencyTrv, RFPhaseTrv, RFSwitchTrv,
-                            RmsRowTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
+                            FilterTrv, RmsRowTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
                             ShiftTrv, SpaceChargeSetupTrv, SpaceChargeTrv, TrvState,
                             he1_from_freq, twopifreq_from_freq)
 from .compare import Snapshot
@@ -26,10 +26,10 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
-PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 29, 30, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 20, 22, 30}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 29, 30, 82, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 20, 22, 30, 82}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 22, 30}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
+ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 22, 30, 82}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
 
 
 @dataclass
@@ -96,7 +96,15 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     aper = _ApertureState()
     sc_card = False                            # a card 24 with a positive current was seen
     entries = []
-    add = lambda card, els: entries.append(CardEntry(card, els, state))
+    filt = None                                # FILTERFLAG /= 0: (PINDXF, XMINF, XMAXF)
+
+    def add(card, els):
+        # OPTIONS block of an ISPHYSICAL card: with the continuous filter on, FILTER runs first,
+        # before ADJOURNINDX and AVGOUTPUT (AvgOutTrv), with the NELM of this card.
+        if filt is not None and card.ntype in PHYSICAL:
+            k = max(i for i, e in enumerate(els) if isinstance(e, AvgOutTrv))
+            els = els[:k] + [FilterTrv(plane=filt[0], xmin=filt[1], xmax=filt[2], nelm=nelm)] + els[k:]
+        entries.append(CardEntry(card, els, state))
 
     def sections(make, length):
         """NS sections of a drift, quadrupole or bend: two half steps each, with SPACECHARGES(D2)
@@ -242,6 +250,23 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
         elif t == 17:
             sec = data[1] != 0                 # SEC = DATA(I+1) /= 0
             add(card, [])
+        elif t == 82:
+            # RayRun card 82: ADDPHYSICAL('FILTER'). DATA(I+4) == 0: FILTER(PL, XMIN, XMAX) now and
+            # the continuous filter off; /= 0: the filter is stored and applied in the OPTIONS block
+            # of this and of every following ISPHYSICAL card, until a card 82 with 0.
+            pl = int(data[1])
+            if not 1 <= abs(pl) <= 8:
+                raise NotImplementedError(
+                    f"card {card.index}: filter plane {pl}: TRAVEL reads an undefined value (Q27)")
+            x1, x2 = float(data[2]), float(data[3])
+            xmin, xmax = (x1, x2) if x1 <= x2 else (x2, x1)   # 'CARDS HAVE BEEN PERMUTED'
+            aper.end_physical()
+            if data[4] == 0:
+                filt = None
+                add(card, [FilterTrv(plane=pl, xmin=xmin, xmax=xmax, nelm=nelm), AvgOutTrv(state)])
+            else:
+                filt = (pl, xmin, xmax)
+                add(card, [AvgOutTrv(state)])
         elif t == 29:
             # RayRun card 29: HE1 = 0 (DATA(I+1) == 0) or -TWOPI FREQ / CLIGHT. Of the ported
             # elements only the bend body reads HE1 (drifts and quadrupoles use TWOPIFREQ, Q26).

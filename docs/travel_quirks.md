@@ -32,6 +32,8 @@ Fixes actually applied to the TRAVEL source (P. Skowronski's version): `travel_f
 | Q24 | `Cavity.f90:158` | The Bessel argument of the gap uses `CAY2 = (HARM 2 pi / (BETA0 WAVEL))^2`, i.e. K = 2 pi / (beta lambda); the thin-gap (Panofsky) field has K = 2 pi / (beta gamma lambda). | The radial dependence I0(K r) of the energy gain is overestimated: (K r/2)^2 too large by (pi r / lambda)^2, independent of the energy: 1.2e-4 of the gain at r = 3 mm at 352.2 MHz. The I1 focusing term changes by the same small relative amount. | reproduced in `CavityTrv`; the native `RFGap` will use gamma (D28) and the difference is measured |
 | Q25 | `SelTwiss.f90` SELTWISS (card 28) | The phase average is summed as `XAV(5)=XAV(5)+CORD(I,NR)` inside the particle loop, but `I` is the index of the preceding `DO I = 5,6` loop, which has ended with I = 7: the sum is over CORD(7), the dead flag, which is 0 for every alive particle. The energy average XAV(6) is correct. | The N-dimensional selection (card 28 with a longitudinal plane) cuts in phase around 0 instead of around the beam's mean phase: a beam with a phase offset loses the wrong particles. Transverse-only selections are unaffected (no centring) | to be reproduced in the card 28 port (M6); fix suggested below |
 | Q26 | `RayRun.f90` card 29 | Card 29 with 0 sets `HE1 = 0`, commented 'PHASE WON'T BE UPDATED'. But drifts (`Drift.f90`) and the quadrupole body (QUAD) advance the phase with TWOPIFREQ; only the bend body, QUADC, QUADFRINGE and the octupole use HE1. | With card 29 0 the phase still advances in drifts and quadrupoles but not in bends: an inconsistent phase, unlike what the comment says | reproduced (bends built with HE1 = 0; M1 6e); fix suggested below |
+| Q27 | `RdDeck.f90` ESETUP card 82, `Filter.f90` | The comments give the bounds in cm, rad, MeV, MeV/c2, but ESETUP stores the words unconverted, so FILTER compares them with CORD in m and ENERGY, MASSP in GeV. The plane check `(PLANE.GE.1).OR.(PLANE.LE.8)` is always true: plane 0 reads CORD(0,NR) (out of bounds), planes > 8 compare an undefined X. | A deck written after the comments cuts at bounds 100x (x, y) or 1000x (energy) too wide | reproduced (internal units); planes outside 1-8 refused; fix suggested below |
+| Q28 | `BaseMods.f90` SELECT_MOD CLEAR | CLEAR (called by CLEARALL) resets `SMATRIX(1:6)`, but SMATRIX has 21 elements (card 88). | In the DLL (Path Manager runs several decks in one process) a card 28 type 2 can use SMATRIX(7:21) left by an earlier deck; the stand-alone executable starts from zeros | stand-alone behaviour reproduced (zeros at start); fix: `SMATRIX = 0.` |
 
 ## Comparison with the TRAVEL manual
 
@@ -249,6 +251,11 @@ after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **non
   RF) and make every element follow it: use one switch (HE1 = 0 and TWOPIFREQ = 0 in the drift and
   quadrupole phase updates), or remove the card if it is obsolete.
 * Effect: only decks with card 29 0 (none in the LINAC4 and LINAC3 repositories).
+
+**Q27 - card 82 bounds have no unit conversion; the plane check never fails.**
+* Fix: convert in ESETUP as the comments say (cm -> m, MeV -> GeV), or correct the comments and the
+  manual to internal units; `IF ((PLANE.GE.1).AND.(PLANE.LE.8))`.
+* Effect: decks that follow the comments; an invalid plane.
 
 **Q14 - no update of P0 when the beam is fully lost.**
 * Fix: compute NEWP0 even if `NGOOD == 0` (the synchronous particle does not need the beam); with RF

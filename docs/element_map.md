@@ -269,7 +269,8 @@ becomes negative.
 `CavityTrv` (Python: synchronous particle and phase; C: particles), 0 ULP (M1 1d).
 
 ### xsuite counterpart
-`xt.Cavity` + `xt.ReferenceEnergyIncrease`; `xt.RFMultipole` for RF transverse terms.
+`xt.Cavity` + `xt.ReferenceEnergyIncrease` (`xt.RFMultipole` cannot give axially symmetric RF
+focusing, D28); the new `RFGap` (M4.4).
 
 ### Model differences
 `xt.Cavity` gives a longitudinal kick only: no radial dependence of the energy gain, no transverse
@@ -277,19 +278,30 @@ RF focusing, no transit-time factor (it is in the voltage), the reference moment
 where a `ReferenceEnergyIncrease` with a set dp0c is placed.
 
 ### LINAC4 effect
-**Expected: large** (first-order effect, size to be measured, M4.4): RF defocusing enters the
-transverse focusing of every DTL, CCDTL and PIMS period, so without it the beam is no longer
-matched.
+**Expected: large** (RF defocusing in every DTL, CCDTL, PIMS period). **Measured** (M4.4,
+2026-12-22, `validation/m4_4_gap/report.md`; LINAC4 MEBT -> PIMS chained with space charge, every
+gap swapped, the rest `*Trv`):
+* `xt.Cavity` physics (no radial terms; `RFGap` radial_model 0): 3600 more particles lost (8957 of
+  89200 lost differently), y emittance +370 %, x +120 %, mean energy +9 keV at the PIMS end; the
+  three MEBT bunchers alone give sigma_y +85 %. Not usable for a linac.
+* `RFGap` radial_model 1 (Panofsky thin gap, K with gamma, exact Bessel functions): rms sizes
+  and emittances within 0.2 % (largest: erms_phiw -0.22 %, sig_w -0.15 %), mean energy +0.27 keV,
+  14 particles lost differently; per particle 4-6 % of the beam rms (space charge amplifies the
+  gap difference). Single gap: the whole difference is K with gamma (Q24), 5e-4 of the rms energy
+  kick at sigma = 1.5 mm at every energy; the Bessel series truncation matters only at 3 MeV with
+  large beams.
+* Swap mechanics (frame converters around every unchanged `CavityTrv`, variant gap_roundtrip):
+  ULP level, as the 1-ULP study.
 
 ### Native xsuite equivalent
-In progress: `RFGap` (D28, `proposals/rf_gap.md`), a new element bootstrapped from `xt.Cavity`
-(bit-identical with the gap physics off), prototyped in xtravel. Planned content (N1), a thin RF gap
-with: effective voltage V T (or T(beta) from a table),
-frequency, phase; energy gain q V T cos(phi) I0(K r), K = 2 pi f / (beta gamma c); radial kick
-proportional to sin(phi) I1(K r)/(K r) r, evaluated at the mid-gap velocity (TRAVEL's `DEL`, with
-its constants, in the physics file); adiabatic damping of px, py follows from xtrack's normalisation
-once p0c is updated. With N3 (below) for the reference. Until then: `xt.Cavity` + `xt.RFMultipole` (which is
-Panofsky-Wenzel consistent for small r) can be tried, plus a `ReferenceEnergyIncrease` per gap.
+`RFGap` (D28, `proposals/rf_gap.md`; prototype in xtravel): `xt.Cavity`'s fields plus
+`radial_model = 1`, `transit_time_factor`, `update_p0c = 1`. Energy gain q V T I0(K r) sin(psi),
+K = 2 pi f / (beta0 gamma0 c); radial kick q V T k cos(psi) [I1(Kr)/(Kr)] (1 - beta_m beta0)/beta_m x
+at the mid-gap velocity; p0c follows the synchronous particle (q V T sin(phase_ref)); particles
+stopped in the gap are lost (-60). In xtravel, `native.NativeGap` sets the phase from TRAVEL's
+synchronous particle (card 21 RFPHI or DPHI): psi = alpha + pi/2, voltage = sign(CHARGE) VOLT (D30).
+Still to do natively: the reference phase without TRAVEL's beam-following RFPHI (N3, below), and
+the move of `RFGap` to the xtrack fork (user's decision).
 
 ### Physics file
 `physics/card21_22_cavity.md`
@@ -787,16 +799,35 @@ With N8 and N3.
 ### Used in
 LINAC4 MEBT commissioning deck; LINAC3 ITL 29+ deck; EOS LINAC3 MEBT deck (M6, test lattice 5).
 
+### TRAVEL
+`FILTER` (Filter.f90): plane |PL| 1-5 = x, x', y, y', phase, 6 = kinetic energy, 7 = mass,
+8 = charge state; PL >= 0 loses particles outside [min, max], PL < 0 those inside; bounds swapped if
+min > max; values in internal units (m, rad, GeV: Q27). Word 5 /= 0 makes it continuous: applied
+in the OPTIONS block of every following ISPHYSICAL card (before ADJOURNINDX), until a card 82 with
+word 5 = 0 (which filters once and switches it off).
+
+### xtravel
+`FilterTrv` (C kernel, `select_trv.py`); the builder inserts it before `AvgOutTrv` of every physical
+card while the continuous filter is on (M6, 2026-12-22); planes outside 1-8 refused (Q27). M1
+harness group 6f, 20 cases 0 ULP (also continuous through drift, quadrupole, gap, space charge).
+
 ### xsuite counterpart
 None.
 
 ### Native xsuite equivalent
 Python (set `particles.state`), or a small loss element. X6.
 
+### Physics file
+`physics/card06_08_30_beam_cuts.md`
+
 ## Cards 83-89: spectrum, ND emittance, Twiss, wanted emittance, .DAT input, sigma matrix
 
 ### Used in
 No deck.
+
+Card 88 (`SMATRIX(INDEX) = VALUE`, index 1-21) is the input of card 28 type 2 (sigma-matrix
+selection), not an output: ported with card 28 (`lattice.elements_from_deck` keeps SMATRIX).
+`CLEAR` resets only SMATRIX(1:6) (Q28).
 
 ### xsuite counterpart
 `line.twiss` (without space charge), Python.

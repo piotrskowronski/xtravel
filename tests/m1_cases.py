@@ -270,3 +270,19 @@ LINACFLAG = {
     "off_drift_quad": ("29 0 before a drift and a quad: no effect (they use TWOPIFREQ)",
                        '29 0;\n3 0.2 "d0";\n' + quad(313.752)),
 }
+
+
+# M6 6f: filter (card 82): window in one coordinate (internal units: m, rad, GeV), once or continuous.
+FILTER = {
+    "x_once": ("x in [-1 mm, 0.5 mm], once", '82 1 -0.001 0.0005;\n3 0.1 "d";'),
+    "xp_inside": ("plane -2: x' inside [-1, 1] mrad lost", '82 -2 -0.001 0.001;\n3 0.1 "d";'),
+    "phase_swapped": ("phase in [0.3, -0.3] rad (bounds swapped)", '82 5 0.3 -0.3;\n3 0.1 "d";'),
+    "energy": ("kinetic energy window [2.99, 3.01] MeV", '82 6 0.00299 0.00301;\n3 0.1 "d";'),
+    "mass_charge": ("mass window [0.9, 1.0] GeV and charge window [-2, 2]",
+                    '82 7 0.9 1.0;\n82 8 -2 2;\n3 0.1 "d";'),
+    "continuous": ("continuous x filter (word 5 = 1) through a drift, a quad and a gap, then off",
+                   '82 1 -0.0015 0.0015 1;\n3 0.1 "d1";\n' + quad(313.752) + '\n'
+                   + cav(-0.160165, -35) + '\n82 1 -1 1 0;\n3 0.3 "d2";'),
+    "continuous_y_sc": ("continuous y filter with space charge in a drift",
+                        '82 3 -0.0012 0.0012 1;\n' + SC_DTL + '\n23 3;\n3 0.2 "d";'),
+}

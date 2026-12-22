@@ -1,8 +1,9 @@
-# Cards 6, 8, 30 - slit, beam scale, 2D ellipse cut (`SlitTrv`, `ScaleTrv`, `Select2DTrv`)
+# Cards 6, 8, 30, 82 - slit, beam scale, 2D ellipse cut, filter (`SlitTrv`, `ScaleTrv`,
+`Select2DTrv`, `FilterTrv`)
 
 *xsuite counterpart, model differences and the effect of a swap: `../element_map.md`.*
 
-All three are ISPHYSICAL and call ADDPHYSICAL: the OPTIONS block (ADJOURNINDX, AVGOUTPUT,
+All four are ISPHYSICAL and call ADDPHYSICAL: the OPTIONS block (ADJOURNINDX, AVGOUTPUT,
 RMSOUTPUT, aperture reset) follows them, and a particle they kill carries their NELM. Coordinates in
 TRAVEL's frame (D12): 1-6 = x [m], x' [rad], y [m], y' [rad], phase [rad], dp [1].
 
@@ -33,7 +34,19 @@ T = ABS(GAMMA u**2 + 2 ALPHA u v + BETA v**2)
 IF (T > EPSILON) count; IF (PL < 0) KILLPARTICLE
 ```
 
-RDNEW needs at least NBPARAM words (card 6: 5, card 8: 7, card 30: 5); a shorter card is fatal.
+Card 82, `FILTER` (Filter.f90), words: plane, min, max, [continuous flag]; no unit conversion (Q27):
+
+```
+SIGN = 1 (PL >= 0) or -1; PLANE = ABS(PL); swap X1, X2 if X1 > X2
+X = CORD(PLANE) (1-5) | ENERGY (6) | CORD(9) (7) | CORD(8) (8)
+INBIN = -1 if X < XMIN or X > XMAX, else 1;  IF (INBIN * SIGN == -1) KILLPARTICLE
+```
+
+With word 5 /= 0 RayRun stores (PL, XMIN, XMAX) and calls FILTER in the OPTIONS block of every
+ISPHYSICAL card (before ADJOURNINDX, over the INDX of the previous one: a particle lost in the
+current element is killed again with the same NELM, which changes nothing).
+
+RDNEW needs at least NBPARAM words (card 6: 5, card 8: 7, card 30: 5, card 82: 4); a shorter card is fatal.
 xtravel checks the same rule for every card (`deck.check_length`).
 
 ## xtravel
@@ -41,10 +54,12 @@ xtravel checks the same rule for every card (`deck.check_length`).
 * `SlitTrv`, `ScaleTrv`, `Select2DTrv` (C kernels, `bend_trv.py`, `select_trv.py`), the Fortran
   expressions in the same order. `Select2DBlockTrv` computes F0 and E0 for the longitudinal plane as
   sequential sums over INDX divided by NGOOD, then runs the kernel.
+* `FilterTrv` (C kernel, `select_trv.py`): inserted by the builder before `AvgOutTrv` of every
+  physical card while the continuous filter is on.
 * A slit with random addition is refused (needs card 1, gfortran RANDOM_NUMBER).
 
 Validation: M1 harness groups 6b (card 8, 12 cases), 6c (card 6, 21 cases), 6d (card 30, 18
-cases), 0 ULP against TRAVEL, on the DTL, handpicked and boundary beams.
+cases), 6f (card 82, 20 cases), 0 ULP against TRAVEL, on the DTL, handpicked and boundary beams.
 
 ## Native xsuite equivalent
 
@@ -54,5 +69,6 @@ cases), 0 ULP against TRAVEL, on the DTL, handpicked and boundary beams.
 * Scale: no element (`xt.FirstOrderTaylorMap` with a diagonal matrix only to first order in delta,
   since px = x' (1 + delta) in xsuite); a Python call.
 * 2D ellipse cut: a Python call on the particles (the Twiss form is a few lines of NumPy).
+* Filter: a Python call (once), or a small loss element after every element (continuous).
 These are beam manipulations, not beam-line physics: Python calls between line segments are the
 native equivalent.

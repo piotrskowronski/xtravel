@@ -2,7 +2,8 @@
 # This file is part of the Xtravel package.   #
 # Licensed under the Apache License 2.0.      #
 # ########################################### #
-"""TRAVEL card 30 (SELECT 2D): emittance ellipse cut in (x, x'), (y, y') or (phase, energy)."""
+"""TRAVEL card 30 (SELECT 2D): emittance ellipse cut in (x, x'), (y, y') or (phase, energy);
+card 82 (FILTER): window cut in one coordinate, energy, mass or charge."""
 import numpy as np
 import xobjects as xo
 import xtrack as xt
@@ -50,3 +51,11 @@ class Select2DBlockTrv:
             k.f0 = _seqsum(_get(particles, "zeta")[rows]) / n
             k.e0 = _seqsum(energy) / n
         k.track(particles)
+
+
+class FilterTrv(_TrvFlags, xt.BeamElement):
+    """Card 82 kernel (FILTER): plane >= 0 loses particles outside [xmin, xmax], plane < 0 those
+    inside; |plane| 1-5 = x, x', y, y', phase, 6 = kinetic energy [GeV], 7 = mass [GeV],
+    8 = charge state. xmin <= xmax (the builder swaps them as FILTER does)."""
+    _xofields = {'plane': xo.Int64, 'xmin': xo.Float64, 'xmax': xo.Float64, 'nelm': xo.Int64}
+    _extra_c_sources = trv_sources("filter_trv.h")

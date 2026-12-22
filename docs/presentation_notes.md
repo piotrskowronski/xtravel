@@ -160,6 +160,15 @@ every SC kick (53 snapshots).
 * For xsuite: SCHEFF as an `xt.Line` element needs collective elements between half steps; a native
   xfields version (M4) will be compared with the D14 tolerance.
 
+## M6: more cards, bit-exact (2026-12-22)
+
+* Cards 2 (RF frequency), 6 (slit), 8 (scale), 29 (linac flag), 30 (2D ellipse cut), 82 (filter,
+  also the continuous mode that acts after every physical element) and text beam files: 0 ULP against
+  TRAVEL in 95 harness cases.
+* New quirks: Q25 (card 28 centres the phase on the dead flag, a stale loop index), Q26 (card 29
+  stops the phase advance in bends but not in drifts and quadrupoles), Q27 (card 82 boundaries in
+  internal units although the comments say cm and MeV; planes outside 1-8 read an undefined value).
+
 ## TRAVEL manual against the code
 
 *Details: `travel_quirks.md`, "Comparison with the TRAVEL manual".*
@@ -375,3 +384,21 @@ and the transfer line (nominal 2019). One change at a time against the bit-exact
   Questions: how large is the effect in the PSB (low gamma, large beams)? Who signs off a change of
   default physics?
 
+
+### Measured (M4.4, 2026-12-22, `validation/m4_4_gap/report.md`)
+
+* **One gap (3, 50, 160 MeV; sigma 1.5 and 3 mm; 1 MV):** `RFGap` equals an independent NumPy model
+  to rounding; the same model with TRAVEL's two approximations equals TRAVEL's `CAVITY` to rounding.
+  So the physics difference is fully explained: K with gamma (Q24) is 5e-4 of the rms energy kick at
+  1.5 mm, 2e-3 at 3 mm, at every energy; the truncated Bessel series matters only at 3 MeV with large
+  beams (2e-5 of the rms x' kick at 3 mm). `xt.Cavity` misses the whole RF (de)focusing (x' column:
+  100 % of the kick).
+* **LINAC4 MEBT -> DTL -> CCDTL -> PIMS with space charge, every gap swapped (261 gaps):**
+  * `RFGap` (gap physics on): rms sizes and emittances within 0.2 %, mean energy +0.27 keV out of
+    160 MeV, 14 of 89200 particles lost differently.
+  * `xt.Cavity` physics: 3600 more particles lost, y emittance x4.7, x emittance x2.2, +9 keV; the
+    three MEBT bunchers (0.3 MV in total) already give sigma_y +85 %. **A linac cannot be modelled
+    with `xt.Cavity`**: this is the case for `RFGap` in xtrack.
+* **Pitfall found on the way:** TRAVEL multiplies the gap voltage by the signed charge state (H- decks
+  have negative voltages), xtrack by abs(q0) charge_ratio; a direct copy of the voltage loses the
+  whole H- beam in the DTL. The swap uses sign(CHARGE) VOLT (D30).
