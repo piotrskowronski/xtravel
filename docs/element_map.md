@@ -519,6 +519,16 @@ their position).
 ### Used in
 LINAC3 ITL spectrometer; EOS LINAC3 ITL and LEBT decks (M6, test lattices 2, 3).
 
+### TRAVEL
+`SLIT` (Slit.f90): a particle is lost if (c1/h1)^2 + (c2/h2)^2 > 1, with c1, c2 two of x, x', y, y',
+phase, dp (codes 1-6; a code 0 or a half opening 0 drops the term). With the optional words 6-12
+the particles outside get a random addition (RANDADD, as card 1) instead of being lost. Card 6 needs
+5 words (RDNEW).
+
+### xtravel
+`SlitTrv` (M6, 2026-12-22), without random addition (refused until card 1 is ported); M1 harness
+group 6c, 21 cases 0 ULP (half the beam cut in x, ellipses, phase-dp, no-cut cases).
+
 ### xsuite counterpart
 `xt.LimitRect` (one coordinate limited); for x' or dp, `xt.LongitudinalLimitRect` covers zeta and
 pzeta only.
@@ -527,16 +537,28 @@ pzeta only.
 `LimitRect` for x or y slits; a slit in angle or momentum needs a small element (or Python). Needed
 for LINAC3 ITL.
 
+### Physics file
+`physics/card06_08_30_beam_cuts.md`
+
 ## Card 8: beam scale
 
 ### Used in
 No LINAC4 or LINAC3 repository deck; EOS LINAC3 ITL argon deck (M6, test lattice 2).
+
+### TRAVEL
+`CORD(1:6) = CORD(1:6) * DATA(I+1:I+6)` for the alive particles (x, x', y, y', phase, dp); 7 words.
+
+### xtravel
+`ScaleTrv` (M6, 2026-12-22); M1 harness group 6b, 12 cases 0 ULP.
 
 ### xsuite counterpart
 None.
 
 ### Native xsuite equivalent
 Python (or `xt.FirstOrderTaylorMap` with a diagonal matrix).
+
+### Physics file
+`physics/card06_08_30_beam_cuts.md`
 
 ## Card 9: repeat
 
@@ -654,16 +676,38 @@ A DC accelerating gap (N1 with f = 0) plus its focusing; not planned.
 ### Used in
 No repository deck; card 28 in the EOS LINAC3 ITL and LEBT decks (M6, test lattices 2, 3).
 
+### TRAVEL
+Card 30, `SELECT2D`: |gamma u^2 + 2 alpha u v + beta v^2| > epsilon in (x, x'), (y, y') or
+(phase - mean, W - mean); plane < 0 kills, plane > 0 only counts. Card 28, `SELTWISS`: the same in
+2, 4 or 6 dimensions from Twiss parameters (sigma matrix inverted by DTRM/MIGS), cut at the total
+emittance; the phase is centred on the dead flag (Q25).
+
+### xtravel
+Card 30: `Select2DTrv` + `Select2DBlockTrv` (averages in TRAVEL's order), M6 2026-12-22; M1 harness
+group 6d, 18 cases 0 ULP. Card 28: not yet (M6 next, with Q25).
+
 ### xsuite counterpart
 None.
 
 ### Native xsuite equivalent
 Python (select particles).
 
+### Physics file
+`physics/card06_08_30_beam_cuts.md`
+
 ## Card 29: linear accelerator flag
 
 ### Used in
-No deck.
+No LINAC4 or LINAC3 repository deck.
+
+### TRAVEL
+`HE1 = 0` (word 2 = 0) or `HE1 = -2 pi FREQ / c`. The comment says the phase is then not updated, but
+drifts and quadrupole bodies use TWOPIFREQ, not HE1: only bends (body), QUADC, QUADFRINGE and the
+octupole read HE1 (Q26). Not ISPHYSICAL. A later card 2 sets HE1 from the new FREQ again.
+
+### xtravel
+`lattice.elements_from_deck` builds the following bends with HE1 = 0 (M6, 2026-12-22); M1 harness
+group 6e, 12 cases 0 ULP.
 
 ### xsuite counterpart
 -

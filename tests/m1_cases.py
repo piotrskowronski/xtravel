@@ -257,3 +257,16 @@ SELECT2D = {
     "neg_eps": ("negative emittance: error, nothing done", '30 -1 0.5 2 -1e-6;\n3 0.1 "d";'),
     "after_gap": ("gap, then the longitudinal cut", cav(-0.160165, -35) + '\n30 -3 0 300 1e-4;\n3 0.1 "d";'),
 }
+
+
+# M6 6e: linac flag (card 29): HE1 = 0 or -2 pi FREQ / c; read by the bend body (not drifts, Q26).
+LINACFLAG = {
+    "off_bend": ("29 0, then a bend with second order: no HE1 phase term in the bend",
+                 '29 0;\n23 3;\n17 1;\n' + _MBH + '\n17 0;\n3 0.2 "d1";'),
+    "off_on_bend": ("29 0, drift, 29 1, bend: HE1 restored",
+                    '29 0;\n3 0.2 "d0";\n29 1;\n23 3;\n17 1;\n' + _MBH + '\n17 0;\n3 0.2 "d1";'),
+    "off_freq_bend": ("29 0, then card 2 (new FREQ resets HE1), bend",
+                      '29 0;\n2 704.4;\n23 3;\n17 1;\n' + _MBH + '\n17 0;\n3 0.2 "d1";'),
+    "off_drift_quad": ("29 0 before a drift and a quad: no effect (they use TWOPIFREQ)",
+                       '29 0;\n3 0.2 "d0";\n' + quad(313.752)),
+}

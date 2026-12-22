@@ -30,6 +30,8 @@ Fixes actually applied to the TRAVEL source (P. Skowronski's version): `travel_f
 | Q22 | `Bending.f90` BEND | The matrix branch (field index N /= 0, i.e. a bend with a built-in gradient, B_y(x) = B0 (1 - N h x + ...); or BDB /= 0) uses `RH(1:4)` and `KHL`, which `CALL FOCUS(KH2, DLEN, KH, KHL, RH)` should set; that call is commented out but the code using them is not, so they are read without ever being set. Fortran leaves such a variable undefined: the value is whatever the build leaves in that memory (0 with the reference build's `-finit-local-zero`; stack leftovers from earlier calls without it; other compilers and flags differ). | Bends with a gradient or second derivative give build-dependent results, and wrong ones even in the best case: with zeros the horizontal first-order matrix vanishes and `KHL = 0` always selects the Taylor branch. Worse, `H` there is `q*B` [C T] (what the exact branch needs), not the curvature 1/rho [1/m] the matrix formulas need, so `KV2`, `KH2` ~ 1e-38 and `DH` ~ 1e-19: measured (`tools/q22_bend_matrix_check.py`, N = 0.5) x and x' after the bend = 0 for every particle, y as through a drift | not ported: xtravel refuses such a card 4; no repository deck uses one; fixed in the user's TRAVEL, commit `9338fc6` (2026-12-22; `travel_fixes.md` F6) |
 | Q23 | `RayRun.f90` card 4 + `RMSOut.f90` | Card 4 calls RMSOUTPUT twice (after the entrance fringe and after the body, marked `!ELEONORA`) without AVGOUTPUT and ADJOURNINDX before it. RMSOUTPUT prints `SQRT(X2C - XC*XC)` with the centroids XC, XPC, ... of the last AVGOUTPUT and sums over `INDX(1:NGOOD)` of the last ADJOURNINDX. | The two rows inside every bend subtract stale centroids (from before the fringe, or from the last SC step in the body): rms sizes 1e-5 relative off in the L4T bends; particles lost in the bend would still be counted. The rows are in the received code (d501fb6) but not in the 2012 Windows outputs of the repository, so they were added after 2012 | reproduced in the harness (`RmsRowTrv`, `stats.moments(centroids=...)`); all 417 RMSOut rows of L4T identical; fix suggested below |
 | Q24 | `Cavity.f90:158` | The Bessel argument of the gap uses `CAY2 = (HARM 2 pi / (BETA0 WAVEL))^2`, i.e. K = 2 pi / (beta lambda); the thin-gap (Panofsky) field has K = 2 pi / (beta gamma lambda). | The radial dependence I0(K r) of the energy gain is overestimated: (K r/2)^2 too large by (pi r / lambda)^2, independent of the energy: 1.2e-4 of the gain at r = 3 mm at 352.2 MHz. The I1 focusing term changes by the same small relative amount. | reproduced in `CavityTrv`; the native `RFGap` will use gamma (D28) and the difference is measured |
+| Q25 | `SelTwiss.f90` SELTWISS (card 28) | The phase average is summed as `XAV(5)=XAV(5)+CORD(I,NR)` inside the particle loop, but `I` is the index of the preceding `DO I = 5,6` loop, which has ended with I = 7: the sum is over CORD(7), the dead flag, which is 0 for every alive particle. The energy average XAV(6) is correct. | The N-dimensional selection (card 28 with a longitudinal plane) cuts in phase around 0 instead of around the beam's mean phase: a beam with a phase offset loses the wrong particles. Transverse-only selections are unaffected (no centring) | to be reproduced in the card 28 port (M6); fix suggested below |
+| Q26 | `RayRun.f90` card 29 | Card 29 with 0 sets `HE1 = 0`, commented 'PHASE WON'T BE UPDATED'. But drifts (`Drift.f90`) and the quadrupole body (QUAD) advance the phase with TWOPIFREQ; only the bend body, QUADC, QUADFRINGE and the octupole use HE1. | With card 29 0 the phase still advances in drifts and quadrupoles but not in bends: an inconsistent phase, unlike what the comment says | reproduced (bends built with HE1 = 0; M1 6e); fix suggested below |
 
 ## Comparison with the TRAVEL manual
 
@@ -237,6 +239,16 @@ after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **non
   transverse factor `(1 - BETAV*BETA0)` already carries the 1/gamma^2 of the focusing).
 * Effect: 1.2e-4 of the energy gain at r = 3 mm, at every energy (the error is (pi r / lambda)^2);
   invisible at LINAC4's beam sizes, larger for wide beams or high frequencies.
+
+**Q25 - card 28 centres the phase on the dead flag.**
+* Fix: `XAV(5)=XAV(5)+CORD(5,NR)` in the GETAV loop of SELTWISS.
+* Effect: only card 28 selections that include the phase plane, on beams whose mean phase is not 0.
+
+**Q26 - card 29 stops the phase advance only in some elements.**
+* Fix: decide with the authors what the flag means (no phase advance at all, i.e. a beam line without
+  RF) and make every element follow it: use one switch (HE1 = 0 and TWOPIFREQ = 0 in the drift and
+  quadrupole phase updates), or remove the card if it is obsolete.
+* Effect: only decks with card 29 0 (none in the LINAC4 and LINAC3 repositories).
 
 **Q14 - no update of P0 when the beam is fully lost.**
 * Fix: compute NEWP0 even if `NGOOD == 0` (the synchronous particle does not need the beam); with RF

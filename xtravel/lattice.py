@@ -26,7 +26,7 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
-PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 30, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 29, 30, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
 PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 20, 22, 30}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
 ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 22, 30}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
@@ -90,6 +90,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     rfph = 0.0                                 # RFVALUES_MOD RFPH, known from the card order
     twopifreq = twopifreq_from_freq(beam.freq)
     he1 = he1_from_freq(beam.freq)
+    freq = beam.freq                           # PARAMS FREQ as known at build time (card 2)
     sec = False                                # SECONDORDER_MOD SEC (card 17), known from card order
     state = TrvState(mass=beam.mass, charge=beam.charge, freq=beam.freq)
     aper = _ApertureState()
@@ -145,6 +146,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             # ONETRACK. ISPHYSICAL, no ADDPHYSICAL: the OPTIONS block follows in any case.
             newfreq = float(data[1]) * 1.0e6
             if newfreq != 0:
+                freq = newfreq
                 twopifreq = twopifreq_from_freq(newfreq)
                 he1 = he1_from_freq(newfreq)
             aper.end_physical()
@@ -239,6 +241,12 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
                                 sdp=data[6]), AvgOutTrv(state)])
         elif t == 17:
             sec = data[1] != 0                 # SEC = DATA(I+1) /= 0
+            add(card, [])
+        elif t == 29:
+            # RayRun card 29: HE1 = 0 (DATA(I+1) == 0) or -TWOPI FREQ / CLIGHT. Of the ported
+            # elements only the bend body reads HE1 (drifts and quadrupoles use TWOPIFREQ, Q26).
+            # Not ISPHYSICAL: no OPTIONS block. A later card 2 sets HE1 from the new FREQ again.
+            he1 = 0.0 if data[1] == 0 else he1_from_freq(freq)
             add(card, [])
         elif t == 20:
             # RayRun card 20: CSV = COS(ANGLE), SNV = SIN(ANGLE); for alive particles
