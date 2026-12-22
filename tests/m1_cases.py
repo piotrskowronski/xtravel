@@ -201,3 +201,22 @@ BEND = {
                 SC_DTL + '\n13 1 1;\n15 0 0 0 0 2.5 2.0;\n23 4;\n3 0.1 "d1";\n17 1;\n' + _MBH
                 + '\n17 0;\n3 0.1 "d2";'),
 }
+
+
+# M6 6a: RF frequency change (card 2): phases scaled by NEWFREQ / FREQ, FREQ, WAVEL, TWOPIFREQ, HE1
+# changed for everything after it; ISPHYSICAL (OPTIONS block), no ADDPHYSICAL.
+RFFREQ = {
+    "drifts": ("drift, 2 704.4 MHz, drift (TWOPIFREQ of the second drift doubled)",
+               '23 2;\n3 0.1 "d1";\n2 704.4;\n3 0.1 "d2";'),
+    "gap_after": ("gap, 2 704.4 MHz, drift, gap (WAVEL halved in the second gap)",
+                  cav(-0.160165, -35, label="c1") + '\n2 704.4;\n3 0.05 "d";\n'
+                  + cav(-0.3, -20, label="c2")),
+    "rfphase": ("21 1, gap, quad, 2 704.4 MHz, drift, gap: RFPHASE with the new FREQ",
+                '23 2;\n21 1;\n' + cav(-0.160165, -35, label="c1") + '\n' + quad(313.752)
+                + '\n2 704.4;\n3 0.02 "d";\n' + cav(-0.164987, -34.7, label="c2")),
+    "zero": ("2 0: no frequency change, OPTIONS block only", '3 0.1 "d1";\n2 0;\n3 0.1 "d2";'),
+    "duty_back": ("2 176.1 MHz with duty cycle 5 %, drift, 2 352.2, drift",
+                  '3 0.05 "d1";\n2 176.1 5;\n3 0.05 "d2";\n2 352.2;\n3 0.05 "d3";'),
+    "sc": ("space charge (dynamic mesh), drift, 2 704.4 MHz (CHECKMESH), drift",
+           SC_DTL + '\n23 2;\n3 0.05 "d1";\n2 704.4;\n3 0.05 "d2";'),
+}

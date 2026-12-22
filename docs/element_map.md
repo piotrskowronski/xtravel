@@ -500,12 +500,19 @@ Python on `xt.Particles` (add random numbers to the coordinates).
 ### Used in
 No LINAC4 or LINAC3 deck; EOS Path Manager example (M6, test lattice 1).
 
+### xtravel
+`RFFrequencyTrv` (M6, 2026-12-22): phases rescaled, FREQ changed for everything after the card;
+M1 harness group 6a.
+
 ### xsuite counterpart
-The frequency of each `xt.Cavity` (per element).
+The frequency of each `xt.Cavity` / `RFGap` (per element); zeta does not depend on a frequency.
 
 ### Native xsuite equivalent
-Set the frequency of the following gaps; for phase bookkeeping (zeta to phase), use the new
-frequency from there on.
+No element: the following gaps get the new frequency (the frame converters use the TWOPIFREQ of
+their position).
+
+### Physics file
+`physics/card02_rf_frequency.md`
 
 ## Card 6: slit
 

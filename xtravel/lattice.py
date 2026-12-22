@@ -15,7 +15,8 @@ from dataclasses import dataclass
 import xtrack as xt
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, DriftTrv,
-                            QuadrupoleTrv, RFCouplerTrv, RFPhaseTrv, RFSwitchTrv, RmsRowTrv,
+                            QuadrupoleTrv, RFCouplerTrv, RFFrequencyTrv, RFPhaseTrv, RFSwitchTrv,
+                            RmsRowTrv,
                             ShiftTrv, SpaceChargeSetupTrv, SpaceChargeTrv, TrvState,
                             he1_from_freq, twopifreq_from_freq)
 from .compare import Snapshot
@@ -25,8 +26,8 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
-PORTED = {3, 4, 5, 7, 13, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {3, 4, 5, 7, 20, 22}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = {2, 3, 4, 5, 7, 13, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {2, 3, 4, 5, 7, 20, 22}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
 ADDS_ELEMENT = {3, 4, 5, 7, 22}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
 
@@ -138,6 +139,16 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             add(card, [RFSwitchTrv(rfph, state)])
         elif t == 16:
             add(card, [RFCouplerTrv(float(data[1]), state)])   # RFPHI += DATA if RFPH /= 0
+        elif t == 2:
+            # RayRun card 2: NEWFREQ = DATA(I+1) * 1.0D6; if /= 0: phases scaled, FREQ, HE1,
+            # WAVEL, TWOPIFREQ changed (later elements are built with them), CHECKMESH,
+            # ONETRACK. ISPHYSICAL, no ADDPHYSICAL: the OPTIONS block follows in any case.
+            newfreq = float(data[1]) * 1.0e6
+            if newfreq != 0:
+                twopifreq = twopifreq_from_freq(newfreq)
+                he1 = he1_from_freq(newfreq)
+            aper.end_physical()
+            add(card, [RFFrequencyTrv(newfreq, state), AvgOutTrv(state)])
         elif t == 24:
             if data[1] < 0:
                 raise NotImplementedError(
@@ -222,6 +233,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             # card 99, which is not ported
             cav = CavityTrv(volt=data[1], dphi=data[2], harm=int(data[3]), e0ltp=data[4],
                             state=state, nelm=nelm)
+            cav.twopifreq = twopifreq          # TWOPIFREQ here (card 2), for the native swap
             aper.end_physical()
             add(card, [cav, AvgOutTrv(state)])
         else:

@@ -14,17 +14,29 @@ Swaps (``swap_line(line, drift=..., quad=...)``):
   whose k1 is set from TRAVEL's gradient BSTRENGTH / PAPER [T/m] and the reference momentum at the
   moment of tracking (P0 changes at every cavity; TRAVEL fixes the gradient). ``quad_kicks``:
   ``num_multipole_kicks`` (for the drift-kick-drift models).
-* ``"roundtrip"`` (drift or quad): the converters only, around the unchanged ``*Trv`` element
+* ``gap="cavity"`` / ``"panofsky"``: every ``CavityTrv`` (card 22) becomes a ``NativeGap``: a thin
+  ``RFGap`` (native, D28) whose phase is TRAVEL's synchronous phase (DPHI, or RFPHI with card 21,
+  computed by the original ``CavityTrv`` from the shared state) and whose reference follows the
+  synchronous particle (``update_p0c=1``). ``"cavity"``: ``radial_model=0`` (xt.Cavity's
+  longitudinal kick only); ``"panofsky"``: ``radial_model=1`` (gap physics, K with gamma).
+* ``"roundtrip"`` (drift, quad or gap): the converters only, around the unchanged ``*Trv`` element
   (cost of the frame conversion itself).
 """
 from __future__ import annotations
 
 import xtrack as xt
 
-from .beam_elements import DriftTrv, QuadrupoleTrv, ToNativeTrv, ToTravelTrv
+import math
+
+import numpy as np
+
+from .beam_elements import (DriftTrv, QuadrupoleTrv, RFGap, ToNativeTrv, ToTravelTrv,
+                             twopifreq_from_freq)
+from .beam_elements.cavity_trv import CavityTrv
 from .constants import CLIGHT
 
 DRIFT_MODELS = ("expanded", "exact")     # xt.Drift models (kernel model 1, 2)
+GAP_MODELS = {"cavity": 0, "panofsky": 1}  # RFGap radial_model
 
 
 class GradientQuadrupole:
@@ -48,6 +60,41 @@ class GradientQuadrupole:
         self.quad.track(particles)
 
 
+class NativeGap:
+    """Card 22 with the native ``RFGap`` (native frame, p0c and mass0 in GeV as ToNativeTrv leaves
+    them, so the voltage is in GV). The phase comes from TRAVEL's own bookkeeping
+    (``CavityTrv.synchronous_phase``: DPHI, or RFPHI from WC with card 21), so that only the gap
+    physics changes. TRAVEL's gain is ``cos(HARM phi + ALPHA)``, RFGap's ``sin(phase - 2 pi f tau)``
+    with ``tau = -phi / (2 pi FREQ)`` in this frame: phase = ALPHA + pi/2, f = HARM FREQ."""
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, cav: CavityTrv, radial_model: int):
+        self.cav = cav
+        self.gap = RFGap(voltage=cav.volt * 1e-9, frequency=cav.harm * cav.state.freq,
+                         radial_model=int(radial_model), update_p0c=1)
+
+    def track(self, particles):
+        ctx = particles._context
+        state = np.asarray(ctx.nparray_from_context_array(particles.state))
+        alive = state > 0
+        if not alive.any():                                   # IF (NGOOD <= 0) RETURN
+            return
+        p0 = float(ctx.nparray_from_context_array(particles.p0c)[0])
+        self.gap.frequency = self.cav.harm * self.cav.state.freq       # FREQ now (card 2)
+        self.gap.phase = self.cav.synchronous_phase(p0) + math.pi / 2
+        self.gap.track(particles)
+        # TRAVEL sets P0 = NEWP0 for every row; RFGap updates the alive ones only
+        p0c = np.asarray(ctx.nparray_from_context_array(particles.p0c))
+        state = np.asarray(ctx.nparray_from_context_array(particles.state))
+        alive = state > 0
+        if alive.any() and not alive.all():
+            new = p0c[alive][0]
+            p0c[~alive] = new
+            particles._p0c[:] = ctx.nparray_to_context_array(p0c)
+
+
 def _native_drift(el: DriftTrv, how: str):
     if how == "roundtrip":
         return [el]
@@ -62,15 +109,25 @@ def _native_quad(el: QuadrupoleTrv, how: str, kicks: int):
     return [GradientQuadrupole(length, el.bstrength / el.raper, how, kicks)]
 
 
+def _native_gap(el: CavityTrv, how: str):
+    if how == "roundtrip":
+        return [el]
+    return [NativeGap(el, GAP_MODELS[how])]
+
+
 def swap_line(line: xt.Line, drift: str | None = None, quad: str | None = None,
-              quad_kicks: int = 0) -> xt.Line:
+              quad_kicks: int = 0, gap: str | None = None) -> xt.Line:
     """A new xt.Line with the requested swaps; ``line`` is not modified (its collective
     elements, which hold the shared TRAVEL state, are reused: track only one of the two)."""
     if drift is not None and drift not in DRIFT_MODELS + ("roundtrip",):
         raise ValueError(f"drift must be expanded, exact or roundtrip, not {drift!r}")
     if quad is not None and quad != "roundtrip" and quad not in xt.Quadrupole.get_available_models():
         raise ValueError(f"quad must be roundtrip or an xt.Quadrupole model, not {quad!r}")
+    if gap is not None and gap not in tuple(GAP_MODELS) + ("roundtrip",):
+        raise ValueError(f"gap must be cavity, panofsky or roundtrip, not {gap!r}")
     swaps = []
+    if gap is not None:
+        swaps.append((CavityTrv, gap, lambda el: _native_gap(el, gap)))
     if drift is not None:
         swaps.append((DriftTrv, drift, lambda el: _native_drift(el, drift)))
     if quad is not None:
@@ -101,7 +158,8 @@ def swap_line(line: xt.Line, drift: str | None = None, quad: str | None = None,
             names.append(name)
             continue
         _, how, make = swap
-        freq = float(el.twopifreq)
+        freq = (float(el.twopifreq) if hasattr(el, "twopifreq")
+                else twopifreq_from_freq(el.state.freq))
         if native_freq is not None and native_freq != freq:
             close()
         if native_freq is None:

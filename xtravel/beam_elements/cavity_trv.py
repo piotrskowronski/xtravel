@@ -133,17 +133,11 @@ class CavityTrv:
         self._kick = None
         self.last = {}               # synchronous quantities of the last call (for reports)
 
-    def track(self, particles):
-        st = self.state
-        if len(_alive_sorted(particles, "x")) <= 0:          # IF (NGOOD <= 0) RETURN
-            return
-        p0, mass, charge = _p0(particles), st.mass, st.charge
+    def synchronous_phase(self, p0: float) -> float:
+        """ALPHA of the synchronous particle (RFPHI with card 21, else DPHI); updates the shared
+        RFPHI as CAVITY does. Also used by the native swap (xtravel.native.NativeGap)."""
+        st, mass = self.state, self.state.mass
         beta0 = _div(p0, _sqrt(p0 * p0 + mass * mass))          # BETA0
-        bg0 = _div(p0, mass)                                       # BG0
-        gamma0 = _sqrt(bg0 * bg0 + 1.0)                    # GAMMA0
-        wsync = mass * (gamma0 - 1.0)                          # WSYNC
-        gvolt = self.volt * 1.0e-9                             # GVOLT = VOLT * 1.D-9
-
         if st.rfph != 0 and st.rfphi == 0:                     # first cavity after card 21
             st.rfphi = self.dphi
         elif st.rfph != 0:
@@ -156,7 +150,19 @@ class CavityTrv:
             rfphi = rfphi + _div(self.e0ltp * _sin(rfphi), denom)
             rfphi = rfphi - TWOPI * float(fortran_int(_div(rfphi, TWOPI)))    # INT(RFPHI / TWOPI)
             st.rfphi = rfphi
-        alpha = st.rfphi if st.rfph != 0 else self.dphi
+        return st.rfphi if st.rfph != 0 else self.dphi
+
+    def track(self, particles):
+        st = self.state
+        if len(_alive_sorted(particles, "x")) <= 0:          # IF (NGOOD <= 0) RETURN
+            return
+        p0, mass, charge = _p0(particles), st.mass, st.charge
+        beta0 = _div(p0, _sqrt(p0 * p0 + mass * mass))          # BETA0
+        bg0 = _div(p0, mass)                                       # BG0
+        gamma0 = _sqrt(bg0 * bg0 + 1.0)                    # GAMMA0
+        wsync = mass * (gamma0 - 1.0)                          # WSYNC
+        gvolt = self.volt * 1.0e-9                             # GVOLT = VOLT * 1.D-9
+        alpha = self.synchronous_phase(p0)
 
         newsync = wsync + charge * gvolt * _cos(alpha)     # NEWSYNC
         newgamma0 = _div(newsync, mass) + 1.0
@@ -226,6 +232,36 @@ class AvgOutTrv:
             energy = np.sqrt(m * m + p1 * p1) - m              # ENERGY(NR), element-wise
         total = float(np.add.accumulate(energy)[-1])           # sequential, like the DO loop
         self.state.wc = _div(total, float(len(dp)))
+
+
+class RFFrequencyTrv:
+    """Card 2 (RayRun): with NEWFREQ = DATA(I+1) * 1.D6 /= 0, CORD(5) = CORD(5) * NEWFREQ / FREQ for
+    the alive particles, then FREQ = NEWFREQ (WAVEL, TWOPIFREQ, HE1 follow: the line builder gives
+    the elements after the card the new TWOPIFREQ and HE1), then CHECKMESH (only with space charge
+    set up: without card 24 it would only build tables that card 24 rebuilds) and ONETRACK. The
+    duty cycle (DATA(I+2)) only enters the power-loss output."""
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, newfreq: float, state: TrvState):
+        self.newfreq, self.state = float(newfreq), state
+
+    def track(self, particles):
+        st = self.state
+        if self.newfreq == 0:
+            return
+        ctx = particles._context
+        state = np.asarray(ctx.nparray_from_context_array(particles.state))
+        zeta = np.asarray(ctx.nparray_from_context_array(particles.zeta)).copy()
+        alive = state > 0
+        with np.errstate(all="ignore"):
+            zeta[alive] = zeta[alive] * self.newfreq / st.freq   # (CORD(5) * NEWFREQ) / FREQ
+        particles.zeta[:] = ctx.nparray_to_context_array(zeta)
+        st.freq = self.newfreq
+        if st.sc is not None:
+            from .scheff_trv import checkmesh, indx
+            checkmesh(particles, st, indx(particles))
 
 
 class RFSwitchTrv:

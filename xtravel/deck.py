@@ -27,7 +27,7 @@ NU.update({k: 11 for k in range(60, 70)})
 NU.update({70: 2, 71: 6, 72: 6, 80: 2, 81: 3, 82: 5, 83: 5, 84: 2, 85: 4, 86: 2, 87: 2,
            88: 3, 90: 2, 91: 2, 95: 2, 96: 6, 97: 8, 98: 2, 99: 3})
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {3, 4, 5, 7, 13, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = {2, 3, 4, 5, 7, 13, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -182,7 +182,11 @@ def card_data(card: Card) -> np.ndarray:
     w, nw = card.w, card.nword
     d = np.zeros(NU[t])
     d[0] = t
-    if t == 3:                                    # drift: length [m]
+    if t == 2:                                    # RF frequency [MHz], optional duty cycle [%]
+        d[1] = w(2)
+        if nw >= 3:
+            d[2] = w(3)
+    elif t == 3:                                  # drift: length [m]
         d[1] = w(2)
     elif t == 4:                                  # bending magnet
         d[1] = w(2)                               # length [m]

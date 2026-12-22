@@ -1,7 +1,9 @@
 # Proposal: a native RF gap for xsuite (`RFGap`)
 
-*Status: bootstrap done (2026-12-22), physics to be implemented. Decision D28; goal D27.
-Prototype: `xtravel/beam_elements/rf_gap.py`, `elements_src/rf_gap.h`; tests: `tests/test_rf_gap.py`.*
+*Status (2026-12-22): stage 1 (bootstrap) and stage 2 (thin-gap physics) implemented and tested;
+LINAC4 chain swap in `validation/m4_4_gap/`. Decision D28; goal D27. Prototype:
+`xtravel/beam_elements/rf_gap.py`, `elements_src/rf_gap.h`; independent NumPy model
+`xtravel/rf_gap_reference.py`; tests: `tests/test_rf_gap.py` (22).*
 
 ## Why
 
@@ -30,10 +32,11 @@ deprecated `lag`, standalone tracking refused with a harmonic). Bit-identical to
 thin, thick with every model, lag and phase, absolute time, harmonic in a line, backtracking, ions
 (charge_ratio, chi), lost particles, `to_dict`/`from_dict` (11 tests).
 
-## Stage 2 - gap physics (opt-in fields)
+## Stage 2 - gap physics (opt-in fields; implemented 2026-12-22)
 
-Thin gap (length 0; a thick gap = drifts around a thin gap, or the existing body integrator with the
-gap kick as its kick). New fields, defaults reproduce `xt.Cavity`:
+Thin gap only: the Python class refuses `length != 0` with gap physics (a thick gap = drifts around a
+thin gap; the kernel kills particles with state -61 if the length is changed afterwards). New fields,
+defaults reproduce `xt.Cavity`:
 
 | field | default | meaning |
 |---|---|---|
@@ -41,33 +44,45 @@ gap kick as its kick). New fields, defaults reproduce `xt.Cavity`:
 | `transit_time_factor` | 1 | T multiplying the voltage (TRAVEL's card gives V T already: 1) |
 | `update_p0c` | 0 | 1: after the kick, p0c is increased by the energy gain of the reference particle (zeta = 0, on axis), as TRAVEL's synchronous particle; replaces a hand-set `ReferenceEnergyIncrease` (N3) |
 
-Physics of `radial_model = 1`, per particle (q its charge, beta, gamma before the gap):
+Physics of `radial_model = 1`, per particle (as implemented; q = |q0| charge_ratio, as `xt.Cavity`):
 
-* K = 2 pi f / (beta_s gamma_s c), with the reference values (TRAVEL: 2 pi f / (beta0 c), Q24);
-* energy gain dW = q V T I0(K r) sin(phase - 2 pi f tau) (the `xt.Cavity` phase convention);
-* transverse kick at the mid-gap velocity (beta_m, gamma_m from W + dW/2): d(P_r)/P0 proportional to
-  - q V T sin(...) K I1(K r)/(K r) r (1 - beta_m beta_s) / beta_m, as TRAVEL's `DEL` (constants to be
-  derived in xsuite's normalisation and checked against `CavityTrv`);
-* x', y' change by the momentum change automatically (px, py are normalised to P0);
-* particle lost if its kinetic energy becomes <= 0.
+* psi = phase0 + lag (deg) + phase - 2 pi f tau / c, tau = zeta / beta0 (exactly `xt.Cavity`'s
+  expression, absolute time and tapers included);
+* K = 2 pi f / (beta0 gamma0 c) with the reference values before the gap (TRAVEL omits gamma0: Q24);
+  k = 2 pi f / (beta0 c) (the 1/(beta lambda) of the cell, as TRAVEL's E0T);
+* energy gain dE = q V T I0(K r) sin(psi), applied with `LocalParticle_add_to_energy(.., pz_only=1)`
+  (P_x, P_y kept, as in TRAVEL and `xt.Cavity`);
+* transverse kick dP_x c = q V T k cos(psi) [I1(K r)/(K r)] (1 - beta_m beta0)/beta_m x (same for y),
+  beta_m the particle's velocity at mid-gap (W + dE/2), i.e. TRAVEL's `DEL` with cos(alpha) ->
+  sin(psi); in xtrack's normalisation dpx = |q0| chi V T k cos(psi) [..] x / p0c. At small r it is
+  Wangler's Delta(gamma beta x') = -pi q V T sin(phi) x / (m c^2 beta^2 gamma^2 lambda);
+* I0 and I1(z)/z by their power series summed to convergence (TRAVEL truncates at a^3 and a^2);
+* lost (state -60) if the kinetic energy becomes <= 0; backtracking with gap physics: state -32;
+  `XS_FLAG_KILL_CAVITY_KICK` (twiss) switches the whole gap kick off.
 
-Translation of a TRAVEL card 22 (in the native frame): voltage = VOLT, frequency = HARM FREQ,
-phase from TRAVEL's `ALPHA` (TRAVEL's gain is `cos(ALPHA)` with ALPHA = HARM phi + RFPHI; xsuite's is
-`sin(phase - 2 pi f tau)`; since cos(a) = sin(a + pi/2), phase = RFPHI + pi/2 up to the sign
-convention between TRAVEL's phase delay phi and xsuite's tau, to be fixed and tested in stage 2), the
-reference RF phase RFPHI from a reference-particle run or from `update_p0c` and the phase bookkeeping
-of card 21 (N3).
+`update_p0c = 1`: the reference particle (zeta = 0, on axis, charge q0, mass mass0) gains
+|q0| V T sin(phase0 + lag + phase); `LocalParticle_update_p0c` then rescales delta, px, py and zeta
+(tau = zeta/beta0 kept, so TRAVEL's phase is unchanged). Kinetic energies are computed without the
+cancellation of E - m at low energy (p0c^2/(E0 + m0)).
+
+Translation of a TRAVEL card 22 (checked in stage 2): in the native frame tau = -phi / (2 pi FREQ),
+so psi = phase + HARM phi and **phase = ALPHA + pi/2** (ALPHA = DPHI, or RFPHI with card 21),
+**frequency = HARM FREQ**, **voltage = VOLT** in the energy unit of p0c (GV inside xtravel's swapped
+lines, which keep GeV). `xtravel.native.NativeGap` does this with TRAVEL's own synchronous phase.
 
 ## Validation
 
 1. Bootstrap: bit-identical to `xt.Cavity` with defaults (done; kept forever).
-2. Single gap against `CavityTrv` (native frame through `ToNativeTrv`): with `radial_model = 1` and
-   K without gamma (a test-only switch) the two must agree to rounding (~1e-15 relative); with gamma the
-   difference must equal Q24's analytic estimate.
-3. LINAC4 chain: `CavityTrv` swapped for `RFGap` with the native drift and quadrupole (M4.2, M4.3):
-   moments within the agreement level set for the study (target: <= 1e-5, as drift and quadrupole).
-4. Ablation, to quantify what `xt.Cavity` lacks (for the xsuite developers): `CavityTrv` with the radial
-   dependence and the RF focusing switched off, on the LINAC4 chain.
+2. Single gap (done): `RFGap` = the independent NumPy model `xtravel/rf_gap_reference.py` (physical
+   momenta, SciPy Bessel functions) to rounding (px 1e-14 relative; delta within xtrack's own
+   `add_to_energy` rounding, 3.5e-14 at 3 MeV); the model with TRAVEL's approximations (K without
+   gamma, truncated series) = `CavityTrv` to rounding (x' 2e-15, dp 4e-14, P0 1e-14). No TRAVEL switch
+   in the C kernel (D1): the TRAVEL link is made by the model. With gamma the difference is
+   energy-independent, as (pi r/lambda)^2 predicts (`validation/m4_4_gap/`).
+3. LINAC4 chain (`tools/m4_gap.py`, `validation/m4_4_gap/`): `CavityTrv` -> `NativeGap` (RFGap with
+   TRAVEL's synchronous phase and `update_p0c`), alone; then with the native drift and quadrupole.
+4. What `xt.Cavity` lacks: the same swap with `radial_model = 0` (variant `gap_cavity`) instead of
+   switches in `CavityTrv`.
 
 ## Open questions (presentation)
 
