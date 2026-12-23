@@ -172,6 +172,16 @@ every SC kick (53 snapshots).
   stops the phase advance in bends but not in drifts and quadrupoles), Q27 (card 82 boundaries in
   internal units although the comments say cm and MeV; planes outside 1-8 read an undefined value).
 
+## Solenoid (card 19, M6, 2026-12-23)
+
+* `SolenoidTrv`: 0 ULP against TRAVEL in 29 cases (both signs of the field, strong and weak, space
+  charge, RF phase tracking, aperture).
+* Q31, worth showing: TRAVEL sets the time of flight to 0 when v_z does not change ("SHOULD NOT
+  OCCUR"). It occurs for every on-axis particle and every neutral particle: their phase jumps by minus
+  the whole time of flight (-18.5 rad in a 0.2 m solenoid at 3 MeV, 352 MHz). A one-line fix.
+* Q30: the small-angle switch tests K L with its sign, so H- beams (K < 0) always use the two-term
+  series: 1 % error in the x' -> x term at K L = 1 per half step.
+
 ## TRAVEL manual against the code
 
 *Details: `travel_quirks.md`, "Comparison with the TRAVEL manual".*

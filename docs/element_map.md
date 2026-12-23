@@ -638,17 +638,33 @@ No deck.
 ### Native xsuite equivalent
 `xt.Sextupole` with k2 from the field and the local P0 (N2).
 
-## Card 19: solenoid, (r, z) magnetostatic field
+## Card 19: solenoid
 
 ### Used in
 No repository deck (the LINAC4 LEBT and LINAC3 ITL solenoids are field maps, card 46); EOS
 LINAC3 LEBT decks (M6, test lattice 3).
 
+### TRAVEL
+`SOLENOID`/`SOLO` (Solenoid.f90): hard-edge solenoid, per half step the focusing matrix and a
+rotation by K L (K = B q / (2 p)), time of flight with v_z linear in s between entry and exit;
+NS sections with space charge and RFPHASE between the half steps, as the drift. Quirks Q30 (signed
+small-angle test: H- uses the series at any K L) and Q31 (on-axis and neutral particles get minus
+their whole time of flight as phase).
+
+### xtravel
+`SolenoidTrv` (M6, 2026-12-23); M1 harness group 6h, 29 cases 0 ULP (both Q30 branches, Q31,
+B = 0, strong field, aperture, space charge, RF phase tracking, chain).
+
 ### xsuite counterpart
-`xt.UniformSolenoid`, `xt.VariableSolenoid`.
+`xt.UniformSolenoid` (hard-edge, with fringes), `xt.VariableSolenoid`.
 
 ### Native xsuite equivalent
-Solenoid elements; B from the field and the local P0 (N2).
+`xt.UniformSolenoid(length, ks = B / (B rho))` with B rho from the local P0 (N2). Same linear map;
+differences expected at second order in the angles and in the time of flight, plus Q30/Q31, which a
+native solenoid does not have. Swap not measured yet (no repository deck uses card 19).
+
+### Physics file
+`physics/card19_solenoid.md`
 
 ## Card 25: quadrupole options (Colton aberrations, fringes)
 

@@ -35,6 +35,8 @@ Fixes actually applied to the TRAVEL source (P. Skowronski's version): `travel_f
 | Q27 | `RdDeck.f90` ESETUP card 82, `Filter.f90` | The comments give the bounds in cm, rad, MeV, MeV/c2, but ESETUP stores the words unconverted, so FILTER compares them with CORD in m and ENERGY, MASSP in GeV. The plane check `(PLANE.GE.1).OR.(PLANE.LE.8)` is always true: plane 0 reads CORD(0,NR) (out of bounds), planes > 8 compare an undefined X. | A deck written after the comments cuts at bounds 100x (x, y) or 1000x (energy) too wide | reproduced (internal units); planes outside 1-8 refused; fix suggested below |
 | Q28 | `BaseMods.f90` SELECT_MOD CLEAR | CLEAR (called by CLEARALL) resets `SMATRIX(1:6)`, but SMATRIX has 21 elements (card 88). | In the DLL (Path Manager runs several decks in one process) a card 28 type 2 can use SMATRIX(7:21) left by an earlier deck; the stand-alone executable starts from zeros | stand-alone behaviour reproduced (zeros at start); fix: `SMATRIX = 0.` |
 | Q29 | `RdDeck.f90` RDNEW/ESETUP | DATUM is allocated with MAXVAL(TOTARG), the most words of any card in the deck, and cleared to that length for each card. ESETUP reads some words without checking NWORD: card 28 types 1, 3 read WORK(4:12), and cards 22 and 82 read WORK(5) when NWORD >= 4 (sic, for NWORD >= 5). When no card of the deck is that long, the read is past the allocation: heap garbage. | Measured: a deck with only `28 1 -4 ...` (6 words) and a drift gets denormal garbage as y and phase Twiss parameters, a NaN sigma matrix, and TRAVEL loops forever in DTRM (`DO WHILE (I.NE.INX(I))` with an INX broken by NaN pivots). Real decks are safe: none of the 208 known decks hits it (they contain longer cards) | refused by xtravel (`Card.w`); fix suggested below |
+| Q30 | `Solenoid.f90` SOLO | The small-angle branch tests `IF (KHL < 0.01)` with its sign. For KHL < 0 (negative charge, e.g. H-, or a negative field) the two-term series `SOK = DLEN*(1 - KHL**2/6)` replaces `SIN(KHL)/KH` at any abs(KHL). | SOK too small by 5e-4 at abs(KHL) = 0.5, 1 % at 1.0, 6 % at 1.5 (KHL per half step); only the x' -> x term of the matrix; zero effect for KHL > 0 | reproduced in `SolenoidTrv` (M6 6h, 0 ULP); fix suggested below |
+| Q31 | `Solenoid.f90` SOLO | `IF (VZB == VZA) DT1 = 0` ("JUST IN CASE, SHOULD NOT OCCUR"): the limit of `DLEN*LOG(VZB/VZA)/(VZB-VZA)` is `DLEN/VZA`, not 0. It does occur: for every particle with x' = y' = 0 (on axis: the rotation and focusing keep them 0) and for every neutral particle (K = 0). | Such particles get a phase jump of -2 pi f DLEN/V0 per half step, i.e. minus their whole time of flight: -18.5 rad in a 0.2 m solenoid at 3 MeV, 352 MHz (a drift gives 0). Real beams have few exact on-axis particles, but a reference or test particle on axis and every H0 are hit | reproduced in `SolenoidTrv` (M6 6h, 0 ULP, handpicked beam); fix suggested below |
 
 ## Comparison with the TRAVEL manual
 
@@ -264,6 +266,17 @@ after them), **none uses a one-shot aperture** (Q9, Q13: always `13 1 1`), **non
   largest NU and clear it fully. Also in ELGS: initialise K and stop on a zero or NaN pivot column, so
   that DTRM cannot loop.
 * Effect: none on the known decks; removes a hang and silent garbage for short decks.
+
+**Q30 - signed small-angle test in the solenoid.**
+* Fix: `IF (ABS(KHL) < 0.01)`; better, use the series with the next term
+  (`DLEN*(1 - KHL**2/6*(1 - KHL**2/20))`) so that the switch is continuous to 1e-14.
+* Effect: H- and negative-field solenoids with abs(KHL) per half step above ~0.1.
+
+**Q31 - zero time of flight when v_z does not change in the solenoid.**
+* Fix: `IF (VZB == VZA) THEN; DT1 = DLEN / VZA` (the limit); for nearly equal VZB, VZA the
+  difference quotient also loses digits, so use `DT1 = DLEN * LOG1P(U)/(VZA*U)` with
+  `U = (VZB-VZA)/VZA`, or the time at the mean v_z.
+* Effect: on-axis and neutral particles get the right phase (today: minus their whole time of flight).
 
 **Q14 - no update of P0 when the beam is fully lost.**
 * Fix: compute NEWP0 even if `NGOOD == 0` (the synchronous particle does not need the beam); with RF

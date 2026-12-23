@@ -306,3 +306,28 @@ SELECTND = {
     "sigma": ("type 2: sigma matrix from card 88 (x plane), E4D 1.2e-5",
               '88 1 1.7585e-6;\n88 2 -1.344e-5;\n88 3 1.1029e-4;\n28 2 -2 1.2e-5;\n3 0.1 "d";'),
 }
+
+# M6 6h: solenoid (card 19, SOLO): focusing matrix + rotation by K L per half step, K = B q / (2 p).
+# H- beams (charge -1): B > 0 gives K L < 0, the two-term series branch at any |K L| (Q30);
+# B < 0 gives K L > 0, the exact branch. x' = y' = 0 particles (handpicked) hit DT1 = 0 (Q31).
+def sol(b_kg, length=0.2, label="sol"):
+    return f'19 {length} {b_kg} "{label}";'
+
+
+SOLENOID = {
+    "pos_ns1": ("solenoid 0.2 m, +1 T, NS = 1 (K L < 0 for H-: series branch, Q30)", "23 1;\n" + sol(10)),
+    "neg_ns1": ("solenoid 0.2 m, -1 T, NS = 1 (K L > 0: exact branch)", "23 1;\n" + sol(-10)),
+    "neg_ns4": ("solenoid 0.2 m, -1 T, NS = 4", "23 4;\n" + sol(-10)),
+    "strong": ("solenoid 0.5 m, -3 T, NS = 2 (K L ~ 1.5 per half step)", "23 2;\n" + sol(-30, 0.5)),
+    "weak": ("solenoid 0.2 m, -5 mT, NS = 1 (K L < 0.01: series branch, legitimately)",
+             "23 1;\n" + sol(-0.05)),
+    "zero": ("solenoid with zero field (drift branch of SOLO), NS = 3", "23 3;\n" + sol(0)),
+    "chain": ("drift, solenoid +, quad, solenoid -, drift; NS = 4", '23 4;\n3 0.05 "d1";\n' + sol(4)
+              + "\n" + quad(313.752) + "\n" + sol(-4, 0.15, "sol2") + '\n3 0.05 "d2";'),
+    "aperture": ("aperture (circle 2.5 mm) around a solenoid", "13 1;\n15 0.25;\n23 2;\n" + sol(-10)),
+    "sc": ("space charge (DTL card 24) in a solenoid between drifts, NS = 4",
+           "23 4;\n" + "24 62.44 0 0 0 0 0 0 0 0;" + '\n3 0.05 "d1";\n' + sol(-10)
+           + '\n3 0.05 "d2";'),
+    "rfphase": ("RF phase tracking: card 21, solenoid (RFPHASE inside), gap", "23 2;\n21 1;\n"
+                + sol(-10) + "\n" + cav(-0.160165, -35)),
+}

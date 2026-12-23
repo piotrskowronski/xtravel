@@ -246,7 +246,7 @@ injected random numbers):
 | 12 | reference particle definition (new P0, phase, mass, charge) | port | single-element |
 | 14 | arbitrary R matrix | port | single-element |
 | 18 | sextupole | port | single-element |
-| 19 | solenoid | port | EOS 3 |
+| 19 | solenoid | port: **done 2026-12-23** (`SolenoidTrv`, 6h, 29 cases 0 ULP; Q30, Q31) | EOS 3 |
 | 24, I < 0 | Coulomb-law space charge (X1) | port (O(N^2): GPU context) | LINAC4 MEBT, single-element |
 | 5 fringe flags, 25 | quadrupole fringes (`QUADFRINGE`, X2) with card 25's multipole aberrations `DB` and third-order flag | port | single-element |
 | 25 Colton flag | `QUADC` | **not needed**: dead code (`COLTON = .FALSE.` on entry, X3) | - |

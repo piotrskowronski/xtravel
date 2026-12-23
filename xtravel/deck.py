@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -252,6 +252,9 @@ def card_data(card: Card) -> np.ndarray:
         d[1:7] = [w(k) for k in range(2, 8)]
     elif t == 3:                                  # drift: length [m]
         d[1] = w(2)
+    elif t == 19:                                 # solenoid: length [m], field kG -> T
+        d[1] = w(2)
+        d[2] = w(3) * 0.1
     elif t == 4:                                  # bending magnet
         d[1] = w(2)                               # length [m]
         d[2] = w(3) * 0.1                         # field kG -> T

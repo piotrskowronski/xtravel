@@ -2,6 +2,21 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-23 - M6: card 19 (solenoid) bit-exact; quirks Q30, Q31
+
+Done (home machine, Fedora 44, Python 3.14): pulled the desktop's 43 commits; rebuilt `d452ecc+dump`
+with patches 0002 + 0003; baseline tests pass (`test_m3` is opt-in, `XTRAVEL_M3=1`).
+* `SolenoidTrv` (`solenoid_trv.py`, `elements_src/solenoid_trv.h`): SOLENOID/SOLO, hard-edge matrix
+  + rotation by K L per half step, time of flight with v_z linear in s; deck card 19 (kG -> T);
+  `lattice.py` card 19 as drift/quadrupole (aperture, NS sections, SC and RFPHASE between halves).
+* M6 harness group 6h (`tests/m1_cases.py` `SOLENOID`): 10 decks x 3 beams = 29 cases, 0 ULP on the
+  first run (both Q30 branches, Q31, B = 0, strong field, aperture, SC, RF phase tracking, chain).
+* Q30 (signed small-angle test: H- uses the series at any K L; SOK 1 % low at K L = 1) and Q31
+  (DT1 = 0 when v_z is unchanged: on-axis and neutral particles get minus their whole time of flight,
+  -18.5 rad in 0.2 m at 3 MeV) with fixes; physics file `card19_solenoid.md`; element map; plan;
+  presentation notes. EOS is not mounted on this machine: Linac2 waits for the user's copy to
+  `~/cern/eos_copy`.
+
 ## 2026-12-22 - RFGap gap physics and LINAC4 swap (M4.4); M6 cards 2, 6, 8, 29, 30, 82 (status)
 
 Done:

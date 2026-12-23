@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import xtrack as xt
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, DriftTrv,
-                            QuadrupoleTrv, RFCouplerTrv, RFFrequencyTrv, RFPhaseTrv, RFSwitchTrv,
+                            QuadrupoleTrv, RFCouplerTrv, RFFrequencyTrv, RFPhaseTrv, RFSwitchTrv, SolenoidTrv,
                             FilterTrv, RmsRowTrv, SelectNDBlockTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
                             ShiftTrv, SpaceChargeSetupTrv, SpaceChargeTrv, TrvState,
                             he1_from_freq, twopifreq_from_freq)
@@ -26,10 +26,10 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
-PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 20, 22, 28, 30, 82}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 19, 20, 22, 28, 30, 82}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 22, 28, 30, 82}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
+ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 19, 22, 28, 30, 82}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
 
 
 @dataclass
@@ -184,6 +184,14 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
                                                twopifreq=twopifreq, n_half_steps=n)
             if t == 5 and ns == 0:
                 raise NotImplementedError(f"card {card.index}: quadrupole with NS = 0")
+            add(card, aper.wrap(sections(make, length), nelm) + [AvgOutTrv(state)])
+        elif t == 19:
+            # RayRun card 19: ADDPHYSICAL('SOLENOID'); [aperture] NS x SOLENOID(D2) [aperture];
+            # then the OPTIONS block. SOLENOID(D2) = SOLO(D2/2), SPACECHARGES(D2), RFPHASE(D2),
+            # SOLO(D2/2), as DRIFT. data: FLL [m], BSTRENGTH [T]
+            length, b = float(data[1]), float(data[2])
+            make = lambda n: SolenoidTrv(length=length, bstrength=b, ns=ns, twopifreq=twopifreq,
+                                         n_half_steps=n)
             add(card, aper.wrap(sections(make, length), nelm) + [AvgOutTrv(state)])
         elif t == 4:
             # RayRun card 4: [entrance BENDFRINGE] RMSOUTPUT [aperture] NS x BENDINGMAGNET(D2)

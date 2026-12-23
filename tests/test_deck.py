@@ -81,8 +81,12 @@ def test_unit_conversions(tmp_path):
 
 
 def test_unsupported_card(tmp_path):
-    with pytest.raises(NotImplementedError, match="card type 19"):
-        deck_data(read_deck(write(tmp_path, "19 0.2 4.05 ;\n")))   # solenoid: not ported yet
+    with pytest.raises(NotImplementedError, match="card type 18"):
+        deck_data(read_deck(write(tmp_path, "18 0.2 1.5 3 ;\n")))   # sextupole: not ported yet
+
+
+def test_solenoid_conversion(tmp_path):
+    assert conv(tmp_path, "19 0.2 4.05").tolist() == [19, 0.2, 4.05 * 0.1]   # kG -> T
 
 
 def _have_dump_build():

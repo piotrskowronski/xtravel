@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, FILTER, LINACFLAG, QUAD, RFFREQ, RFPHASE,
-                      ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SPACECHARGE_DRIFT, SPACECHARGE_QUAD,
-                      uses_sc)
+                      ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SOLENOID, SPACECHARGE_DRIFT,
+                      SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
 from xtravel.fortran import travel_executable
@@ -59,7 +59,8 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
             if not (uses_sc(v[1]) and b == "boundary")]   # NaN under SC crashes TRAVEL (Q16)
          + [("6a", k, v[1], b) for k, v in RFFREQ.items() for b in ("dtl", "handpicked")]
          + [(t, k, v[1], b) for t, group in (("6b", SCALE), ("6c", SLIT), ("6d", SELECT2D),
-                                            ("6e", LINACFLAG), ("6f", FILTER), ("6g", SELECTND))
+                                            ("6e", LINACFLAG), ("6f", FILTER), ("6g", SELECTND),
+                                            ("6h", SOLENOID))
             for k, v in group.items() for b in ("dtl", "handpicked", "boundary")
             if not (uses_sc(v[1]) and b == "boundary")])  # NaN under SC crashes TRAVEL (Q16)
 
