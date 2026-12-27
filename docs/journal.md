@@ -19,9 +19,8 @@ Done (home machine):
   validates a synthetic proton linac 1 -> 40.6 MeV; stage A bit-exact against TRAVEL
   (`validation/allcards`).
 
-State: all of the above committed. Not done: the full test suite was not rerun after the N3 change
-to `cavity_trv.py`/`native.py` (only `test_n3.py`; the LINAC4 runs with `travel_logged` are
-bit-identical to `travel`, which covers the default path).
+State: all of the above committed. Tests after the N3 change: test_m1_elements 303, test_m2 10,
+test_native, test_rf_gap 22, test_deck 22, test_coords 3, test_n3 2, test_ascii 1 pass.
 
 Next: ALLCARDS stage B, first the cards already ported but not yet in the deck (README table), then
 port the small cards (12, 96, 99, 87, 9) and add each to ALLCARDS.
