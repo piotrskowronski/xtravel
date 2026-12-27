@@ -99,9 +99,11 @@ def write_report(res, times):
         L.append(f"| {s} | {len(a)} | {np.abs(d).max():.2e} | {np.sqrt((d * d).mean()):.2e} | "
                  f"{d.mean():+.2e} |")
     L.append("")
-    same = all(np.array_equal(sync[s], nat[s]) for s in ORDER)
-    L += [f"The synchronous phases of `travel_n3` and `native_n3` are {'identical' if same else 'different'}"
-          " (they depend only on the reference, not on the element models of the beam).", ""]
+    dmax = max((float(np.abs(np.degrees(sync[s] - nat[s])).max()) for s in ORDER if len(sync[s])),
+               default=0.0)
+    L += ["The synchronous phases of `travel_n3` and `native_n3` differ by at most "
+          f"{dmax:.1e} deg: they depend only on P0, which the native RFGap updates with its own",
+          "arithmetic (P0 rel ~3e-11 at the end of PIMS).", ""]
     L += ["## travel_n3 against travel: the N3 effect alone (TRAVEL's element models)", ""]
     L += variant_tables(res[("travel", "travel_n3")], "travel", "travel_n3")
     L += ["## native_n3 against native_exact: N3 with native elements", ""]

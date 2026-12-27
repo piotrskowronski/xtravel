@@ -140,6 +140,13 @@ def write_main(exact, win):
             L += ["", f"End beam of `{r['deck']}` against the stored 2008 `BEAMT.DAT`: "
                   f"{100 * r['identical_rows']:.1f} % of the rows identical; moments (relative): "
                   + ", ".join(f"{k} {v:+.1e}" for k, v in r["beam"].items()) + "."]
+    L += ["", "**Where the runs part (`Linac2.in`).** The first AvgOut/RMSOut rows agree to ~1e-14; the",
+          "first space-charge step inside the first drift (card 7) already changes the energy spread",
+          "by 1.9e-7 relative, far above rounding: the space-charge kick of the 2008 TRAVEL 4.06 differs",
+          "from d452ecc (as in the LINAC4 MEBT Windows check). From card 37 particles are lost",
+          "differently (0.012 %), and the 2008 rms phase has spikes our run does not have (card 906:",
+          "0.57 rad against 0.15 rad), likely a few particles far out in phase. To ask the TRAVEL",
+          "developers which space-charge change happened between 4.06 and 4.08."]
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "report.md").write_text("\n".join(L) + "\n")
 

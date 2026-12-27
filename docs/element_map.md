@@ -334,6 +334,15 @@ single reference particle) and set every gap's `lag` and every dp0c from it: equ
 WC equals the synchronous energy; (b) to reproduce TRAVEL exactly, a beam-following reference
 (a collective element computing dp0c from the beam mean), which is not standard xsuite physics.
 
+**Measured (2026-12-27, D31, `validation/m4_4_n3/report.md`):** (a) implemented as
+`TrvState.reference = "synchronous"` + `native.freeze_gap_phases`. LINAC4 MEBT -> PIMS with space
+charge: gap phases change by <= 1.2e-3 deg, beam moments by <= 1e-5 relative, no particle lost
+differently (TRAVEL elements and native elements alike); phases frozen in advance are bit-identical
+to phases computed during tracking. Expected "equivalent when WC = WSYNC": confirmed, the beam
+dependence of TRAVEL's phases is negligible for LINAC4. With N3 the native LINAC4 model
+(`native_n3`: exact drift, mat-kick-mat-exact quadrupole, RFGap panofsky, phases fixed in advance)
+needs no TRAVEL bookkeeping and stays within 0.4 % of TRAVEL in rms sizes and emittances.
+
 ### Physics file
 `physics/card21_22_cavity.md`
 

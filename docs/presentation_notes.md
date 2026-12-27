@@ -415,3 +415,43 @@ and the transfer line (nominal 2019). One change at a time against the bit-exact
 * **Pitfall found on the way:** TRAVEL multiplies the gap voltage by the signed charge state (H- decks
   have negative voltages), xtrack by abs(q0) charge_ratio; a direct copy of the voltage loses the
   whole H- beam in the DTL. The swap uses sign(CHARGE) VOLT (D30).
+
+## Native LINAC4 without TRAVEL bookkeeping: combined swap and N3 (M4.4, 2026-12-27)
+
+`validation/m4_4_combined/report.md`, `validation/m4_4_n3/report.md`.
+* Native drift + quadrupole + RFGap together (MEBT -> PIMS with space charge, 89k particles): rms
+  sizes and emittances within 0.2 % (closest models) to 0.5 % (exact models) of TRAVEL; 14 to 68
+  particles lost differently; +0.27 keV mean energy. The effects of the three swaps add: combined
+  minus sum of the single swaps <= 2e-4 relative.
+* With `xt.Cavity`'s physics instead (no RF focusing): 8853 particles lost differently, emittances
+  x2 to x4.7: the RF gap element is the one piece xsuite must gain (N1, RFGap).
+* N3: replacing TRAVEL's beam-following phase reference (mean beam energy WC) by the synchronous
+  particle moves the LINAC4 gap phases by <= 1.2e-3 deg and the beam by <= 1e-5: TRAVEL's beam
+  dependence is negligible here, and the native line can take phases computed in advance
+  (bit-identical to computing them on the fly).
+* Noise floor for comparison: 1 ULP on the physical constants changes the result by 1e-13 to 1e-9.
+
+## Old Windows TRAVEL against today's (Linac2 2008, LINAC3 IH 2013; 2026-12-27)
+
+`validation/m6_linac2/report.md`, `validation/m6_linac3_ih/report.md`. Our xtravel reproduces
+today's TRAVEL (d452ecc) bit for bit on all 3 Linac2 decks and all 3 IH decks. Against the stored
+outputs of the old Windows TRAVEL 4.06:
+* IH (no space charge): identical to 1e-13 for the first 150 cards; then a rounding-level difference
+  grows, one particle is lost differently, and as the beam is largely outside the bucket its mean
+  energy differs by 3 % at the end. Pure numerics: chaotic amplification in a debunched beam.
+* Linac2 (space charge): differs already at the first space-charge step (1.9e-7 in the energy
+  spread), i.e. the space-charge kick changed between 4.06 and 4.08 (same pattern as the LINAC4
+  MEBT). End of Linac2: rms phase differs by 79 %, energy spread by 49 %. Question for the TRAVEL
+  developers.
+* Practical lesson: old stored outputs are a reference only up to the version's space-charge
+  model; a debunched beam makes any two codes (or compilers) diverge.
+
+## ALLCARDS: one synthetic linac with every TRAVEL card (D32, 2026-12-27)
+
+`validation/allcards/`. 1 MeV MEBT with buncher, DTL, 4-bend chicane with quadrupoles, 10
+accelerating cavities with doublets and a frequency jump; 40.6 MeV, 28 m; matched with xtravel itself
+to beta <= 44 m, abs(D) <= 0.21 m (limits 50 m, 2 m); 2 mA space charge. Stage A (cards ported so
+far) is bit-exact: 0 ULP after every card, all output rows identical, one xt.Line identical. Each
+remaining card is added as it is ported: the end state is a single deck proving the 1-to-1
+transcription of every card.
+

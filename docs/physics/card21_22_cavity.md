@@ -97,8 +97,15 @@ LINAC4 gap (`native.NativeGap`, phase from TRAVEL's synchronous particle, D30):
 particles lost differently; with `xt.Cavity`'s physics (radial_model 0) 3600 more particles lost and
 the y emittance x4.7. Single gap: `RFGap` = the NumPy model to rounding; the NumPy model with
 TRAVEL's approximations = `CavityTrv` to rounding; K with gamma (Q24) is the whole physics
-difference (5e-4 of the rms energy kick). N3 (the reference phase without TRAVEL's beam-following
-RFPHI) is still open.
+difference (5e-4 of the rms energy kick).
+
+**N3 (2026-12-27, D31, `validation/m4_4_n3/report.md`):** `TrvState.reference = "synchronous"`
+(`native.set_reference`) replaces WC by the synchronous energy WSYNC in the RFPHI correction, so the
+gap phases depend on P0 only; `native.freeze_gap_phases` then fixes them in advance (bit-identical
+to computing them during tracking: the native line needs no beam-dependent bookkeeping). LINAC4: the
+phases move by at most 1.2e-3 deg (DTL), 6e-5 deg (CCDTL), 7e-8 deg (PIMS); the beam moments by
+<= 1e-5 relative, no particle lost differently: 100-1000 times below the element-model differences
+of the combined swap. Default `"beam"` stays bit-exact TRAVEL.
 
 `xt.Cavity` + `xt.ReferenceEnergyIncrease` reproduce only the longitudinal part of TRAVEL's gap.
 For an equivalent native model, xtrack needs:

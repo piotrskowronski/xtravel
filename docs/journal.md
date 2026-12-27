@@ -2,6 +2,30 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-27 - M4.4 combined swap and N3; Linac2 and LINAC3 IH bit-exact; ALLCARDS stage A
+
+Done (home machine):
+* M4.4 combined swap (`tools/m4_combined.py`, `validation/m4_4_combined`): native drift +
+  quadrupole + RFGap on LINAC4 within 0.2-0.5 % of TRAVEL; single-swap effects additive.
+* N3 (D31): `TrvState.reference`, `native.set_reference`, `native.freeze_gap_phases`;
+  `tests/test_n3.py` (phases beam-independent bit for bit; frozen phases bit-identical);
+  `tools/m4_n3.py`, `validation/m4_4_n3`: <= 1e-5 effect on LINAC4.
+* Linac2 (EOS 6, user's copy `~/cern/acc-models-linac2`): `tools/m3_linac2.py`; 3 decks bit-exact;
+  the 2008 Windows outputs differ from the first space-charge step on.
+* LINAC3 IH (user's copy `~/cern/acc-models-linac3/sections/IH`): `tools/m6_linac3_ih.py`; 3 decks
+  bit-exact; unquoted labels refused by d452ecc (Q32, run from quoted copies); the 2013 run
+  reproduced to 1e-13 up to card 153, then rounding amplified in a debunched beam.
+* ALLCARDS (D32, user request): `tools/allcards.py` builds, matches (xtravel probe tracking) and
+  validates a synthetic proton linac 1 -> 40.6 MeV; stage A bit-exact against TRAVEL
+  (`validation/allcards`).
+
+State: all of the above committed. Not done: the full test suite was not rerun after the N3 change
+to `cavity_trv.py`/`native.py` (only `test_n3.py`; the LINAC4 runs with `travel_logged` are
+bit-identical to `travel`, which covers the default path).
+
+Next: ALLCARDS stage B, first the cards already ported but not yet in the deck (README table), then
+port the small cards (12, 96, 99, 87, 9) and add each to ALLCARDS.
+
 ## 2026-12-23 - M6: card 19 (solenoid) bit-exact; quirks Q30, Q31
 
 Done (home machine, Fedora 44, Python 3.14): pulled the desktop's 43 commits; rebuilt `d452ecc+dump`

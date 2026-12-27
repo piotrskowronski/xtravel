@@ -1,2 +1,3 @@
 *.patch -text
 tests/data/** -text
+reference/decks/** -text
