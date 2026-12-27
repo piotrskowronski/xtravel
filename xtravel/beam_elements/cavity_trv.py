@@ -19,7 +19,7 @@ after every physical element) as global state; the cavity reads all three. Here:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import xobjects as xo
@@ -43,6 +43,11 @@ class TrvState:
     x2c: float = 0.0           # RMSOUTPUT X2C, Y2C [m2]
     y2c: float = 0.0
     sc: object = None          # scheff_trv.ScState once card 24 was seen
+    # N3 (M4.4): "beam" = TRAVEL (the RFPHI correction uses the beam mean energy WC, bit-exact);
+    # "synchronous" = WC replaced by the synchronous energy WSYNC, so the gap phases no longer
+    # depend on the beam and can be computed in advance
+    reference: str = "beam"
+    gap_phases: list = field(default_factory=list)   # ALPHA of every gap passage, in order
     recorder: object = None    # callable(kind) for the SC snapshots (track_cards), or None
 
     @property
@@ -141,7 +146,11 @@ class CavityTrv:
         if st.rfph != 0 and st.rfphi == 0:                     # first cavity after card 21
             st.rfphi = self.dphi
         elif st.rfph != 0:
-            wc = st.wc
+            if st.reference == "beam":
+                wc = st.wc
+            else:                                              # N3: WSYNC as in track()
+                bg0 = _div(p0, mass)
+                wc = mass * (_sqrt(bg0 * bg0 + 1.0) - 1.0)
             betaa = _div(_sqrt(wc * wc + 2 * wc * mass), wc + mass)   # BETAAA from WC
             gammaa = _div(1.0, _sqrt(1 - beta0 * beta0))                    # from BETA0 (Q2)
             rfphi = st.rfphi - TWOPI * st.rfph                           # RFPHI - TWOPI*RFPH
@@ -150,7 +159,9 @@ class CavityTrv:
             rfphi = rfphi + _div(self.e0ltp * _sin(rfphi), denom)
             rfphi = rfphi - TWOPI * float(fortran_int(_div(rfphi, TWOPI)))    # INT(RFPHI / TWOPI)
             st.rfphi = rfphi
-        return st.rfphi if st.rfph != 0 else self.dphi
+        alpha = st.rfphi if st.rfph != 0 else self.dphi
+        st.gap_phases.append(alpha)
+        return alpha
 
     def track(self, particles):
         st = self.state

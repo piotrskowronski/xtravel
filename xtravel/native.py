@@ -32,7 +32,7 @@ import numpy as np
 
 from .beam_elements import (DriftTrv, QuadrupoleTrv, RFGap, ToNativeTrv, ToTravelTrv,
                              twopifreq_from_freq)
-from .beam_elements.cavity_trv import CavityTrv
+from .beam_elements.cavity_trv import CavityTrv, TrvState
 from .constants import CLIGHT
 
 DRIFT_MODELS = ("expanded", "exact")     # xt.Drift models (kernel model 1, 2)
@@ -79,6 +79,7 @@ class NativeGap:
         sign = math.copysign(1.0, cav.state.charge)
         self.gap = RFGap(voltage=sign * cav.volt * 1e-9, frequency=cav.harm * cav.state.freq,
                          radial_model=int(radial_model), update_p0c=1)
+        self.fixed_phases = None     # N3 frozen: iterator of ALPHA computed in advance, or None
 
     def track(self, particles):
         ctx = particles._context
@@ -88,7 +89,11 @@ class NativeGap:
             return
         p0 = float(ctx.nparray_from_context_array(particles.p0c)[0])
         self.gap.frequency = self.cav.harm * self.cav.state.freq       # FREQ now (card 2)
-        self.gap.phase = self.cav.synchronous_phase(p0) + math.pi / 2
+        if self.fixed_phases is not None:                    # N3: phase fixed in advance
+            alpha = next(self.fixed_phases)
+        else:
+            alpha = self.cav.synchronous_phase(p0)
+        self.gap.phase = alpha + math.pi / 2
         self.gap.track(particles)
         # TRAVEL sets P0 = NEWP0 for every row; RFGap updates the alive ones only
         p0c = np.asarray(ctx.nparray_from_context_array(particles.p0c))
@@ -179,3 +184,32 @@ def swap_line(line: xt.Line, drift: str | None = None, quad: str | None = None,
     out = xt.Line(elements=elements, element_names=names)
     out.config.XTRACK_GLOBAL_XY_LIMIT = None
     return out
+
+
+def set_reference(line: xt.Line, reference: str):
+    """N3: ``"beam"`` (TRAVEL: gap phases follow the beam mean energy WC) or ``"synchronous"`` (WC
+    replaced by the synchronous energy: phases independent of the beam). Sets the TrvState shared
+    by the line's elements and returns it (its ``gap_phases`` logs ALPHA of every gap)."""
+    if reference not in ("beam", "synchronous"):
+        raise ValueError(f"reference must be beam or synchronous, not {reference!r}")
+    states = {id(e.state): e.state for e in line.element_dict.values()
+              if isinstance(getattr(e, "state", None), TrvState)}
+    for e in line.element_dict.values():
+        if isinstance(e, NativeGap):
+            states[id(e.cav.state)] = e.cav.state
+    if len(states) != 1:
+        raise RuntimeError(f"expected one TrvState in the line, found {len(states)}")
+    state = next(iter(states.values()))
+    state.reference = reference
+    return state
+
+
+def freeze_gap_phases(line: xt.Line, phases):
+    """N3: every NativeGap of ``line`` takes its phase, in passage order, from ``phases`` (ALPHA
+    [rad], e.g. the ``gap_phases`` of a synchronous-reference run) instead of TRAVEL's bookkeeping."""
+    it = iter([float(a) for a in phases])
+    gaps = [e for e in line.element_dict.values() if isinstance(e, NativeGap)]
+    for g in gaps:
+        g.fixed_phases = it
+    return len(gaps)
+
