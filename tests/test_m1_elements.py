@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from m1_cases import (ACCCOLUMN, NEWBEAM, APERTURE, BEND, CAVITY, DRIFT, FILTER, COULOMB, FIELDMAP, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
+from m1_cases import (ABSORBER, FIELDABS, RANDOM_DET, ACCCOLUMN, NEWBEAM, APERTURE, BEND, CAVITY, DRIFT, FILTER, COULOMB, FIELDMAP, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
                       ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SMALL, SOLENOID, SPACECHARGE_DRIFT,
                       SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
@@ -38,12 +38,19 @@ def beams(tmp_path_factory):
     d = tmp_path_factory.mktemp("beams")
     dtl = read_dat(DTL_BEAM)
     out = {}
-    for name, b in {"dtl": dtl, "handpicked": handpicked_beam(dtl),
-                    "boundary": aperture_beam(dtl)}.items():
+    hp = handpicked_beam(dtl)
+    c = hp.cord.copy()
+    c[(c[:, 0] * c[:, 0] + c[:, 2] * c[:, 2]) == 0, 0] = 1e-6    # off axis: x^2 + y^2 > 0 (Q52)
+    import dataclasses
+    for name, b in {"dtl": dtl, "handpicked": hp, "boundary": aperture_beam(dtl),
+                    "offaxis": dataclasses.replace(hp, cord=c)}.items():
         out[name] = d / f"{name}.DAT"
         write_dat(out[name], b)
     return out
 
+
+CASES_M6 = ([("6r", k, v[1], b) for k, v in RANDOM_DET.items() for b in ("dtl", "boundary")]
+            + [("6s", k, v[1], b) for k, v in FIELDABS.items() for b in ("dtl", "offaxis")])
 
 CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpicked")]
          + [("1b", k, v[1], b) for k, v in QUAD.items() for b in ("dtl", "handpicked")]
@@ -65,7 +72,7 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
                                             ("6h", SOLENOID), ("6i", SMALL), ("6j", MATRIX),
                                             ("6k", MULTIPOLE), ("6l", FRINGE),
                                             ("6m", REMATCH), ("6n", COULOMB), ("6o", FIELDMAP),
-                                            ("6p", ACCCOLUMN))
+                                            ("6p", ACCCOLUMN), ("6q", ABSORBER))
             for k, v in group.items() for b in ("dtl", "handpicked", "boundary")
             if not (uses_sc(v[1]) and b == "boundary")    # NaN under SC crashes TRAVEL (Q16)
             # the sextupole kick does not converge in NS (Q37): with NS = 4 handpicked particles
@@ -77,6 +84,9 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
             and not (k.startswith("rfq") and b == "boundary")
             # Coulomb's law is O(N^2): the DTL beam (89 204 particles) for one case only
             and not (k.startswith("clb_") and k != "clb_drift" and b == "dtl")])
+
+
+CASES = CASES + CASES_M6
 
 
 @needs_travel
@@ -174,3 +184,33 @@ def test_new_beam_not_in_line(tmp_path):
     deck = write_deck(tmp_path / "deck.txt", NEWBEAM["nb_drift"][1])
     with pytest.raises(NotImplementedError, match="card 87"):
         line_from_deck(read_deck(deck), read_dat(DTL_BEAM))
+
+
+RANDOM_STAT = {
+    "r1_spread": ('3 0.1 "d";\n1 0.1 1 0.1 1 5 1;\n3 0.1 "d2";\n5 0.1 3 2 "q";',
+                  '3 0.1 "d";\n1 0.1 1 0.1 1 5 1.05;\n3 0.1 "d2";\n5 0.1 3 2 "q";'),
+    "ab_scat": ('23 2;\n10 0.00001 6 12.011 2.2 78e-9 0.1 42.7 1 0;\n3 0.1 "d2";',
+                '23 2;\n10 0.00001 6 12.011 2.2 78e-9 0.1 42.7 1.05 0;\n3 0.1 "d2";'),
+}
+
+
+@needs_travel
+@pytest.mark.parametrize("key", list(RANDOM_STAT))
+def test_random_statistical(key, beams, tmp_path):
+    """Random cards (D39): TRAVEL's generator is seeded from the OS (Q50), so the beams are compared
+    by moments (5 standard errors) on the DTL beam; a 5 % change of the spread must fail."""
+    from xtravel.compare import snapshots_from_trackdump
+    from xtravel.coords import particles_from_beam
+    from xtravel.fortran import read_trackdump
+    from xtravel.lattice import track_cards
+    from xtravel.validate import compare_statistical, run_statistical
+    body, altered = RANDOM_STAT[key]
+    deck = write_deck(tmp_path / "deck.txt", body, key)
+    res = run_statistical(deck, beams["dtl"], tmp_path / "trv", seed=1)
+    assert res.passes, list(zip(res.keys, res.worst))
+    ref = snapshots_from_trackdump(read_trackdump(tmp_path / "trv" / "TRACKDUMP.BIN"))
+    beam = flag_dead(read_dat(beams["dtl"]))
+    deck2 = write_deck(tmp_path / "deck2.txt", altered, key)
+    test = track_cards(elements_from_deck(read_deck(deck2), beam, seed=1),
+                       particles_from_beam(beam), beam)
+    assert not compare_statistical(ref, test).passes

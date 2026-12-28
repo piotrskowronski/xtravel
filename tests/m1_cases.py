@@ -597,3 +597,45 @@ ACCCOLUMN = {
     "ac_aper": ("NS = 6, -20 kV, circular aperture 2.5 mm kept",
                 '13 1 1;\n15 0.25;\n23 6;\n27 0.2 -0.02 5 "col";\n3 0.1 "d";'),
 }
+
+
+# M6 card 1 without spreads (deterministic: only the momentum shift); random spreads are checked
+# statistically (test_random_statistical, D39). Not on the handpicked beam: a coordinate -0.0 gets
+# 0 x (random sign), whose sign is random
+RANDOM_DET = {
+    "r1_shift": ("card 1, momentum shift only", '3 0.1 "d";\n1 0 0 0 0 0 0 0.0005;\n3 0.1 "d2";'),
+    "r1_stop": ("card 1, shift below -P1: particles stopped",
+                '3 0.1 "d";\n1 0 0 0 0 0 0 -0.076;\n3 0.1 "d2";'),
+    "r1_short": ("card 1 with 7 words (no shift)", '3 0.1 "d";\n1 0 0 0 0 0 0;\n3 0.1 "d2";'),
+}
+
+# M6 card 10 without multiple scattering (Moliere parameter 0): deterministic, bit-exact
+ABSORBER = {
+    "ab_thin": ("10 um copper foil", '3 0.1 "d";\n10 0.00001 29 63.546 8.96 322e-9 0.1;\n3 0.1 "d2";'),
+    "ab_ns": ("NS = 4, 20 um carbon in a 2 kG solenoid field (SOLO)",
+              '23 4;\n10 0.00002 6 12.011 2.2 78e-9 0.1 42.7 0 2;\n3 0.1 "d2";'),
+    "ab_eps": ("aluminium, eps / eps0 = 1.5 (the other density-effect branch)",
+               '10 0.00001 13 26.98 2.7 166e-9 1.5 24 0 0;\n3 0.1 "d2";'),
+    "ab_stop": ("1 mm copper: the whole beam stopped", '10 0.001 29 63.546 8.96 322e-9 0.1;\n3 0.1 "d2";'),
+    "ab_sc": ("beryllium under space charge and RF phase",
+              '23 2;\n24 62.44 20 0 0 0 0 0 1;\n21 1;\n10 0.00001 4 9.012 1.85 63.7e-9 0.1 65.19 0 1;'
+              '\n3 0.1 "d2";'),
+}
+
+# M6 cards 60-69 (absorber in an (r, z) map, Q52): TRAVEL reads before SOLF for a particle on the
+# axis (r = 0, also x, y denormal), so the handpicked beam is shifted off axis (test fixture)
+FIELDABS = {
+    "fa_e": ("64: static E, carbon 1 mg/cm3", "64 0.08 6 12.011 0.001 78e-9 0.1 'MAP_E.txt' 0 1;"),
+    "fa_rfe": ("65: RF E (TSTART from DPHI alone, Q52)", "65 0.08 6 12.011 0.001 78e-9 0.1 'MAP_E.txt' -30 1;"),
+    "fa_b": ("66: static B, 1e-8 g/cm3 (DIFABSB drag)", "66 0.08 6 12.011 1e-8 78e-9 0.1 'MAP_B.txt' 0 1;"),
+    "fa_rfb": ("67: RF B", "67 0.08 6 12.011 1e-8 78e-9 0.1 'MAP_B.txt' 45 1;"),
+    "fa_eb": ("60: static E and B", "60 0.08 6 12.011 1e-8 78e-9 0.1 'MAP_EB.txt' 0 1 1;"),
+    "fa_rf_eb": ("63: RF E and B, scales 0.8, 0.5", "63 0.08 6 12.011 1e-8 78e-9 0.1 'MAP_EB.txt' 20 0.8 0.5;"),
+    "fa_none": ("68: no field (drift, no drag)", "68 0.08 6 12.011 0.001 78e-9 0.1 'MAP_EB.txt' 0;"),
+    "fa_ns": ("61, NS = 3", "23 3;\n61 0.08 6 12.011 1e-8 78e-9 0.1 'MAP_EB.txt' 20 1 1;\n3 0.05 \"d\";"),
+    "fa_sc": ("65 under space charge, NS = 2",
+              "24 62.44 20 0 0 0 0 0 1;\n23 2;\n65 0.08 6 12.011 0.001 78e-9 0.1 'MAP_E.txt' -30 1;\n3 0.05 \"d\";"),
+    "fa_dense": ("65, carbon 50 mg/cm3", "65 0.08 6 12.011 0.05 78e-9 0.1 'MAP_E.txt' -30 1;"),
+    "fa_chain": ("two 65 cards (TEND kept)", "65 0.04 6 12.011 0.001 78e-9 0.1 'MAP_E.txt' -30 1;\n65 0.04 6 12.011 0.001 78e-9 0.1 'MAP_E.txt' -30 1;"
+                 "\n3 0.05 \"d\";"),
+}

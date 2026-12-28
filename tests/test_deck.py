@@ -81,8 +81,8 @@ def test_unit_conversions(tmp_path):
 
 
 def test_unsupported_card(tmp_path):
-    with pytest.raises(NotImplementedError, match="card type 1"):
-        deck_data(read_deck(write(tmp_path, "1 0 0 0 0 0 0 0 ;\n")))   # random shift: not ported yet
+    with pytest.raises(NotImplementedError, match="card type 31"):
+        deck_data(read_deck(write(tmp_path, "31 1 ;\n")))   # decay: not ported yet
 
 
 def test_column_conversion(tmp_path):

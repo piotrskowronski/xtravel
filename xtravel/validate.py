@@ -6,6 +6,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from .compare import RunComparison, compare_runs, snapshots_from_trackdump
 from .coords import particles_from_beam
 from .deck import read_deck
@@ -31,6 +33,75 @@ def run_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
     beam = flag_dead(read_dat(beam_file))
     test = track_cards(elements_from_deck(read_deck(deck), beam), particles_from_beam(beam), beam)
     return compare_runs(ref, test)
+
+
+@dataclass
+class StatResult:
+    """Random cards (D39): TRAVEL and xtravel draw different random numbers, so the beams are
+    compared by their moments at every snapshot, within ``nsigma`` standard errors."""
+    keys: list
+    worst: list          # per snapshot: (max |difference| / standard error, what)
+    passes: bool
+    nsigma: float
+
+
+def _stat_rows(cord):
+    alive = cord[:, 6] == 0
+    return cord[alive][:, :6]
+
+
+def compare_statistical(ref, test, nsigma: float = 5.0) -> StatResult:
+    """Per snapshot (same keys): alive counts within nsigma sqrt(lost + 1); per coordinate the mean
+    within nsigma sqrt((var_ref + var_test) / n) and the variance within
+    nsigma sqrt(2 / n) (var_ref + var_test) / 2 (+ 1e-300)."""
+    names = ("x", "xp", "y", "yp", "phi", "dp")
+    tk = {s.key: s for s in test}
+    keys, worst, ok = [], [], True
+    for r in ref:
+        t = tk.get(r.key)
+        if t is None:
+            ok = False
+            worst.append((np.inf, "missing snapshot"))
+            keys.append(r.key)
+            continue
+        a, b = _stat_rows(r.cord), _stat_rows(t.cord)
+        na, nb = len(a), len(b)
+        nall = len(r.cord)
+        lost = max(nall - na, nall - nb)
+        cand = [(abs(na - nb) / np.sqrt(lost + 1.0), "alive")]
+        if na > 1 and nb > 1:
+            n = min(na, nb)
+            with np.errstate(all="ignore"):
+                for i, nm in enumerate(names):
+                    va, vb = a[:, i].var(), b[:, i].var()
+                    se_m = np.sqrt((va + vb) / n) + 1e-300
+                    se_v = np.sqrt(2.0 / n) * (va + vb) / 2 + 1e-300
+                    cand.append((abs(a[:, i].mean() - b[:, i].mean()) / se_m, f"mean {nm}"))
+                    cand.append((abs(va - vb) / se_v, f"var {nm}"))
+        w = max(cand, key=lambda c: (np.nan_to_num(c[0], nan=np.inf)))
+        if not w[0] <= nsigma:
+            ok = False
+        keys.append(r.key)
+        worst.append(w)
+    return StatResult(keys, worst, ok, nsigma)
+
+
+def run_statistical(deck: Path | str, beam_file: Path | str, workdir: Path | str,
+                    seed=0, nsigma: float = 5.0, sc: bool = False,
+                    timeout: float = 600) -> StatResult:
+    """``run_case`` for decks with random cards (1, 10, 31, 60-69; D39): moments, not bits."""
+    deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
+    run = run_travel(travel_executable(DUMP_BUILD), beam_file, deck, workdir,
+                     extra_files=read_deck(deck).input_files(),
+                     env={"XTRAVEL_DUMP": "ELEM,SC" if sc else "ELEM"}, timeout=timeout)
+    if run.returncode != 0:
+        raise RuntimeError(f"TRAVEL failed (rc={run.returncode}) on {deck.name}:\n"
+                           + run.stdout[-1500:])
+    ref = snapshots_from_trackdump(read_trackdump(workdir / "TRACKDUMP.BIN"))
+    beam = flag_dead(read_dat(beam_file))
+    test = track_cards(elements_from_deck(read_deck(deck), beam, seed=seed),
+                       particles_from_beam(beam), beam)
+    return compare_statistical(ref, test, nsigma)
 
 
 def write_deck(path: Path | str, body: str, comment: str = "xtravel test deck") -> Path:

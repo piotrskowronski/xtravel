@@ -29,18 +29,22 @@ from .beam_elements.fieldmap_trv import (FieldMap2DTrv, FieldMap3DTrv, FieldMapE
 from .beam_elements.fieldmap_rfq_trv import FieldMapRfqTrv
 from .beam_elements.newbeam_trv import NewBeamTrv
 from .beam_elements.acccolumn_trv import AccColumnTrv, column_sections
+from .beam_elements.random_trv import RandomAddTrv, TrvRandom
+from .beam_elements.absorber_trv import EnergyLossTrv, MultiScatTrv, TwopifreqResetTrv
+from .beam_elements.fieldmap_abs_trv import FieldMapAbsTrv
 from .compare import Snapshot
 from .coords import beam_from_particles
+from .constants import TWOPI
 from .deck import Card, Deck, DeckError, card_data, nint
 from .fieldmap import read_map2d, read_map3d, read_rfq
 from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70, 35, 72, 81, 83, 86, 97}  # 97: reseeds the RNG   # + reference and acceptance output
-PORTED = set(range(40, 60)) | {11, 27, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = set(range(40, 60)) | {27, 71} | {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 85, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = set(range(40, 70)) | {1, 10, 11, 27, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = set(range(40, 70)) | {1, 10, 27, 71} | {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 85, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = set(range(40, 60)) | {27, 71} | {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
+ADDS_ELEMENT = set(range(40, 70)) | {10, 27, 71} | {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
 # ISPHYSICAL (Nu.f90) for every card type, ported or not: NEXTYPE skips the others
 ISPHYSICAL = ({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 18, 19, 20, 22, 26, 27, 28, 30, 71, 82, 85, 96}
               | set(range(40, 70)))
@@ -153,7 +157,8 @@ def execution_order(cards: list[Card]) -> list[Card]:
     return out
 
 
-def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
+def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntry]:
+    """``seed``: of the random cards' generator (1, 10, 31, 60-69; D39)."""
     ns = 1                                     # TravMain: NSI = 1
     nelm = 0                                   # POSITION_MOD: physical elements so far
     rfph = 0.0                                 # RFVALUES_MOD RFPH, known from the card order
@@ -161,7 +166,8 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     he1 = he1_from_freq(beam.freq)
     freq = beam.freq                           # PARAMS FREQ as known at build time (card 2)
     sec = False                                # SECONDORDER_MOD SEC (card 17), known from card order
-    state = TrvState(mass=beam.mass, charge=beam.charge, freq=beam.freq, phi0=beam.phi0)
+    state = TrvState(mass=beam.mass, charge=beam.charge, freq=beam.freq, phi0=beam.phi0,
+                     rng=TrvRandom(seed))
     aper = _ApertureState()
     multvolt, prod = False, 0.0                # MULTVOLTAGES_MOD (card 99), known from card order
     sc_card = False                            # a card 24 with a positive current was seen
@@ -334,6 +340,43 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             if nextype[id(card)] != t:
                 body.append(FieldMapEndTrv(fmrun))
             add(card, body + [AvgOutTrv(state)])
+        elif t == 1:
+            # RayRun card 1 (ISPHYSICAL, no ADDPHYSICAL): RANDADD on every alive particle, then
+            # the OPTIONS block; random numbers from xtravel's generator (D39)
+            aper.end_physical()
+            add(card, [RandomAddTrv(data[1:7], data[7], state, nelm), AvgOutTrv(state)])
+        elif t == 10:
+            # RayRun card 10: ADDPHYSICAL('ABSORBER'); [aperture] NS x ABSORBER(D2) [aperture];
+            # OPTIONS block. ABSORBER: per half section ENERGYLOSS(D2/2), SOLO(D2/2) with
+            # TWOPIFREQ = 0, TWOPIFREQ = TWOPI * FREQ, MULTISCAT if MOLIERPAR /= 0; SPACECHARGES,
+            # RFPHASE between the halves. data: FLL, Z, A, density, I [GeV], eps, X0, Moliere, B [T]
+            fll = float(data[1])
+            znum = nint(data[2])
+            mat = (znum, float(data[3]), float(data[4]), float(data[5]), float(data[6]))
+            radlen, molier, b = float(data[7]), float(data[8]), float(data[9])
+            body = [ApertureTrv.from_qap(aper.qap, nelm)] if aper.cap else []
+            if ns > 0:
+                d2 = fll / ns
+
+                def absorber_half():
+                    els = [EnergyLossTrv(0.5 * d2, *mat, state, nelm),
+                           SolenoidTrv(length=fll, bstrength=b, ns=ns, twopifreq=0.0, n_half_steps=1),
+                           TwopifreqResetTrv(state)]
+                    if molier != 0:
+                        els.append(MultiScatTrv(0.5 * d2, molier, mat[2], radlen, state))
+                    return els
+                for _ in range(ns):
+                    body += absorber_half()
+                    if sc_card:
+                        body.append(SpaceChargeTrv(d2, state, nelm))
+                    if rfph != 0:
+                        body.append(RFPhaseTrv(d2, 1, state))
+                    body += absorber_half()
+                twopifreq = TWOPI * freq               # left by the absorber (0 if FREQ = 0)
+            if aper.cap:
+                body.append(ApertureTrv.from_qap(aper.qap, nelm))
+            aper.end_physical()
+            add(card, body + [AvgOutTrv(state)])
         elif t == 27:
             # RayRun card 27 (D40, Q41): NSLOC sections; [aperture] NSLOC x [ACCL half,
             # SPACECHARGES(DLEN), DECAY, RFPHASE(DLEN), ACCL half] [aperture]; OPTIONS block.
@@ -354,6 +397,33 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             if aper.cap:
                 body.append(ApertureTrv.from_qap(aper.qap, nelm))
             aper.end_physical()
+            add(card, body + [AvgOutTrv(state)])
+        elif 60 <= t <= 69:
+            # RayRun cards 60-69: EBINIT2D(TYPFIELD = NTYPE - 60); NS x [EBABS2D(LL), SPACECHARGES(D2),
+            # DECAY, EBABS2D(LL)] (no NS2 reduction, aperture or RFPHASE); IF (NEXTYPE /= NTYPE)
+            # TEND = 0; OPTIONS block. data: FLL, Z, A, density, I, eps, file, DPHI, ESCALE, BSCALE
+            typ = t - 60
+            path = deck.path(data[7])
+            key = (str(path), typ, False)
+            if key not in maps:
+                maps[key] = read_map2d(path, typ)
+            solf = maps[key]
+            fll = float(data[1])
+            mat = (nint(data[2]), float(data[3]), float(data[4]), float(data[5]), float(data[6]))
+            body = [FieldMapInitTrv(fmrun, solf, fll, data[8], twopifreq, state, with_phi0=False)]
+            if ns > 0:
+                d2 = fll / ns
+                ll = d2 * 0.5
+                half = lambda: FieldMapAbsTrv(fmrun, solf, typ, ll, data[9], data[10], mat, twopifreq,
+                                              state, nelm)
+                for _ in range(ns):
+                    body.append(half())
+                    if sc_card:
+                        body.append(SpaceChargeTrv(d2, state, nelm))
+                    body.append(half())
+            aper.end_physical()
+            if nextype[id(card)] != t:
+                body.append(FieldMapEndTrv(fmrun))
             add(card, body + [AvgOutTrv(state)])
         elif t == 87:
             # DATREAD: new CORD, NORAYS, P0, PHI0, FREQ, MASS, CHARGE (not WAVEL, TWOPIFREQ, HE1) (D41)

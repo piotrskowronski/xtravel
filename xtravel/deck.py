@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = set(range(40, 60)) | {11, 27, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = set(range(40, 70)) | {1, 10, 11, 27, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -112,12 +112,13 @@ class Deck:
         return name if name.is_absolute() or self.directory is None else self.directory / name
 
     def input_files(self) -> list[Path]:
-        """The input files the deck reads (field maps: cards 11, 40-59, 71; beams: card 87), to copy
+        """The input files the deck reads (field maps: cards 11, 40-69, 71; beams: card 87), to copy
         next to the deck."""
         out = []
         for c in self.cards:
-            if (40 <= c.ntype <= 59 or c.ntype in (11, 71, 87)) and c.nword >= (2 if c.ntype == 87 else 3):
-                p = self.path(c.w(2 if c.ntype == 87 else 3))
+            k = 2 if c.ntype == 87 else (8 if 60 <= c.ntype <= 69 else 3)
+            if (40 <= c.ntype <= 69 or c.ntype in (11, 71, 87)) and c.nword >= k:
+                p = self.path(c.w(k))
                 if p not in out:
                     out.append(p)
         return out
@@ -447,6 +448,26 @@ def card_data(card: Card) -> np.ndarray:
             if nw >= 6:
                 raise DeckError(f"card {card.index}: too many parameters for type {t}")
             d[4] = 0.0
+    elif 60 <= t <= 69:                           # absorber in a field map (RdDeck CASE (60:69))
+        d[1] = w(2)                               # effective length [m]
+        d[2:7] = [w(3), w(4), w(5), w(6), w(7)]   # Z, A, density [g/cm3], I [GeV], eps / eps0
+        d[7] = w(8)                               # file index
+        d[8] = w(9) * DEGREE if nw >= 9 else 0.0  # RF phase [rad]
+        typ = t % 10
+        d[9:11] = 1.0                             # E, B scales
+        if typ <= 3:
+            if nw >= 10:
+                d[9] = w(10)
+            if nw == 11:
+                d[10] = w(11)
+        elif typ <= 7:
+            if nw == 11:
+                raise DeckError(f"card {card.index}: too many parameters for type {t} (TRAVEL "
+                                "stops)")
+            k = 9 if typ <= 5 else 10
+            if nw >= 10:
+                d[k] = w(10)
+            d[19 - k] = 0.0                       # the other scale
     elif t == 11:                                 # MAFIA 3D field (RayRun: commented out)
         # RdDeck checks INQUIRE(FILE=FNAME) with FNAME a local of ESETUP that card 11 never sets
         # (blank with -finit-local-zero): TRAVEL always stops here (Q49)
@@ -472,6 +493,14 @@ def card_data(card: Card) -> np.ndarray:
         d[3] = w(4) * DEGREE
         d[4] = w(5)                               # E scale
         d[5] = w(6)                               # EORU: 0 even z step, 1 z from the map
+    elif t == 1:                                  # random beam addition (D39)
+        d[1:7] = [w(2) * 0.01, w(3) * 0.001, w(4) * 0.01, w(5) * 0.001, w(6) * DEGREE, w(7) * 0.01]
+        d[7] = w(8) if nw == 8 else 0.0           # momentum shift [GeV/c]
+    elif t == 10:                                 # absorber: L, Z, A, density, I, eps; X0, Moliere, B
+        d[1:7] = [w(2), w(3), w(4), w(5), w(6), w(7)]
+        d[7] = w(8) if nw >= 8 else 0.0
+        d[8] = w(9) if nw >= 9 else 0.0
+        d[9] = w(10) * 0.1 if nw >= 10 else 0.0   # kG -> T
     elif t == 27:                                 # accelerator column (D40, Q41)
         d[1] = w(2)                               # physical length [m]
         d[2] = w(3) * 1.0e6                       # accelerating voltage MV -> V

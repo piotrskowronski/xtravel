@@ -12,7 +12,7 @@ that transcription is 1 to 1."
   quadrupoles), `summary.json`, `optics.json` (beta, alpha, D after every card), `cards/` (per-card
   comparison).
 
-## Layout (stage B7, 2026-12-28: 55 card types, Coulomb space charge, 2D, 3D and RFQ field maps)
+## Layout (stage B7, 2026-12-28: 58 card types, Coulomb space charge, 2D, 3D and RFQ field maps)
 
 | section | content | cards |
 |---|---|---|
@@ -57,7 +57,8 @@ Design notes found on the way:
 | 50-59 | 3D maps | end: a 3D gap + deflector map (50) | **done (B7), 0 ULP**; M1 6o, Q48 |
 | 71 | RFQ quadrant map | end: a synthetic RFQ quadrant (EORU 0) | **done (B7), 0 ULP**; M1 6o, Q49 |
 | 11 | MAFIA field | not in the deck: TRAVEL stops at the card (Q49) | refused like TRAVEL |
-| 1, 10, 31, 60-69 | random addition, absorber, decay, absorber with field | a foil/absorber after the chicane; decay with a pion option | RNG: bit-exactness needs a deterministic generator in the reference build and in xtravel (decision when ported) |
+| 1, 10, 60-69 | random addition, absorber, absorber in a field map | end, before the columns: card 1 with a momentum shift only, a 1 um beryllium foil without scattering, card 65 (carbon gas in the RF map) | **done (B7), 0 ULP**; random parts statistical only (D39, D42): `test_random_statistical`; Q52, Q53 |
+| 31 | decay | needs a pion or muon beam | to port (statistical only, D39) |
 | 24 I < 0 | Coulomb space charge | end, a 10 cm drift after card 95 | **done (B6), 0 ULP**; M1 6n (D36) |
 | 35, 72, 81, 83, 86, 97 | reporting only | start and end | **done (B5)**: no beam effect (D35); their files are not compared |
 | 84 | ND emittance (calls AVGOUTPUT: with card 98 on it folds phases, Q34) | - | ported (its AVGOUTPUT); not in ALLCARDS: GETEMIT crashes TRAVEL (Q43) |

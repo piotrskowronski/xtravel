@@ -54,7 +54,7 @@ _ERRORS = {-1: "the reference particle stopped in the field map (TRAVEL: BEAM ST
                "SOLF(IZ, 0, :), out of bounds)",
            -4: "a particle at R on the first mesh line > 0 or a half step before the map (TRAVEL "
                "reads out of bounds)",
-           -5: "a read outside the whole QUAF array (TRAVEL reads out of bounds)"}
+           -5: "a read outside the whole map array, QUAF or SOLF (TRAVEL reads out of bounds)"}
 
 
 class _FieldMapKernels(xo.HybridClass):
@@ -120,10 +120,12 @@ class FieldMapInitTrv:
     isthick = False
 
     def __init__(self, run: FieldMapRun, solf, fll, dphi, twopifreq, state: TrvState,
-                 zstart: float | None = None):
+                 zstart: float | None = None, with_phi0: bool = True):
         """``solf``: SOLF (2D) or QUAF (3D); both have z in [:, 0, ..., 0]. ``zstart``: given
-        instead (card 71: Z0 = 0 and its own FLDLENGTH)."""
+        instead (card 71: Z0 = 0 and its own FLDLENGTH). ``with_phi0``: RayRun passes PHI0 + DPHI
+        (cards 40-59, 71), only DPHI for cards 60-69 (Q52)."""
         self.run, self.dphi, self.twopifreq, self.state = run, float(dphi), twopifreq, state
+        self.with_phi0 = with_phi0
         if zstart is None:
             zline = solf.reshape(solf.shape[0], -1)[:, 0]
             z0 = zline[0]
@@ -137,7 +139,8 @@ class FieldMapInitTrv:
         if r.rfadjust:
             r.tstart = r.tend
         else:
-            r.tstart = -(self.state.phi0 + self.dphi) / self.twopifreq
+            dphi = (self.state.phi0 + self.dphi) if self.with_phi0 else self.dphi
+            r.tstart = -dphi / self.twopifreq
         r.tend = r.tstart
 
 

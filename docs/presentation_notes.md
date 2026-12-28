@@ -502,4 +502,10 @@ Worth a slide each, for the TRAVEL developers:
 ## Random cards (M6, 2026-12-28)
 
 * TRAVEL seeds gfortran's RANDOM_NUMBER from the operating system (bare RANDOM_SEED, Q50): runs
-  with cards 1, 10, 31 or 60-69 are not reproducible, even on the same machine and binary.
+  with cards 1 or 10 (with multiple scattering) or 31 are not reproducible, even on the same machine
+  and binary. Cards 60-69 draw no random number (deterministic, 0 ULP).
+* xtravel draws from its own seeded generator (D39) in TRAVEL's order; these cards are excluded
+  from the bit-precision comparisons and validated by moments (D42): card 1 at 1.1 sigma, multiple
+  scattering at 0.8 sigma, while a 5 % change of the amplitude shows 14-16 sigma.
+* Absorber quirks worth showing (Q52, Q53): the density-effect branch beta > epsilon gives NaN for
+  every epsilon < 1; the field-map absorber drag is ~2 per mesh step even in a thin gas.

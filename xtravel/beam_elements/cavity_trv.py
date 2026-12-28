@@ -58,6 +58,9 @@ class TrvState:
     # the FREQ that PARAMS WAVEL and TWOPIFREQ were derived from (RayRun start, card 2), when FREQ
     # moved since: card 87 (DATREAD) changes FREQ only. None = FREQ itself
     freq_derived: float | None = None
+    rng: object = None         # random_trv.TrvRandom of the random cards (D39), seeded or not
+    # PARAMS TWOPIFREQ set directly: the absorber (card 10) leaves TWOPI * FREQ (0 when FREQ = 0)
+    twopifreq_set: float | None = None
 
     @property
     def wavel(self) -> float:
@@ -69,6 +72,8 @@ class TrvState:
     def twopifreq(self) -> float:
         """PARAMS TWOPIFREQ: TWOPI * FREQ, or 1 if FREQ = 0."""
         from .drift_trv import twopifreq_from_freq
+        if self.twopifreq_set is not None:
+            return self.twopifreq_set
         return twopifreq_from_freq(self.freq if self.freq_derived is None else self.freq_derived)
 
 
@@ -315,6 +320,7 @@ class RFFrequencyTrv:
         particles.zeta[:] = ctx.nparray_to_context_array(zeta)
         st.freq = self.newfreq
         st.freq_derived = None                     # RayRun: WAVEL, TWOPIFREQ from FREQ
+        st.twopifreq_set = None
         if st.sc is not None:
             from .scheff_trv import checkmesh, indx
             checkmesh(particles, st, indx(particles))

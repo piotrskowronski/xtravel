@@ -42,7 +42,14 @@ Done (home machine):
   `test_new_beam` 5 cases (21 -> 777 particles, SC, gap, card 29, card 2) 0 ULP.
 * Card 27 (`AccColumnTrv`, C `trv_accl`), Q41 reproduced: M1 6p 0 ULP (column skipped, running,
   SC, aperture, all three beams); ALLCARDS adds a skipped and a running column at the end.
-* ALLCARDS B7: 55 card types, 0 ULP every card and as one line, 1534/1541 rows.
+* Card 1 (`RandomAddTrv`) and card 10 (`EnergyLossTrv`, `MultiScatTrv`, C kernels) with xtravel's
+  seeded generator (`TrvRandom`, GAUSSDEV order): deterministic parts 0 ULP (M1 6q, 6r), random parts
+  by moments (`validate.run_statistical`, D42: 1.1 and 0.8 sigma; a 5 % change fails at 14-16 sigma).
+* Cards 60-69 draw no random number: `FieldMapAbsTrv` (C `trv_ebabs2d`) 0 ULP, M1 6s (11 cases);
+  found Q52 (PHI0 ignored, on-axis read before SOLF, DIFABSE sign) and Q53 (density effect NaN for
+  beta > eps < 1, crashes TRAVEL's RMS output; PRINT of DW).
+* ALLCARDS B7: 58 card types, 0 ULP every card and as one line, 1537/1544 rows.
+* Full suite before cards 1/10/60-69: 714 passed, 4 skipped.
 * B2-B6: those cards added to ALLCARDS: 49 card types and Coulomb SC, 0 ULP every card,
   1527/1534 output rows, one xt.Line (84 left out: it crashes TRAVEL, Q43).
 * TRAVEL quirks Q33 (short card 12 zeroes MASS, CHARGE), Q34 (card 98 changes the beam), Q35
@@ -56,7 +63,7 @@ Done (home machine):
 State: committed. Full test suite before cards 14/18/26: 434 passed, 3 skipped; after: see below.
 
 Next: decisions needed on 27 (broken in TRAVEL, Q41) and 87 (the beam can change size mid-deck);
-then the random cards 1, 10, 31, 60-69 (D39); the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
+then card 31 (decay, D39); the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
 
 ## 2026-12-27 - M4.4 combined swap and N3; Linac2 and LINAC3 IH bit-exact; ALLCARDS stage A
 

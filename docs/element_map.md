@@ -517,6 +517,17 @@ in the LINAC4 model unless stated); each section gives the use, the counterpart 
 ### Used in
 No deck.
 
+### TRAVEL
+RANDADD (RandAdd.f90): per alive particle a point uniform in the (x, x') ellipse of semi-axes
+SPREAD(1:2) (sqrt(1 - u1), 2 pi u2), likewise (y, y'), a phase uniform in +-SPREAD(5) and a
+momentum uniform in PSHIFT +- SPREAD(6) P0; stopped if P1 <= 0. 6 RANDOM_NUMBER per particle.
+
+### xtravel
+`RandomAddTrv` (`beam_elements/random_trv.py`, NumPy), xtravel's seeded generator (`TrvRandom`,
+PCG64; `elements_from_deck(..., seed=)`) drawing in TRAVEL's order (D39). Bit-exact without spreads
+(M1 6r); with spreads statistical (`test_random_statistical`: moments within 5 standard errors; a
+5 % change of a spread fails at 14 sigma). TRAVEL's own runs are not reproducible (Q50).
+
 ### xsuite counterpart
 None.
 
@@ -618,6 +629,18 @@ Python: repeat the element list when building the line.
 
 ### Used in
 No deck.
+
+### TRAVEL
+ABSORBER (Absorber.f90): per half section ENERGYLOSS (Bethe-Bloch with density effect, energy
+loss along the path DS, phase from the transit times), SOLO(D2/2) with TWOPIFREQ = 0, then
+TWOPIFREQ = TWOPI * FREQ, then MULTISCAT if the Moliere parameter is not 0 (4 GAUSSDEV per
+particle, polar Box-Muller with a SAVEd deviate). Q53.
+
+### xtravel
+`EnergyLossTrv`, `MultiScatTrv` (C `trv_energyloss`, `trv_multiscat`), `SolenoidTrv`,
+`TwopifreqResetTrv`; Gaussian deviates from `TrvRandom.gauss` (GAUSSDEV's order and saved deviate).
+Without scattering bit-exact (M1 6q, ALLCARDS); with scattering statistical (5 % change of the
+Moliere parameter fails at 16 sigma).
 
 ### xsuite counterpart
 xcoll (`EverestBlock`).
@@ -930,6 +953,17 @@ field per mesh interval (no z interpolation) and Q44-Q47.
 
 ### Used in
 No deck.
+
+### TRAVEL
+EBINIT2D (as cards 40-49, but with DPHI alone: PHI0 ignored), then NS x [EBABS2D, SPACECHARGES,
+DECAY, EBABS2D]: an older copy of EBMAP2D (fields from one z line, no step-size correction) with
+the stopping power as a drag term in DIFABSEB / DIFABSB / DIFABSE. No random numbers, no aperture,
+no RFPHASE, no NS2 reduction. Q52.
+
+### xtravel
+`FieldMapAbsTrv` (C `trv_ebabs2d`, SOLF in Fortran order through a flat offset). M1 6s (11 cases,
+DTL beam and the handpicked beam moved off axis) and ALLCARDS 0 ULP. A particle on the axis
+(x^2 + y^2 = 0, also with denormal x, y) makes TRAVEL read before SOLF: refused.
 
 ### xsuite counterpart
 None.
