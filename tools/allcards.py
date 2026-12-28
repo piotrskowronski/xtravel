@@ -2,13 +2,16 @@
 
 usage: python3 tools/allcards.py [match|deck|validate]
 
-Layout (stage A: the cards ported so far; every further card is added where it belongs as it is
-ported, see docs/validation/allcards/README.md):
-  MEBT     1 MeV, 176.1 MHz: 6 quadrupoles around a buncher (card 22 without phase tracking)
+Layout (the cards ported so far; every further card is added where it belongs as it is ported;
+the full card list per section: docs/validation/allcards/README.md):
+  start    outputs, space charge, aperture flags, beam scale, input 4D cut
+  MEBT     1 MeV, 176.1 MHz: solenoid + decoupling rotation, 6 quadrupoles around a buncher
   DTL      card 21 h=1: 2*beta*lambda FODO, a quadrupole in every drift tube, 1 -> ~5 MeV
-  CHICANE  4 bends (+t, -t, -t, +t) with quadrupoles in the arms, dispersion closed at the exit
-  CAVITIES card 2 -> 352.2 MHz, a buncher, then pi-mode 7-gap cavities (card 21 h=0.5 each)
-           interleaved with quadrupole doublets
+  CHICANE  4 bends (+t, -t, -t, +t) with edges and fringes, quadrupoles in the arms, a slit,
+           dispersion closed at the exit, energy filter
+  CAVITIES pi-mode 7-gap cavities (card 21 h=0.5 each) interleaved with quadrupole doublets
+           (one rotated, one misaligned), coupling cells (card 16), card 2 -> 352.2 MHz half-way
+  END      ellipse cuts (88 + 28, 30), acceptance and beam output
 Space charge (card 24) is on in the deck; the matching is linear (zero current).
 
 Optics: xtravel itself (the *Trv elements, bit-exact to TRAVEL) on 13 particles: finite-difference
@@ -175,9 +178,21 @@ def twiss_at(row):
 # ---------------------------------------------------------------------------------------------
 # sections (deck bodies)
 
-def mebt(q):
+SOL_L, SOL_KG = 0.10, 10.0          # MEBT solenoid: length [m], field [kG] (1 T)
+
+
+def solenoid_rotation_deg(p, sign):
+    """Card 20 angle that undoes the solenoid's rotation K L, K = B q / (2 p) (sign: TRAVEL's
+    rotation sense, chosen in match_all by the smaller x-y coupling of the probe matrix)."""
+    k = 0.1 * SOL_KG / (2 * brho(p))
+    return sign * math.degrees(k * SOL_L)
+
+
+def mebt(q, rot_sign=1.0):
     p = p_of_w(W_IN)
-    L = ['23 4;', '15 1.5 0 0 0 0 0 "MEBT aperture 15 mm";', '3 0.10 "mebt d0";']
+    L = ['23 4;', '15 2.5 0 0 0 0 0 "MEBT aperture 25 mm";', '3 0.10 "mebt d0";',
+         f'19 {SOL_L} {SOL_KG} "MEBT solenoid";',
+         f'20 {solenoid_rotation_deg(p, rot_sign):.10f} "solenoid decoupling";', '3 0.05 "mebt ds";']
     gaps = [0.12, 0.12, 0.25, 0.25, 0.12, 0.12]
     for i, k in enumerate(q[:3]):
         L += [kick_card(f"MEBT Q{i + 1}", 0.05, k, p), f'3 {gaps[i]} "mebt d{i + 1}";']
@@ -221,12 +236,26 @@ def dtl(kf, kd, des: DtlDesign, p_in):
     return "\n".join(L), w
 
 
-def chicane(q, p, theta_deg=12.0, lb=0.25, buncher_mv=0.0):
+EDGE_DEG = 6.0                       # chicane bend face angles [deg] (half the bend angle)
+SLIT_CM = 0.55                       # x slit half width at the chicane centre [cm]
+FILTER_DW = 0.006                    # energy filter after the chicane: W0 (1 +- FILTER_DW)
+
+
+def bend_card(name, lb, bkg, edge):
+    """Card 4 with all 14 words: half gap 2.5 cm, fringe fields at both faces (flags 1), face
+    angles ``edge`` [deg], flat faces, fringe integrals K1 = 0.5, K2 = 0.45."""
+    return f'4 {lb} {bkg:.8f} 0 0 2.5 1 {edge} 0 1 {edge} 0 0.5 0.45 "{name}";'
+
+
+def chicane(q, p, theta_deg=12.0, lb=0.25, buncher_mv=0.0, edge=EDGE_DEG, slit_cm=SLIT_CM):
     """B1(+t) - arm1 - B2(-t) - centre - B3(-t) - arm2 - B4(+t); quadrupoles: 2 in each arm,
-    1 at the centre (dispersion closure and beta control); then 3 matching quadrupoles."""
+    1 at the centre (dispersion closure and beta control); then 4 matching quadrupoles.
+    Second-order fringe fields on (card 17), HE1 = 0 in the bends (card 29: no path-length phase
+    term), an x slit at the centre (card 6), an energy filter at the exit (card 82)."""
     th = math.radians(theta_deg)
     rho = lb / th                                     # sector bend, arc length lb
     bkg = brho(p) / rho * 10
+    w0 = math.hypot(p, MASSH) - MASSH
     p1, p2, ka1, ka2, kc, kb2, kb1, m1, m2, m3, m4 = q
     arm1 = [f'3 0.30 "CH a1";', kick_card("CH QA1", 0.08, ka1, p), f'3 0.25 "CH a2";',
             kick_card("CH QA2", 0.08, ka2, p), f'3 0.30 "CH a3";']
@@ -235,12 +264,16 @@ def chicane(q, p, theta_deg=12.0, lb=0.25, buncher_mv=0.0):
     L = ['15 2.5 0 0 0 0 0 "chicane aperture 25 mm";', '3 0.10 "CH d0";',
          kick_card("CH P1", 0.08, p1, p), '3 0.15 "CH p1";', kick_card("CH P2", 0.08, p2, p),
          '3 0.10 "CH p2";', f'22 {buncher_mv:.6f} -90 1 0 "CH buncher";', '3 0.10 "CH p3";',
-         f'4 {lb} {bkg:.8f} 0 0 "CH B1";', *arm1, f'4 {lb} {-bkg:.8f} 0 0 "CH B2";',
-         '3 0.30 "CH c1";', kick_card("CH QC", 0.08, kc, p), '3 0.30 "CH c2";',
-         f'4 {lb} {-bkg:.8f} 0 0 "CH B3";', *arm2, f'4 {lb} {bkg:.8f} 0 0 "CH B4";',
+         '17 1 "second order fringes";', '29 0 "no bend phase term";',
+         bend_card("CH B1", lb, bkg, edge), *arm1, bend_card("CH B2", lb, -bkg, edge),
+         '3 0.30 "CH c1";', f'6 1 {slit_cm} 0 0 "CH slit";', kick_card("CH QC", 0.08, kc, p),
+         '3 0.30 "CH c2";',
+         bend_card("CH B3", lb, -bkg, edge), *arm2, bend_card("CH B4", lb, bkg, edge),
+         '29 1 "linac phase again";', '17 0;',
          '3 0.30 "CH e1";', kick_card("CH M1", 0.08, m1, p), '3 0.40 "CH e2";',
          kick_card("CH M2", 0.08, m2, p), '3 0.40 "CH e3";', kick_card("CH M3", 0.08, m3, p),
-         '3 0.40 "CH e4";', kick_card("CH M4", 0.08, m4, p), '3 0.20 "CH e5";']
+         '3 0.40 "CH e4";', kick_card("CH M4", 0.08, m4, p), '3 0.20 "CH e5";',
+         f'82 6 {w0 * (1 - FILTER_DW):.8f} {w0 * (1 + FILTER_DW):.8f} 0 "energy filter";']
     return "\n".join(L)
 
 
@@ -254,27 +287,49 @@ class CavDesign:
     buncher_mv: float = 0.4        # the chicane buncher (176.1 MHz, -90 deg, before B1)
 
 
+COUPLED = (2, 7)                     # cavities (0-based) with a coupling cell + card 16
+ROTATED = 1                          # cavity whose D quadrupole is a rotated F (20 90 / 20 -90)
+SHIFTED = 3                          # cavity whose F quadrupole is misaligned (card 7 around it)
+SHIFT = (0.02, 0.01, -0.01, 0.005, 0.5, 0.01)   # card 7 words: cm, mrad, cm, mrad, deg, %
+E0LTP = 0.01                         # E0LT' of the cavity gaps (card 22 word 5)
+
+
 def cavities(kf, kd, des: CavDesign, p_in):
+    """Doublet + pi-mode cavity (card 21 0.5) per period. In cavities COUPLED the gap-4 -> gap-5
+    cell is a coupling cell of beta*lambda (2 pi, minus the pi of RFPH) and card 16 adds pi."""
     lam = CLIGHT / F1
     m = MASSH
     w = math.sqrt(p_in ** 2 + m * m) - m
-    L = ['15 2.0 0 0 0 0 0 "cavity aperture 20 mm";', '3 0.20 "CAV d0";']
+    sh = " ".join(f"{v}" for v in SHIFT)
+    shm = " ".join(f"{-v}" for v in SHIFT)
+    L = ['15 2.0 0 0 0 0 0 "cavity aperture 20 mm";', '82 7 0.9 1.0 1 "mass filter on";',
+         '3 0.20 "CAV d0";']
     for c in range(des.n_cav):
         if c == des.n_cav_f1:
-            L.append('2 352.2 "frequency doubling";')
+            L += ["36 'CAV_MID.XLS';", "38 'CAV_MID.DST';", "39 'CAV_MID.TXT';",
+                  '2 352.2 "frequency doubling";']
             lam = CLIGHT / F2
         p = p_of_w(w)
-        L += [kick_card(f"CAV Q{c + 1}F", 0.08, kf, p), '3 0.08 "CAV dq";',
-              kick_card(f"CAV Q{c + 1}D", 0.08, kd, p), '3 0.15 "CAV dc";',
-              f'21 0.5 "cavity {c + 1}";']
+        qf = kick_card(f"CAV Q{c + 1}F", 0.08, kf, p)
+        if c == SHIFTED:
+            qf = f'7 {sh} "misalign in";\n{qf}\n7 {shm} "misalign out";'
+        qd = kick_card(f"CAV Q{c + 1}D", 0.08, kd, p)
+        if c == ROTATED:
+            qd = f'20 90 "rotate";\n{kick_card(f"CAV Q{c + 1}D rot", 0.08, -kd, p)}\n20 -90 "back";'
+        L += [qf, '3 0.08 "CAV dq";', qd, '3 0.15 "CAV dc";', f'21 0.5 "cavity {c + 1}";']
         for g in range(des.n_gaps):
             b = beta_of_p(p_of_w(w))
             volt = des.e0t * b * lam / 2
-            L.append(f'22 {volt:.6f} {des.phis} 1 0 "CAV{c + 1} gap {g + 1}";')
+            L.append(f'22 {volt:.6f} {des.phis} 1 {E0LTP} "CAV{c + 1} gap {g + 1}";')
             w += volt * 1e-3 * math.cos(math.radians(des.phis))
             if g < des.n_gaps - 1:
-                L.append(f'3 {beta_of_p(p_of_w(w)) * lam / 2:.8f} "CAV{c + 1} cell";')
+                cell = beta_of_p(p_of_w(w)) * lam / 2
+                if c in COUPLED and g == 3:
+                    L += [f'3 {2 * cell:.8f} "CAV{c + 1} coupling cell";', '16 180 "coupler";']
+                else:
+                    L.append(f'3 {cell:.8f} "CAV{c + 1} cell";')
         L += ['21 0;', '3 0.15 "CAV de";']
+    L.append('82 7 0.9 1.0 0 "mass filter off";')
     return "\n".join(L), w
 
 
@@ -336,11 +391,20 @@ def match_all():
         tgt[pl] = (sg[0, 0] / e, -sg[0, 1] / e)
     print(f"DTL entrance target: {tgt}", flush=True)
 
-    # MEBT: 6 quadrupoles (+ buncher voltage fixed) -> DTL entrance Twiss
+    # MEBT: solenoid rotation sense (card 20 must undo it), then 6 quadrupoles (+ buncher voltage
+    # fixed) -> DTL entrance Twiss
     buncher = 0.045
+    coupling = {}
+    for sgn in (1.0, -1.0):
+        rows, _ = track_section(mebt([0.0] * 6 + [buncher], sgn), probe_beam(tmpl, p_in, F1), "mebt")
+        r = rmatrix(rows[-1][1])
+        coupling[sgn] = float(np.abs(r[0:2, 2:4]).max() + np.abs(r[2:4, 0:2]).max())
+    rot_sign = min(coupling, key=coupling.get)
+    print(f"MEBT solenoid: x-y coupling with card 20 sign +1 / -1: {coupling[1.0]:.2e} / "
+          f"{coupling[-1.0]:.2e}", flush=True)
 
     def f_mebt(q):
-        rows, _ = track_section(mebt(list(q) + [buncher]), probe_beam(tmpl, p_in, F1), "mebt")
+        rows, _ = track_section(mebt(list(q) + [buncher], rot_sign), probe_beam(tmpl, p_in, F1), "mebt")
         o = optics(rows, TWISS_IN)
         e = o[-1]
         return ([math.log(e["bx"] / tgt["x"][0]), e["ax"] - tgt["x"][1],
@@ -353,11 +417,12 @@ def match_all():
         r = least_squares(f_mebt, [sgn * v for v in q0], bounds=(-400, 400))
         if best is None or r.cost < best.cost:
             best = r
-    res["mebt"] = {"q": list(best.x), "buncher_mv": buncher, "cost": best.cost}
+    res["mebt"] = {"q": list(best.x), "buncher_mv": buncher, "cost": best.cost,
+                   "rot_sign": rot_sign, "coupling": coupling[rot_sign]}
     print(f"MEBT: cost {best.cost:.2e} q {np.round(best.x, 1)}", flush=True)
 
     # through MEBT + DTL: P0 and Twiss at the chicane entrance
-    rows_m, end = track_section(mebt(list(best.x) + [buncher]), probe_beam(tmpl, p_in, F1), "mebt")
+    rows_m, end = track_section(mebt(list(best.x) + [buncher], rot_sign), probe_beam(tmpl, p_in, F1), "mebt")
     o_m = optics(rows_m, TWISS_IN)
     body_d, _ = dtl(res["dtl"]["kf"], res["dtl"]["kd"], des, end.p0)
     rows_d, end = track_section(body_d, probe_beam(tmpl, end.p0, F1), "dtl")
@@ -465,7 +530,38 @@ def match_all():
 
 HEADER = """34 1 'RMSOut.xls';
 33 1 'AvgOut.xls';
-24 {cur} 0 0 0 0 0 0 0 0 "space charge";"""
+32 1 'REFOut.xls';
+24 {cur} 0 0 0 0 0 0 0 0 "space charge";
+c ---------------- PREPARATION ----------------
+13 1 1 "apertures on, kept";
+8 1 1 1 1 0.9 1 "phase spread x 0.9";
+{cut4d}"""
+
+CUT_IN = 16.0                        # input 4D cut: emittance per plane = CUT_IN x rms (card 28 type 1)
+CUT_X_END = 12.0                     # end x cut: E = CUT_X_END x rms (88 + card 28 type 2)
+CUT_Z_END = 5.0                      # end (phase, W) cut: CUT_Z_END x the stage A rms (card 30)
+# beam at the end of stage A (TRAVEL = xtravel, 20000 alive): x sigma [m, rad] and (phase, W)
+# Twiss [rad, GeV]; the cuts are set from these numbers, so they do not move with the deck
+SIG_X_END = (1.7590e-06, 1.6115e-06, 1.9820e-06)
+TWISS_Z_END = (0.5189, 685.71, 5.1210e-05)       # alpha, beta [rad/GeV], rms emittance [rad GeV]
+
+
+def header():
+    eps = EPSN / (p_of_w(W_IN) / MASSH)
+    (bx, ax), (by, ay) = TWISS_IN["x"], TWISS_IN["y"]
+    e = CUT_IN * eps
+    cut = f'28 1 -4 {ax} {bx} {e:.6e} {ay} {by} {e:.6e} 0 0 0 "input 4D cut";'
+    return HEADER.format(cur=CURRENT_MA, cut4d=cut)
+
+
+def end_section():
+    s11, s12, s22 = SIG_X_END
+    erms = math.sqrt(s11 * s22 - s12 * s12)
+    a, b, ez = TWISS_Z_END
+    return "\n".join([f"88 1 {s11:.6e};", f"88 2 {s12:.6e};", f"88 3 {s22:.6e};",
+                      f'28 2 -2 {CUT_X_END * erms:.6e} "x cut, sigma matrix";',
+                      f'30 -3 {a} {b} {CUT_Z_END * ez:.6e} "phase-energy cut";',
+                      "70 'ACCEPT.DAT';"])
 
 
 def full_optics(res):
@@ -475,7 +571,8 @@ def full_optics(res):
     bodies = []
     for name in ("MEBT", "DTL", "CHICANE", "CAVITIES"):
         if name == "MEBT":
-            body = mebt(list(res["mebt"]["q"]) + [res["mebt"]["buncher_mv"]])
+            body = mebt(list(res["mebt"]["q"]) + [res["mebt"]["buncher_mv"]],
+                            res["mebt"]["rot_sign"])
         elif name == "DTL":
             body = dtl(res["dtl"]["kf"], res["dtl"]["kd"], DtlDesign(), p)[0]
         elif name == "CHICANE":
@@ -496,10 +593,11 @@ def full_optics(res):
 def write_deck_and_beam(res):
     rows, bodies = full_optics(res)
     DECKS.mkdir(parents=True, exist_ok=True)
-    body = HEADER.format(cur=CURRENT_MA) + "\n" + "\n".join(
+    body = header() + "\n" + "\n".join(
         f"c ---------------- {n} ----------------\n{b}" for n, b in bodies) + \
+        "\nc ---------------- END ----------------\n" + end_section() + \
         "\n37 'ALLCARDS_OUT.DAT';"
-    write_deck(DECKS / "ALLCARDS.txt", body, "ALLCARDS stage A (tools/allcards.py)")
+    write_deck(DECKS / "ALLCARDS.txt", body, "ALLCARDS (tools/allcards.py)")
     write_dat(DECKS / "ALLCARDS_IN.DAT", input_beam())
     w_end = 1e3 * (math.hypot(rows[-1]["p0"], MASSH) - MASSH)
     summ = {"cards": len(rows), "length_m": rows[-1]["s"], "w_end_mev": w_end,
@@ -553,7 +651,7 @@ def plot(rows):
         a.grid(axis="y", color=grid, lw=0.8)
         a.spines[["top", "right"]].set_visible(False)
         a.tick_params(colors=ink2)
-    fig.suptitle("ALLCARDS stage A: linear optics (xtravel probe tracking, zero current)",
+    fig.suptitle("ALLCARDS: linear optics (xtravel probe tracking, zero current)",
                  color=ink, fontsize=11)
     fig.tight_layout()
     fig.savefig(OUT / "optics.png", dpi=130)
@@ -575,7 +673,7 @@ def validate():
     t = time.perf_counter()
     r = run_lattice_case(DECKS / "ALLCARDS.txt", DECKS / "ALLCARDS_IN.DAT", wd)
     dt = time.perf_counter() - t
-    write_report(r.cmp, OUT / "cards", "ALLCARDS stage A", "Every card at 0 ULP.")
+    write_report(r.cmp, OUT / "cards", "ALLCARDS", "Every card at 0 ULP.")
     b0, b1 = read_dat(DECKS / "ALLCARDS_IN.DAT"), read_dat(wd / "ALLCARDS_OUT.DAT")
     m0, m1 = moments(b0.cord, b0.p0, b0.mass), moments(b1.cord, b1.p0, b1.mass)
     c = b1.cord
@@ -586,7 +684,7 @@ def validate():
     used = sorted({int(round(float(l.split()[0]))) for l in
                    (DECKS / "ALLCARDS.txt").read_text().splitlines()
                    if l.strip() and l.split()[0].replace(".", "").isdigit()})
-    L = ["# ALLCARDS stage A: bit-exact against TRAVEL", "",
+    L = ["# ALLCARDS: bit-exact against TRAVEL", "",
          "Generated by `tools/allcards.py validate`. Deck `reference/decks/allcards/ALLCARDS.txt`,",
          f"beam `ALLCARDS_IN.DAT` ({len(b0.cord)} protons, 1 MeV, 176.1 MHz), space charge "
          f"{CURRENT_MA} mA. Card types in the deck: {', '.join(map(str, used))}.", "",

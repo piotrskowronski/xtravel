@@ -6,15 +6,15 @@ Every card at 0 ULP.
 
 ## Summary
 
-- Snapshots compared: 402; missing in test: 0, missing in reference: 0
+- Snapshots compared: 432; missing in test: 0, missing in reference: 0
 - Largest difference over all snapshots: 0 ULP, relative 0, |difference| / rms 0
 - Combined tolerance (D14: relative <= 1e-12 OR |difference| <= 1e-11 x rms): 0 particle-coordinate values outside over all snapshots; worst excess 0 (<= 1 is within)
 - Loss sets identical at every snapshot: yes
 - Beam scalars (P0, RFPHI, WC), max ULP over all snapshots: 0
 - Lost particles' rows bit-identical at every snapshot: yes
-- Particles: 20000; alive at the end: reference 20000, test 20000
+- Particles: 20000; alive at the end: reference 19083, test 19083
 
-## Final state (card 401)
+## Final state (card 431)
 
 | coordinate | max ULP | max abs | max rel | max abs / rms | excess (D14) | outside | bit-identical | worst particle (ULP) |
 |---|---|---|---|---|---|---|---|---|
@@ -29,9 +29,9 @@ Every card at 0 ULP.
 
 | scalar | reference | test | ULP |
 |---|---|---|---|
-| p0 | 0.2789817878906723 | 0.2789817878906723 | 0 |
+| p0 | 0.2789774621865506 | 0.2789774621865506 | 0 |
 | rfphi | 0.0 | 0.0 | 0 |
-| wc | 0.040574964411674345 | 0.040574964411674345 | 0 |
+| wc | 0.04057774020969772 | 0.04057774020969772 | 0 |
 
 | moment | relative difference |
 |---|---|

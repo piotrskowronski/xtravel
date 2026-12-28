@@ -12,16 +12,25 @@ that transcription is 1 to 1."
   quadrupoles), `summary.json`, `optics.json` (beta, alpha, D after every card), `cards/` (per-card
   comparison).
 
-## Layout (stage A)
+## Layout (stage B1, 2026-12-28: 30 card types)
 
 | section | content | cards |
 |---|---|---|
-| start | outputs, space charge 2 mA | 33, 34, 24, 23 |
-| MEBT (1 MeV, 176.1 MHz) | 6 quadrupoles around a buncher (-90 deg, no phase tracking) | 15, 3, 5, 22 |
+| start | outputs (AvgOut, RMSOut, reference particle), space charge 2 mA; apertures on and kept (13 1 1); phase spread scaled x 0.9 (8); 4D (x, x', y, y') cut at 16 x the rms emittance (28 type 1) | 33, 34, 32, 24, 13, 8, 28 |
+| MEBT (1 MeV, 176.1 MHz) | 25 mm aperture; a 1 T, 10 cm solenoid followed by card 20 by -K L (undoes its x-y rotation: the probe matrix is uncoupled to 1e-17); 6 quadrupoles around a buncher (-90 deg, no phase tracking) | 23, 15, 3, 19, 20, 5, 22 |
 | DTL | card 21 h = 1, 36 gaps at -30 deg, cells beta lambda at the P0 after each gap, a quadrupole in every drift tube (FODO, 70 deg per period, gradients scaled for a constant phase advance), 1 -> 13.2 MeV | 21, 22, 3, 5 |
-| CHICANE (13.2 MeV) | 2 capture quadrupoles, a 176 MHz buncher, 4 sector bends (+12, -12, -12, +12 deg) with 2 quadrupoles in each arm and 1 in the centre (dispersion closed after B4), 4 matching quadrupoles | 15, 5, 22, 4, 3 |
-| CAVITIES | 10 pi-mode cavities of 7 gaps (card 21 h = 0.5 each, -25 deg) with quadrupole doublets (70 deg per period); 5 at 176.1 MHz, card 2 -> 352.2 MHz, 5 at 352.2 MHz; -> 40.6 MeV | 2, 15, 5, 21, 22, 3 |
-| end | output beam | 37 |
+| CHICANE (13.2 MeV) | 2 capture quadrupoles, a 176 MHz buncher, 4 bends (+12, -12, -12, +12 deg) with 6 deg face angles and fringe fields (all 14 words, second order on: 17 1 ... 17 0), HE1 = 0 in the bends (29 0 ... 29 1); 2 quadrupoles in each arm and 1 in the centre (dispersion closed after B4), an x slit of +-5.5 mm at the centre (2.6 sigma), 4 matching quadrupoles; energy filter +-0.6 % at the exit (82, once) | 15, 5, 22, 17, 29, 4, 3, 6, 82 |
+| CAVITIES | continuous mass filter (82 ... 1 ... 0); 10 pi-mode cavities of 7 gaps (card 21 h = 0.5 each, -25 deg, E0LT' = 0.01) with quadrupole doublets (70 deg per period); in cavity 2 the D quadrupole is an F quadrupole between 20 90 and 20 -90; cavity 4's F quadrupole is misaligned (card 7, all six words, and back); in cavities 3 and 8 the gap 4 -> 5 cell is a coupling cell of beta lambda with card 16 +180 deg; 5 at 176.1 MHz, beam files (36, 38, 39), card 2 -> 352.2 MHz, 5 at 352.2 MHz; -> 40.6 MeV | 82, 2, 15, 5, 7, 20, 21, 22, 16, 3, 36, 38, 39 |
+| end | x cut from a sigma matrix (88 x 3 + 28 type 2) at 12 x rms, (phase, W) ellipse cut (30, plane -3) at 5 x the stage-A rms, acceptance file (70), output beam (37) | 88, 28, 30, 70, 37 |
+
+Particles removed (TRAVEL = xtravel, of 20 000): input 4D cut 75, MEBT aperture 2, chicane slit
+409, chicane aperture (B4 and its exit drift) 57, energy filter 8, x cut 320, phase-energy cut 46;
+19 083 at the end, 95.2 % of them in the bucket. The mass filter removes nothing (protons only):
+it is executed in the OPTIONS block of every physical card of the section, and must not change the beam.
+
+The misaligned quadrupole moves the beam 0.2 mm off axis: there the gap kicks depend on the
+particle phase, so momentum couples into x and D = R16 / R66 of the probe matrix is no longer zero
+after cavity 4 (max 0.29 m where R66 is small; the user limit is 2 m). This is physical.
 
 Design notes found on the way:
 * sector bends without edge angles do not make an achromatic chicane (B2 enters with D = 0.2 m
@@ -35,7 +44,7 @@ Design notes found on the way:
 
 | card(s) | what | place in ALLCARDS | note |
 |---|---|---|---|
-| 7, 16, 17, 20, 13, 6, 8, 28+88, 29, 30, 82, 19, 32, 36, 38, 39, 70 | ported already, not yet in the deck | shift and rotation in the chicane, card 17 + bend edges, coupler phase (16) on a cavity, slit (6) at max dispersion, filter (82) after the chicane, ellipse cuts (28, 30), beam scale (8), solenoid (19) in the MEBT, aperture flags (13), outputs | add first (no porting) |
+| 7, 16, 17, 20, 13, 6, 8, 28+88, 29, 30, 82, 19, 32, 36, 38, 39, 70 | ported already | see the layout above | **done (B1), 0 ULP** |
 | 12, 96, 99, 87, 9 | reference particle, centring, voltage factor, read a beam, repeat block | 99 on a cavity group, 9 for the cavity periods, 96 after the chicane, 12 and 87 at a section boundary | small ports |
 | 14, 18, 26, 25 + quad fringes | R matrix, sextupole, octupole, multipoles and fringes | chicane (sextupole at max D), cavity doublets | ports |
 | 27 | electrostatic column | before the MEBT (a low-energy start, or a short column at 1 MeV) | port |
