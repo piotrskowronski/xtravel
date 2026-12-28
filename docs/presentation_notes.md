@@ -456,8 +456,8 @@ remaining card is added as it is ported: the end state is a single deck proving 
 transcription of every card.
 
 
-Status 2026-12-28 (stage B4): 39 card types in the deck (every card ported so far), still 0 ULP
-after every card, 1533 / 1541 output rows identical, one xt.Line identical; 1 -> 40.6 MeV in 28.9 m,
+Status 2026-12-28 (stage B5): 49 card types in the deck (every card ported so far but 84), still 0
+ULP after every card, 1522 / 1529 output rows identical, one xt.Line identical; 1 -> 40.6 MeV in 28.9 m,
 beta <= 39.9 m, abs(D) <= 0.19 m. A card is "in" only if it acts: every cut removes particles
 (input 4D cut, slit, filter, ellipse cuts), card 96 corrects the orbit of a misaligned quadrupole.
 
@@ -482,5 +482,9 @@ Worth a slide each, for the TRAVEL developers:
 * **Build dependence (Q40):** gfortran -O3 vectorises the card-25 COS/SIN into glibc's libmvec,
   whose results differ by a few ULP from scalar cos/sin; bit-exactness needed the same vector calls.
   TRAVEL's numbers depend on the compiler's vectoriser, not only on the source.
+* **Electrostatic column (card 27, Q41):** silently skipped unless NS > (L + 4a) / 2a, and the
+  reference energy mixes GeV and V: a 0 kV column takes P0 from 0.075 to 2.4e-6 GeV/c.
+* **Twiss rematch (card 85, Q42):** about the last AVGOUTPUT centres and, longitudinally, about the
+  synchronous energy: correct only for a centred, on-energy beam. **Card 84** crashes TRAVEL (Q43).
 * xtravel reproduces each of them bit for bit (D8); the native xsuite swaps will be physics
   corrections, shown as such.

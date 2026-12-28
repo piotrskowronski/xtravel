@@ -42,6 +42,7 @@ class TrvState:
     dphic: float = 0.0
     xpc: float = 0.0           # XPC, YPC [rad] (AVGOUTPUT; read by card 96)
     ypc: float = 0.0
+    dpc: float = 0.0           # DPC (AVGOUTPUT; read by card 90)
     phi0: float = 0.0          # REFVALUES PHI0 [rad] (beam file; card 12 changes it)
     ps: bool = False           # PHASESHIFT_MOD PS (card 98): longitudinal folding in AVGOUTPUT
     ray2: object = None        # RAYRUN RAY2(1:6), carried between card-14 rows (Q36)
@@ -244,11 +245,11 @@ class AvgOutTrv:
         dp = _alive_sorted(particles, "delta")
         m = _alive_sorted(particles, "chi")
         if len(dp) == 0:
-            st.wc = st.xc = st.yc = st.dphic = st.xpc = st.ypc = 0.0
+            st.wc = st.xc = st.yc = st.dphic = st.xpc = st.ypc = st.dpc = 0.0
             return
         n = float(len(dp))
         for attr, name in (("xc", "x"), ("xpc", "px"), ("yc", "y"), ("ypc", "py"),
-                           ("dphic", "zeta")):
+                           ("dphic", "zeta"), ("dpc", "delta")):
             v = _alive_sorted(particles, name)
             setattr(st, attr, _div(float(np.add.accumulate(v)[-1]), n))
         p1 = p0 * (1.0 + dp)

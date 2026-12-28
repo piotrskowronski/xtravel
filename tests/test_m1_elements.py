@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, FILTER, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, RFFREQ, RFPHASE,
+from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, FILTER, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
                       ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SMALL, SOLENOID, SPACECHARGE_DRIFT,
                       SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
@@ -62,12 +62,15 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
          + [(t, k, v[1], b) for t, group in (("6b", SCALE), ("6c", SLIT), ("6d", SELECT2D),
                                             ("6e", LINACFLAG), ("6f", FILTER), ("6g", SELECTND),
                                             ("6h", SOLENOID), ("6i", SMALL), ("6j", MATRIX),
-                                            ("6k", MULTIPOLE), ("6l", FRINGE))
+                                            ("6k", MULTIPOLE), ("6l", FRINGE),
+                                            ("6m", REMATCH))
             for k, v in group.items() for b in ("dtl", "handpicked", "boundary")
             if not (uses_sc(v[1]) and b == "boundary")    # NaN under SC crashes TRAVEL (Q16)
             # the sextupole kick does not converge in NS (Q37): with NS = 4 handpicked particles
             # reach |x'| ~ 1e170 and TRAVEL's SC mesh crashes (SIGSEGV)
-            and not (k == "sext_sc" and b == "handpicked")])
+            and not (k == "sext_sc" and b == "handpicked")
+            # NaN in the beam: TRAVEL's envelope QUICKSORT (card 72) crashes
+            and not (k == "outputs" and b == "boundary")])
 
 
 @needs_travel

@@ -865,7 +865,7 @@ Not needed for H- (stripping by residual gas or fields would be a new element).
 ## Card 35: single-particle tracking output
 
 ### Used in
-No deck.
+No repository deck; ALLCARDS (output only, `NO_BEAM_EFFECT`, with 72, 81, 83, 86, 97; M6).
 
 ### xsuite counterpart
 `xt.ParticlesMonitor`.
@@ -953,6 +953,13 @@ Card 88 (`SMATRIX(INDEX) = VALUE`, index 1-21) is the input of card 28 type 2 (s
 selection), not an output: ported with card 28 (`lattice.elements_from_deck` keeps SMATRIX).
 `CLEAR` resets only SMATRIX(1:6) (Q28).
 
+ALLCARDS uses 83, 85, 86, 88 (M6, 2026-12-28). **Card 85** changes the beam: it rematches one plane
+(x-x', y-y', phase-W) to a wanted alpha, beta, about the centres of the last AVGOUTPUT (Q42);
+`TwissRematchTrv` (`beam_elements/rematch_trv.py`, NumPy, ELLIPSE's sequential sums), ISPHYSICAL,
+M1 6m 0 ULP. **Card 84** calls AVGOUTPUT (a row; folds with card 98) and GETEMIT (log output), which
+crashes TRAVEL on every beam tried (Q43): ported as its AVGOUTPUT, not in ALLCARDS. 83 and 86 are
+output only (`NO_BEAM_EFFECT`). 87 (beam from a .DAT file mid-deck): to decide.
+
 ### xsuite counterpart
 `line.twiss` (without space charge), Python.
 
@@ -966,6 +973,15 @@ LINAC4 transfer-line zero-dispersion study.
 
 ### xsuite counterpart
 `line.get_R_matrix`, `line.twiss`.
+
+### TRAVEL and xtravel
+**These change the beam.** Card 90: SCHEFFCALC = .FALSE. (space charge off for the rest of the deck,
+until a card 24), then RMATINI: if NGOOD >= 14, AVGOUTPUT (prints a row), the other particles are
+moved to keep the centroid, the first 13 alive particles become probes on the centre with
++-BSHIFT (from QUICKEMIT's rms ellipses) in one coordinate each. Card 91: SETRMAT from the probes
+(log output). Card 95: RMATRIX off. `RMatrixStartTrv`, `RMatrixReadTrv` (RMAT in
+`RMatrixState.rmat`), `RMatrixStopTrv` (`beam_elements/rmatrix_trv.py`); space charge after card 90
+(SCMATRIX) refused. M1 6m 0 ULP (with SC, with card 98); ALLCARDS 0 ULP (M6, 2026-12-28).
 
 ### Native xsuite equivalent
 `line.get_R_matrix` (in xsuite's canonical variables). X6.

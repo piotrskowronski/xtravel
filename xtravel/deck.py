@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -319,6 +319,10 @@ def card_data(card: Card) -> np.ndarray:
         d[3] = w(4) * 0.01                        # aperture cm -> m
         if nw >= 5:
             d[4:8] = [w(5), w(6), w(7), w(8)]     # fringe flags and steps
+    elif t == 85:                                 # Twiss rematch: plane, alpha, beta (raw)
+        d[1:4] = [w(2), w(3), w(4)]
+    elif t in (84, 86):                           # plane index / wanted percentage (raw)
+        d[1] = w(2)
     elif t == 25:                                 # quadrupole options: NM, DB or COLTON, ANG or THIRD
         d[1:4] = [w(2), w(3), w(4)]
     elif t == 7:                                  # shift
@@ -402,6 +406,8 @@ def card_data(card: Card) -> np.ndarray:
         d[1] = int(w(2))
         if nw >= 2:
             d[2] = w(3)
+    elif t in (35, 72, 81, 83, 90, 91, 95, 97):  # output only, or no parameter used
+        pass
     else:
         raise NotImplementedError(f"card type {t} (card {card.index}, line {card.line})")
     return d

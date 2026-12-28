@@ -16,7 +16,8 @@ from dataclasses import dataclass
 import xtrack as xt
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, CentreTrv,
-                            QuadFringeTrv,
+                            QuadFringeTrv, RMatrixReadTrv, RMatrixStartTrv, RMatrixState,
+                            RMatrixStopTrv, TwissRematchTrv,
                             DriftTrv, MatrixRowTrv, OctupoleTrv, RefParticleTrv, SextupoleTrv,
                             QuadrupoleTrv, RFCouplerTrv, RFFrequencyTrv, RFPhaseTrv, RFSwitchTrv, SolenoidTrv,
                             FilterTrv, RmsRowTrv, SelectNDBlockTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
@@ -28,16 +29,18 @@ from .deck import Card, Deck, DeckError, card_data, nint
 from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
-NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
-PORTED = {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70, 35, 72, 81, 83, 86, 97}  # 97: reseeds the RNG   # + reference and acceptance output
+PORTED = {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 85, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
 ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
 # ISPHYSICAL (Nu.f90) for every card type, ported or not: NEXTYPE skips the others
 ISPHYSICAL = ({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 18, 19, 20, 22, 26, 27, 28, 30, 71, 82, 85, 96}
               | set(range(40, 70)))
 # not ISPHYSICAL, but the card itself calls AVGOUTPUT and RMSOUTPUT (no ADJOURNINDX): card 12
-PRINTS = {12}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
+PRINTS = {12, 84}  # non-ISPHYSICAL cards that call AVGOUTPUT (and print a row) at their end
+PRINTS_AVG_ONLY = {84}  # ... of which these call AVGOUTPUT only (no RMSOut row)
+# card 90 prints its AvgOut row mid-card (RMATINI, before the probes move): recorder kind 5
 
 
 @dataclass
@@ -197,6 +200,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     # card 25 (QUADRUPOLE_MOD): DB(1:20), ANG(1:20), THIRD; card 5: ENFRNG, EXFRNG (SAVEd in RayRun,
     # set only by a card 5 whose flag is on, never reset: Q39)
     db, ang, third = [0.0] * 20, [0.0] * 20, False
+    rstate, rmatrix_on = RMatrixState(), False          # RMATRIX_MOD; card 90 seen, no 95 yet
     enfrng = exfrng = 0
     for card in execution_order(deck.cards):
         t = card.ntype
@@ -238,6 +242,9 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
                     f"card {card.index}: Coulomb's-law space charge (negative current) is out "
                     "of scope (X1)")
             sc_card = data[1] > 0
+            if sc_card and rmatrix_on:
+                raise NotImplementedError(
+                    f"card {card.index}: space charge after card 90 (SCMATRIX) is not ported")
             add(card, [SpaceChargeSetupTrv(data, state)])
         elif t in (3, 5):
             length = float(data[1])
@@ -289,6 +296,24 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             if t == 5 and exit_ and paper != 0:
                 els = els + fringe(exfrng, False)
             add(card, els + [AvgOutTrv(state)])
+        elif t == 85:
+            # RayRun card 85 (ISPHYSICAL): rematch one plane, then the OPTIONS block
+            aper.end_physical()
+            add(card, [TwissRematchTrv(data, state), AvgOutTrv(state)])
+        elif t == 84:
+            # RayRun card 84: CALL AVGOUTPUT (prints a row; folds with card 98), GETEMIT (output)
+            add(card, [AvgOutTrv(state)])
+        elif t == 90:
+            # RayRun card 90: IF (SCHEFFCALC) SCHEFFCALC = .FALSE.; CALL RMATINI
+            sc_card = False
+            rmatrix_on = True
+            add(card, [RMatrixStartTrv(state, rstate, freq)])
+        elif t == 91:
+            # IF (.NOT. SCHEFFCALC) CALL SETRMAT (RMAT: log output only)
+            add(card, [] if sc_card else [RMatrixReadTrv(state, rstate, freq)])
+        elif t == 95:
+            rmatrix_on = False
+            add(card, [RMatrixStopTrv(rstate)])
         elif t == 25:
             # RayRun card 25 (not ISPHYSICAL): NM > 0: DB(NM), ANG(NM); NM = 0: COLTON (reset by
             # every QUADRUPOLE call: dead, Q3), THIRD

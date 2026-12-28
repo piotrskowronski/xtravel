@@ -451,3 +451,23 @@ FRINGE = {
     "ab_sc": ("aberrations with space charge (the half-section order)",
               SC_DTL + "\n23 2;\n25 3 50 0.1;\n" + fquad(entry=1, n_in=2) + '\n3 0.05 "d";'),
 }
+
+# M6 6m: card 85 (Twiss rematch), cards 90, 91, 95 (R-matrix probes), 84, and output-only cards.
+REMATCH = {
+    "rematch_x": ("card 85 plane 1: alpha -1, beta 0.5 m", "85 1 -1.0 0.5;"),
+    "rematch_y": ("card 85 plane 2 after a drift: alpha 0.3, beta 2 m", '3 0.1 "d";\n85 2 0.3 2.0;'),
+    "rematch_z": ("card 85 plane 3: alpha 0.5, beta 30 deg/MeV", "85 3 0.5 30;"),
+    "rematch_trunc": ("card 85 plane 1.7: INTEGER = REAL truncates to plane 1", "85 1.7 0 1;"),
+    "rematch_skip": ("card 85 plane 4: ALPBET gives beta 0, the card is skipped", "85 4 0 1;"),
+    "rematch_fold": ("card 85 plane 3 with card 98 on", "98 1;\n85 3 0 20;\n98 0;"),
+    "rmat": ("card 90, drift, quadrupole, card 91, card 95",
+             '90 1;\n3 0.1 "d";\n' + quad(313.752) + '\n91 1;\n95 1;\n3 0.1 "d2";'),
+    "rmat_sc": ("card 90 turns space charge off; card 91 then reads RMAT",
+                SC_DTL + '\n3 0.05 "d1";\n90 1;\n3 0.1 "d2";\n91 1;'),
+    "rmat_fold": ("card 90 with card 98 on (its AVGOUTPUT folds the phases)",
+                  '98 1;\n90 1;\n3 0.1 "d";\n98 0;'),
+    "want86": ("card 86 (wanted emittance fraction, output only)", '86 90;\n3 0.1 "d";'),
+    "outputs": ("output-only cards 35, 72, 83 around a drift",
+                "35 1 'RAY.TXT' 3 1;\n72 1 'ENV.XLS' 0.5 0.9 0.99;\n3 0.1 \"d\";\n"
+                "83 0.938 1 20 'SPEC.XLS';\n35 0 'RAY.TXT' 3 1;\n72 0 'ENV.XLS' 0.5 0.9 0.99;"),
+}

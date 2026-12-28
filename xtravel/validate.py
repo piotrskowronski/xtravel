@@ -75,7 +75,7 @@ def run_m2_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
                 build: str = DUMP_BUILD, timeout: float = 600) -> M2Result:
     import numpy as np
     from .compare import ulp_distance
-    from .lattice import PHYSICAL, PRINTS, line_from_deck
+    from .lattice import PHYSICAL, PRINTS, PRINTS_AVG_ONLY, line_from_deck
     from .coords import beam_from_particles
     from . import stats
     deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
@@ -112,8 +112,9 @@ def run_m2_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
              (34, stats.read_rmsout(workdir / output_file(parsed_deck, 34, "RMSOut.xls")),
               stats.RMS_COLUMNS))
     for own, rows, cols in files:
-        sref = _moment_snapshots(ref, PHYSICAL | PRINTS, own)
-        stest = _moment_snapshots(test, PHYSICAL | PRINTS, own)
+        kinds = PHYSICAL | (PRINTS if own == 33 else PRINTS - PRINTS_AVG_ONLY)
+        sref = _moment_snapshots(ref, kinds, own)
+        stest = _moment_snapshots(test, kinds, own)
         if not (len(rows) == len(sref) == len(stest)):
             mismatch.append((own, "rows", len(rows), len(sref), len(stest)))
         for row, a_, b_ in zip(rows, sref, stest):
@@ -173,7 +174,7 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
     from . import stats
     from .compare import Snapshot, compare_snapshots, ulp_distance
     from .coords import beam_from_particles
-    from .lattice import PHYSICAL, PRINTS, line_from_deck
+    from .lattice import PHYSICAL, PRINTS, PRINTS_AVG_ONLY, line_from_deck
     from .beam_elements import AvgOutTrv
     deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
     run = run_travel(travel_executable(build), beam_file, deck, workdir,
@@ -212,9 +213,9 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
             missing.append(key)
         return t
 
-    def record(t, own_card=None):
+    def record(t, own_card=None, files=(33, 34)):
         m = None
-        for f in ((own_card,) if own_card else (33, 34)):
+        for f in ((own_card,) if own_card else files):
             if f in cur["on"] or f == own_card:
                 m = m or stats.moments(t.cord, t.scalars["p0"], beam.mass)
                 rows[f].append(m)
@@ -224,6 +225,12 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
         cur["cen"] = t                     # moments computed only if a card-4 row needs them
 
     def recorder(kind):                    # SC: AvgOut/RMSOut rows are printed before the kick
+        if kind == 5:                      # an AVGOUTPUT inside a card (card 90): AvgOut row only
+            if 33 in cur["on"]:
+                c = cur["card"]
+                t = snap((c.index, 5, 0), c.ntype)
+                rows[33].append(stats.moments(t.cord, t.scalars["p0"], beam.mass))
+            return
         if kind == 4:                      # RMSOUTPUT inside card 4: an RMSOut row only, over the
             if 34 in cur["on"]:            # stale INDX (particles killed since count, frozen)
                 c = cur["card"]
@@ -261,7 +268,7 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
                     cur["on"].discard(nt)
             elif nt in PHYSICAL or nt in PRINTS:   # PRINTS: no ADJOURNINDX, but these cards
                 refresh(t)                         # lose no particle: INDX is the same
-                record(t)
+                record(t, files=(33,) if nt in PRINTS_AVG_ONLY else (33, 34))
     finally:
         state.recorder = None
     cards_seconds = time.perf_counter() - t0

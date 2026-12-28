@@ -548,11 +548,16 @@ def match_all():
 HEADER = """34 1 'RMSOut.xls';
 33 1 'AvgOut.xls';
 32 1 'REFOut.xls';
+72 1 'ENVOut.xls' 0.5 0.9 0.99 "envelopes";
+81 1 'FIELDOut.xls' "field output (no field maps)";
+86 95 "wanted emittance fraction";
+35 1 'TRACK7.txt' 7 1 "track particle 7";
 24 {cur} 0 0 0 0 0 0 0 0 "space charge";
 c ---------------- PREPARATION ----------------
 13 1 1 "apertures on, kept";
 8 1 1 1 1 0.9 1 "phase spread x 0.9";
-{cut4d}"""
+{cut4d}
+{rematch}"""
 
 CUT_IN = 16.0                        # input 4D cut: emittance per plane = CUT_IN x rms (card 28 type 1)
 CUT_X_END = 12.0                     # end x cut: E = CUT_X_END x rms (88 + card 28 type 2)
@@ -568,7 +573,9 @@ def header():
     (bx, ax), (by, ay) = TWISS_IN["x"], TWISS_IN["y"]
     e = CUT_IN * eps
     cut = f'28 1 -4 {ax} {bx} {e:.6e} {ay} {by} {e:.6e} 0 0 0 "input 4D cut";'
-    return HEADER.format(cur=CURRENT_MA, cut4d=cut)
+    # card 85: rematch the cut beam to the design Twiss (beta: geometric [m])
+    rematch = f'85 1 {ax} {bx} "rematch x";\n85 2 {ay} {by} "rematch y";'
+    return HEADER.format(cur=CURRENT_MA, cut4d=cut, rematch=rematch)
 
 
 REF_W = 0.0405784                    # card 12 at the end: the mean energy of the beam [GeV]
@@ -598,7 +605,10 @@ def end_section():
     return "\n".join([ref, *rows, f"88 1 {s11:.6e};", f"88 2 {s12:.6e};", f"88 3 {s22:.6e};",
                       f'28 2 -2 {CUT_X_END * erms:.6e} "x cut, sigma matrix";',
                       f'30 -3 {a} {b} {CUT_Z_END * ez:.6e} "phase-energy cut";',
-                      *fringed, "70 'ACCEPT.DAT';"])
+                      '90 1 "R-matrix probes, SC off";', *fringed, '91 1 "R matrix";',
+                      '95 1 "R matrix off";', "35 0 'TRACK7.txt' 7 1;",
+                      "83 0.93827 1 50 'SPECOut.xls' \"spectrum\";",
+                      '97 0 0.5 20 0.1 1000 0.01 0 "SEM grid";', "70 'ACCEPT.DAT';"])
 
 
 def full_optics(res):

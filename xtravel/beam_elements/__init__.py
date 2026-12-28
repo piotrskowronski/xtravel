@@ -7,6 +7,8 @@ from .frame_trv import ToNativeTrv, ToTravelTrv
 from .matrix_trv import MatrixRowTrv
 from .multipole_trv import OctupoleTrv, SextupoleTrv
 from .quadrupole_trv import QuadFringeTrv, QuadrupoleTrv
+from .rematch_trv import TwissRematchTrv
+from .rmatrix_trv import RMatrixReadTrv, RMatrixStartTrv, RMatrixState, RMatrixStopTrv
 from .reference_trv import CentreTrv, CentreTrvKick, RefParticleTrv, RefParticleTrvKick
 from .rf_gap import RFGap
 from .select_trv import FilterTrv, Select2DBlockTrv, Select2DTrv
