@@ -892,7 +892,9 @@ particles outside the mesh, stopped (vz <= 0) or at v >= c are lost. Quirks Q44-
 2D maps (cards 40-49) and card 80: `xtravel.fieldmap.read_map2d` (EBINIT2D's reader, list-directed
 records, both orders), `FieldMapInitTrv`, `FieldMap2DTrv` (C kernel `trv_ebmap2d`), `FieldMapEndTrv`,
 `RFAdjustTrv` (D37). M1 6o: 23 cases on synthetic maps (all ten types, card 80, SC, RFPHASE,
-aperture, losses), 0 ULP; ALLCARDS 0 ULP. 3D maps (50-59) not ported yet.
+aperture, losses), 0 ULP; ALLCARDS 0 ULP; **LINAC4 LEBT deck** (`1.LEBT/lebt.txt`, three
+solenoid maps, 8 mA SC, 10 239 particles): 0 ULP after every card, 118/118 rows (`test_m3.py`).
+3D maps (50-59) not ported yet.
 
 ### xsuite counterpart
 Static magnetic maps: `xt.BorisSpatialIntegrator`, `xt.SplineBoris`; RF and electric maps: none.

@@ -488,3 +488,13 @@ Worth a slide each, for the TRAVEL developers:
   synchronous energy: correct only for a centred, on-energy beam. **Card 84** crashes TRAVEL (Q43).
 * xtravel reproduces each of them bit for bit (D8); the native xsuite swaps will be physics
   corrections, shown as such.
+
+## Field maps (M6, 2026-12-28)
+
+* (r, z) field maps (cards 40-49, 80) reproduced bit for bit; the real LINAC4 LEBT deck (three
+  solenoid maps, 8 mA space charge) matches TRAVEL at 0 ULP after every card.
+* Quirks Q44-Q47: the reference particle reads the mesh z and r as Ex and Ey; map types 8 and 9 act
+  as drifts; the reference field at the last mesh line depends on the last tracked particle; the
+  particle phase is advanced with the reference's start-of-interval speed while the reference uses
+  the mean speed, so a particle on the reference trajectory slips 0.02-0.08 deg per 8 cm gap
+  (2 MV/m, 3 MeV), and in RF maps then gains dp ~ 2e-6.

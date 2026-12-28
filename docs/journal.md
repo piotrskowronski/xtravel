@@ -28,6 +28,8 @@ Done (home machine):
   uses L / V0 against the reference's L / VAV (an on-reference particle slips 0.02-0.08 deg per gap).
 * ALLCARDS B7: + Coulomb SC and three maps (45; 80 1, 41, 41, 80 0): 52 card types, 0 ULP,
   1530/1537 rows; full suite 568 passed before the map port, M1 6o + deck tests 97 passed after.
+* LINAC4 LEBT (real deck, 3 solenoid maps `*.mf2`, SC 8 mA): 0 ULP every card, 118/118 rows, line
+  0 ULP; now `tests/test_m3.py::test_linac4_lebt` (50 s, not opt-in). LINAC3 ITL still needs its beam.
 * B2-B6: those cards added to ALLCARDS: 49 card types and Coulomb SC, 0 ULP every card,
   1527/1534 output rows, one xt.Line (84 left out: it crashes TRAVEL, Q43).
 * TRAVEL quirks Q33 (short card 12 zeroes MASS, CHARGE), Q34 (card 98 changes the beam), Q35

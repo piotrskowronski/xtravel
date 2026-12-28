@@ -57,3 +57,15 @@ def test_linac4_transfer_line(deck, beam):
     r = run_lattice_case(repo / deck, repo / beam, wd)
     assert r.passes(), (deck, r.cmp.max_ulp, r.text_mismatch[:3], r.line_max_ulp)
     shutil.rmtree(wd)
+
+
+# LEBT: three solenoids as (r, z) field maps (card 46, the .mf2 files next to the deck), SC 8 mA
+@pytest.mark.skipif(_repo() is None, reason="LINAC4 repository not available")
+def test_linac4_lebt():
+    repo = _repo()
+    wd = REFERENCE_DIR.parent / "reference/runs/test_m3_lebt"
+    shutil.rmtree(wd, ignore_errors=True)
+    r = run_lattice_case(repo / "1.LEBT/lebt.txt", repo / "1.LEBT/oystein-8-11-11.dat", wd)
+    assert r.passes(), (r.cmp.max_ulp, r.text_mismatch[:3], r.line_max_ulp)
+    assert r.cmp.steps[-1].n_alive_test == 10239
+    shutil.rmtree(wd)
