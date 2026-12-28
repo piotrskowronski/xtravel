@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = set(range(40, 70)) | {1, 10, 11, 27, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = set(range(40, 70)) | {1, 10, 11, 27, 31, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -251,6 +251,8 @@ def card_data(card: Card) -> np.ndarray:
         d[1] = w(2)
         if nw >= 3:
             d[2] = w(3)
+    elif t == 31:                                 # decay flag: NINT(WORK(2))
+        d[1] = nint(w(2))
     elif t == 6:                                  # slit (RdDeck ESETUP)
         unit = (0.01, 0.001, 0.01, 0.001, DEGREE, 0.01)   # UNIT(1:6): cm, mrad, deg, %
         for k, (wc, wh) in enumerate(((2, 3), (4, 5))):

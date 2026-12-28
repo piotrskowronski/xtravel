@@ -80,9 +80,12 @@ def test_unit_conversions(tmp_path):
         7, 0.01, 0.002, 0.03, 0.004, 5 * DEGREE, 0.06]
 
 
-def test_unsupported_card(tmp_path):
-    with pytest.raises(NotImplementedError, match="card type 31"):
-        deck_data(read_deck(write(tmp_path, "31 1 ;\n")))   # decay: not ported yet
+def test_every_card_supported(tmp_path):
+    """M6: every card type TRAVEL reads (NU) is converted (card 11 then refused: Q49)."""
+    from xtravel.deck import NU, SUPPORTED
+    assert set(NU) <= SUPPORTED
+    assert conv(tmp_path, "31 0.6").tolist() == [31, 1]          # NINT(WORK(2))
+    assert conv(tmp_path, "31 0.4").tolist() == [31, 0]
 
 
 def test_column_conversion(tmp_path):

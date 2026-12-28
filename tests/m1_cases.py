@@ -639,3 +639,14 @@ FIELDABS = {
     "fa_chain": ("two 65 cards (TEND kept)", "65 0.04 6 12.011 0.001 78e-9 0.1 'MAP_E.txt' -30 1;\n65 0.04 6 12.011 0.001 78e-9 0.1 'MAP_E.txt' -30 1;"
                  "\n3 0.05 \"d\";"),
 }
+
+# M6 card 31 on a proton beam: DECAYON stays off (no pion or muon, NPIONS = 0) while the sections
+# are split for DECAY; deterministic. The decays themselves: test_random_statistical (pions, muons)
+DECAYFLAG = {
+    "dc_drift": ("card 31 on, protons: drift and quadrupole sections split",
+                 '31 1;\n23 2;\n3 0.1 "d";\n5 0.1 3 2 "q";'),
+    "dc_sc": ("card 31 on, protons, space charge",
+              '24 62.44 20 0 0 0 0 0 1;\n31 1;\n23 2;\n3 0.1 "d";\n5 0.1 3 2 "q";'),
+    "dc_off": ("card 31 0.4 (NINT: off)", '31 0.4;\n3 0.1 "d";'),
+}
+

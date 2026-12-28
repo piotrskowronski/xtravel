@@ -32,6 +32,7 @@ from .beam_elements.acccolumn_trv import AccColumnTrv, column_sections
 from .beam_elements.random_trv import RandomAddTrv, TrvRandom
 from .beam_elements.absorber_trv import EnergyLossTrv, MultiScatTrv, TwopifreqResetTrv
 from .beam_elements.fieldmap_abs_trv import FieldMapAbsTrv
+from .beam_elements.decay_trv import DecayFlagTrv, DecayTrv
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .constants import TWOPI
@@ -41,7 +42,7 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70, 35, 72, 81, 83, 86, 97}  # 97: reseeds the RNG   # + reference and acceptance output
-PORTED = set(range(40, 70)) | {1, 10, 11, 27, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PORTED = set(range(40, 70)) | {1, 10, 11, 27, 31, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
 PHYSICAL = set(range(40, 70)) | {1, 10, 27, 71} | {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 85, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
 ADDS_ELEMENT = set(range(40, 70)) | {10, 27, 71} | {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
@@ -171,6 +172,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
     aper = _ApertureState()
     multvolt, prod = False, 0.0                # MULTVOLTAGES_MOD (card 99), known from card order
     sc_card = False                            # a card 24 with a positive current was seen
+    decay_card = False                         # a card 31 /= 0 was seen (DECAYON at run time)
     entries = []
     filt = None                                # FILTERFLAG /= 0: (PINDXF, XMINF, XMAXF)
     smatrix = [0.0] * 21                       # SELECT_MOD SMATRIX(1:21) (card 88), zero at start
@@ -183,16 +185,23 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
             els = els[:k] + [FilterTrv(plane=filt[0], xmin=filt[1], xmax=filt[2], nelm=nelm)] + els[k:]
         entries.append(CardEntry(card, els, state))
 
+    def between(dlen):
+        # SPACECHARGES(DLEN) if SCHEFFCALC, DECAY(DLEN) if DECAYON, at the middle of a section
+        out = [SpaceChargeTrv(dlen, state, nelm)] if sc_card else []
+        if decay_card:
+            out.append(DecayTrv(dlen, state, nelm))
+        return out
+
     def sections(make, length):
         """NS sections of a drift, quadrupole or bend: two half steps each, with SPACECHARGES(D2)
         between them (it acts only if card 24 found charge, SCHEFFCALC) and RFPHASE(D2) after it
         (so RFPHI is right at the SC snapshots). D2 = FLL / NS; NS = 0 gives no section."""
         if ns == 0:
             return []
-        if sc_card:
+        if sc_card or decay_card:
             body = []
             for _ in range(ns):
-                body += [make(1), SpaceChargeTrv(length / ns, state, nelm)]
+                body += [make(1)] + between(length / ns)
                 if rfph != 0:
                     body.append(RFPhaseTrv(length / ns, 1, state))
                 body.append(make(1, 1))           # second half of the section
@@ -252,6 +261,11 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
                 he1 = he1_from_freq(newfreq)
             aper.end_physical()
             add(card, [RFFrequencyTrv(newfreq, state), AvgOutTrv(state)])
+        elif t == 31:
+            # RayRun card 31: DECAYON = DATA /= 0 and a pion or muon in the beam (NPIONS > 0);
+            # DECAY(DLEN) after SPACECHARGES in every section while on (D39, Q54)
+            decay_card = decay_card or data[1] != 0
+            add(card, [DecayFlagTrv(data[1] != 0, state)])
         elif t == 24:
             sc_card = data[1] != 0                 # negative: Coulomb's law (CLASCH, D36)
             if sc_card and rmatrix_on:
@@ -295,8 +309,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
                     # RFPHASE(2 PAPER) (DECAY: card 31, not ported)
                     out = [QuadFringeTrv(length=2.0 * paper, n2=n2, h1=b / paper,
                                          entrance=is_entry, third=third, he1=he1)]
-                    if sc_card:
-                        out.append(SpaceChargeTrv(2.0 * paper, state, nelm))
+                    out += between(2.0 * paper)
                     if rfph != 0:
                         out.append(RFPhaseTrv(2.0 * paper, 1, state))
                     return out
@@ -329,8 +342,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
                 if aper.cap:
                     body.append(ApertureTrv.from_qap(aper.qap, nelm))
                 body.append(half())
-                if sc_card:
-                    body.append(SpaceChargeTrv(d2, state, nelm))
+                body += between(d2)
                 if rfph != 0:
                     body.append(RFPhaseTrv(d2, 1, state))
                 body.append(half())
@@ -367,8 +379,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
                     return els
                 for _ in range(ns):
                     body += absorber_half()
-                    if sc_card:
-                        body.append(SpaceChargeTrv(d2, state, nelm))
+                    body += between(d2)
                     if rfph != 0:
                         body.append(RFPhaseTrv(d2, 1, state))
                     body += absorber_half()
@@ -389,8 +400,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
                 half = lambda isi: AccColumnTrv(isi, 2 * nsloc, length, volt, raper, twopifreq,
                                                 state, nelm, column)
                 body.append(half(2 * ib - 1))
-                if sc_card:
-                    body.append(SpaceChargeTrv(dlen, state, nelm))
+                body += between(dlen)
                 if rfph != 0:
                     body.append(RFPhaseTrv(dlen, 1, state))
                 body.append(half(2 * ib))
@@ -418,8 +428,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
                                               state, nelm)
                 for _ in range(ns):
                     body.append(half())
-                    if sc_card:
-                        body.append(SpaceChargeTrv(d2, state, nelm))
+                    body += between(d2)
                     body.append(half())
             aper.end_physical()
             if nextype[id(card)] != t:
@@ -476,8 +485,7 @@ def elements_from_deck(deck: Deck, beam: TravelBeam, seed=None) -> list[CardEntr
                 if aper.cap:
                     body.append(ApertureTrv.from_qap(aper.qap, nelm))
                 body.append(half())
-                if sc_card:
-                    body.append(SpaceChargeTrv(d2, state, nelm))
+                body += between(d2)
                 if rfph != 0:
                     body.append(RFPhaseTrv(d2, 1, state))
                 body.append(half())

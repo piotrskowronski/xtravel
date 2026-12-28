@@ -623,6 +623,7 @@ def end_section():
                       "71 0.08 'RFQ_EVEN.txt' -30 1 0 \"RFQ quadrant map\";",
                       # random cards in their deterministic form (D39): card 1 with no spread (a
                       # momentum shift), card 10 without multiple scattering; cards 60-69 (Q52)
+                      '31 1 "decay on (no pions: off)";',
                       '1 0 0 0 0 0 0 0.00001 "random addition, shift only";',
                       '10 0.000001 4 9.012 1.85 63.7e-9 1.5 65.19 0 0 "beryllium foil";',
                       "65 0.08 6 12.011 0.001 78e-9 1.5 'MAP_E.txt' -30 1 \"absorber in an RF map\";",

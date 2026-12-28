@@ -22,3 +22,4 @@ from .acccolumn_trv import AccColumnTrv, column_sections
 from .random_trv import RandomAddTrv, TrvRandom
 from .absorber_trv import EnergyLossTrv, MultiScatTrv, TwopifreqResetTrv
 from .fieldmap_abs_trv import FieldMapAbsTrv
+from .decay_trv import DecayFlagTrv, DecayTrv

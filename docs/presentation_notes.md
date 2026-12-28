@@ -507,5 +507,9 @@ Worth a slide each, for the TRAVEL developers:
 * xtravel draws from its own seeded generator (D39) in TRAVEL's order; these cards are excluded
   from the bit-precision comparisons and validated by moments (D42): card 1 at 1.1 sigma, multiple
   scattering at 0.8 sigma, while a 5 % change of the amplitude shows 14-16 sigma.
+* Card 31 (pion and muon decay): ported, validated by moments on a half pion, half muon beam
+  (worst 1.9 sigma; 10 % longer drifts fail at 12-21 sigma). With decays the beam has a core and
+  a halo: the variance's standard error must come from the fourth moment (Gaussian formula gave a
+  false 8.8 sigma). Decay products get direction cosines for slopes (Q54).
 * Absorber quirks worth showing (Q52, Q53): the density-effect branch beta > epsilon gives NaN for
   every epsilon < 1; the field-map absorber drag is ~2 per mesh step even in a thin gas.

@@ -898,6 +898,19 @@ Not needed.
 ### Used in
 No deck.
 
+### TRAVEL
+Card 31 sets DECAYON (NINT(DATA) /= 0 and a pion or muon in the beam, dead ones counted, 1 %);
+then DECAY(DLEN) follows SPACECHARGES(DLEN) in every section of drift, quadrupole (and fringes),
+bend, sextupole, octupole, solenoid, absorber, column and cards 40-71 (not in cavities or gaps).
+DECAY: muons into electrons (Michel spectrum), pions into muons (two-body), isotropic in the rest
+frame, boosted along the parent; x', y' = PLAB(1:2) / PC (direction cosines), mass changed. Q54.
+
+### xtravel
+`DecayFlagTrv` (card 31, at run time) and `DecayTrv` (NumPy, xtravel's generator, D39) after
+every `SpaceChargeTrv` position; with card 31 on, the sections are split as for space charge.
+Proton beam (decay stays off): 0 ULP (M1 6t, ALLCARDS). Pions and muons: by moments
+(`test_random_statistical`, D42: worst 1.9 sigma; 10 % longer drifts fail at 12-21 sigma).
+
 ### xsuite counterpart
 None.
 

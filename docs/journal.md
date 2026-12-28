@@ -48,8 +48,13 @@ Done (home machine):
 * Cards 60-69 draw no random number: `FieldMapAbsTrv` (C `trv_ebabs2d`) 0 ULP, M1 6s (11 cases);
   found Q52 (PHI0 ignored, on-axis read before SOLF, DIFABSE sign) and Q53 (density effect NaN for
   beta > eps < 1, crashes TRAVEL's RMS output; PRINT of DW).
-* ALLCARDS B7: 58 card types, 0 ULP every card and as one line, 1537/1544 rows.
-* Full suite before cards 1/10/60-69: 714 passed, 4 skipped.
+* Card 31 (`DecayFlagTrv`, `DecayTrv`, D43): every TRAVEL card is now ported. Decays by moments on
+  a pion/muon beam (1.9 sigma; altered deck 12-21 sigma); proton beam 0 ULP (M1 6t). Q54.
+  `compare_statistical`: variance error from the fourth moment; mass column compared.
+* ALLCARDS B7: 59 card types, 0 ULP every card and as one line, 1537/1544 rows.
+* Full suite before cards 1/10/60-69: 714 passed, 4 skipped; after card 31: 766 passed, 4 skipped.
+
+Next: M7 (core / reference split) waits for the user; LINAC3 ITM waits for the expert (January 2027).
 * B2-B6: those cards added to ALLCARDS: 49 card types and Coulomb SC, 0 ULP every card,
   1527/1534 output rows, one xt.Line (84 left out: it crashes TRAVEL, Q43).
 * TRAVEL quirks Q33 (short card 12 zeroes MASS, CHARGE), Q34 (card 98 changes the beam), Q35

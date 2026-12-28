@@ -47,14 +47,16 @@ class StatResult:
 
 def _stat_rows(cord):
     alive = cord[:, 6] == 0
-    return cord[alive][:, :6]
+    return cord[alive][:, [0, 1, 2, 3, 4, 5, 8]]     # + the mass (card 31 changes it)
 
 
 def compare_statistical(ref, test, nsigma: float = 5.0) -> StatResult:
     """Per snapshot (same keys): alive counts within nsigma sqrt(lost + 1); per coordinate the mean
-    within nsigma sqrt((var_ref + var_test) / n) and the variance within
-    nsigma sqrt(2 / n) (var_ref + var_test) / 2 (+ 1e-300)."""
-    names = ("x", "xp", "y", "yp", "phi", "dp")
+    within nsigma sqrt(var_ref / n_ref + var_test / n_test), and the variance within nsigma times
+    its standard error from the fourth central moment, sqrt(sum (m4 - var^2) / n) (+ 1e-300):
+    not the Gaussian sqrt(2 / n) var, as a beam with decays or scattering has a core and a halo
+    (high kurtosis)."""
+    names = ("x", "xp", "y", "yp", "phi", "dp", "mass")
     tk = {s.key: s for s in test}
     keys, worst, ok = [], [], True
     for r in ref:
@@ -70,12 +72,13 @@ def compare_statistical(ref, test, nsigma: float = 5.0) -> StatResult:
         lost = max(nall - na, nall - nb)
         cand = [(abs(na - nb) / np.sqrt(lost + 1.0), "alive")]
         if na > 1 and nb > 1:
-            n = min(na, nb)
             with np.errstate(all="ignore"):
                 for i, nm in enumerate(names):
                     va, vb = a[:, i].var(), b[:, i].var()
-                    se_m = np.sqrt((va + vb) / n) + 1e-300
-                    se_v = np.sqrt(2.0 / n) * (va + vb) / 2 + 1e-300
+                    m4a = np.mean((a[:, i] - a[:, i].mean())**4)
+                    m4b = np.mean((b[:, i] - b[:, i].mean())**4)
+                    se_m = np.sqrt(va / na + vb / nb) + 1e-300
+                    se_v = np.sqrt(max(m4a - va * va, 0.0) / na + max(m4b - vb * vb, 0.0) / nb) + 1e-300
                     cand.append((abs(a[:, i].mean() - b[:, i].mean()) / se_m, f"mean {nm}"))
                     cand.append((abs(va - vb) / se_v, f"var {nm}"))
         w = max(cand, key=lambda c: (np.nan_to_num(c[0], nan=np.inf)))

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from m1_cases import (ABSORBER, FIELDABS, RANDOM_DET, ACCCOLUMN, NEWBEAM, APERTURE, BEND, CAVITY, DRIFT, FILTER, COULOMB, FIELDMAP, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
+from m1_cases import (DECAYFLAG, ABSORBER, FIELDABS, RANDOM_DET, ACCCOLUMN, NEWBEAM, APERTURE, BEND, CAVITY, DRIFT, FILTER, COULOMB, FIELDMAP, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
                       ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SMALL, SOLENOID, SPACECHARGE_DRIFT,
                       SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
@@ -50,7 +50,8 @@ def beams(tmp_path_factory):
 
 
 CASES_M6 = ([("6r", k, v[1], b) for k, v in RANDOM_DET.items() for b in ("dtl", "boundary")]
-            + [("6s", k, v[1], b) for k, v in FIELDABS.items() for b in ("dtl", "offaxis")])
+            + [("6s", k, v[1], b) for k, v in FIELDABS.items() for b in ("dtl", "offaxis")]
+            + [("6t", k, v[1], "dtl") for k, v in DECAYFLAG.items()])
 
 CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpicked")]
          + [("1b", k, v[1], b) for k, v in QUAD.items() for b in ("dtl", "handpicked")]
@@ -189,6 +190,8 @@ def test_new_beam_not_in_line(tmp_path):
 RANDOM_STAT = {
     "r1_spread": ('3 0.1 "d";\n1 0.1 1 0.1 1 5 1;\n3 0.1 "d2";\n5 0.1 3 2 "q";',
                   '3 0.1 "d";\n1 0.1 1 0.1 1 5 1.05;\n3 0.1 "d2";\n5 0.1 3 2 "q";'),
+    "decay": ('31 1;\n23 4;\n3 1 "d";\n5 0.1 0.3 2 "q";\n3 20 "long";',
+              '31 1;\n23 4;\n3 1.1 "d";\n5 0.1 0.3 2 "q";\n3 22 "long";'),
     "ab_scat": ('23 2;\n10 0.00001 6 12.011 2.2 78e-9 0.1 42.7 1 0;\n3 0.1 "d2";',
                 '23 2;\n10 0.00001 6 12.011 2.2 78e-9 0.1 42.7 1.05 0;\n3 0.1 "d2";'),
 }
@@ -197,19 +200,30 @@ RANDOM_STAT = {
 @needs_travel
 @pytest.mark.parametrize("key", list(RANDOM_STAT))
 def test_random_statistical(key, beams, tmp_path):
-    """Random cards (D39): TRAVEL's generator is seeded from the OS (Q50), so the beams are compared
-    by moments (5 standard errors) on the DTL beam; a 5 % change of the spread must fail."""
+    """Random cards (D39, D42): TRAVEL's generator is seeded from the OS (Q50), so the beams are
+    compared by moments (5 standard errors); a 5 % (decay: 10 % longer drifts) change must fail."""
     from xtravel.compare import snapshots_from_trackdump
     from xtravel.coords import particles_from_beam
     from xtravel.fortran import read_trackdump
     from xtravel.lattice import track_cards
     from xtravel.validate import compare_statistical, run_statistical
     body, altered = RANDOM_STAT[key]
+    beam_file = beams["dtl"]
+    if key == "decay":                         # half pions, half muons (DTL coordinates)
+        import dataclasses
+        from xtravel.constants import MASSMU, MASSPI
+        from xtravel.io import write_dat
+        b = read_dat(beam_file)
+        c = b.cord.copy()
+        c[:, 8] = MASSPI
+        c[1::2, 8] = MASSMU
+        beam_file = tmp_path / "pimu.dat"
+        write_dat(beam_file, dataclasses.replace(b, mass=MASSPI, cord=c))
     deck = write_deck(tmp_path / "deck.txt", body, key)
-    res = run_statistical(deck, beams["dtl"], tmp_path / "trv", seed=1)
+    res = run_statistical(deck, beam_file, tmp_path / "trv", seed=1)
     assert res.passes, list(zip(res.keys, res.worst))
     ref = snapshots_from_trackdump(read_trackdump(tmp_path / "trv" / "TRACKDUMP.BIN"))
-    beam = flag_dead(read_dat(beams["dtl"]))
+    beam = flag_dead(read_dat(beam_file))
     deck2 = write_deck(tmp_path / "deck2.txt", altered, key)
     test = track_cards(elements_from_deck(read_deck(deck2), beam, seed=1),
                        particles_from_beam(beam), beam)
