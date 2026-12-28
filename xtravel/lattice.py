@@ -27,6 +27,8 @@ from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, Cavi
 from .beam_elements.fieldmap_trv import (FieldMap2DTrv, FieldMap3DTrv, FieldMapEndTrv, FieldMapInitTrv,
                                          FieldMapRun, RFAdjustTrv, map_ns2)
 from .beam_elements.fieldmap_rfq_trv import FieldMapRfqTrv
+from .beam_elements.newbeam_trv import NewBeamTrv
+from .beam_elements.acccolumn_trv import AccColumnTrv, column_sections
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .deck import Card, Deck, DeckError, card_data, nint
@@ -35,10 +37,10 @@ from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70, 35, 72, 81, 83, 86, 97}  # 97: reseeds the RNG   # + reference and acceptance output
-PORTED = set(range(40, 60)) | {11, 71, 80} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = set(range(40, 60)) | {71} | {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 85, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = set(range(40, 60)) | {11, 27, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = set(range(40, 60)) | {27, 71} | {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 85, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = set(range(40, 60)) | {71} | {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
+ADDS_ELEMENT = set(range(40, 60)) | {27, 71} | {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
 # ISPHYSICAL (Nu.f90) for every card type, ported or not: NEXTYPE skips the others
 ISPHYSICAL = ({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 18, 19, 20, 22, 26, 27, 28, 30, 71, 82, 85, 96}
               | set(range(40, 70)))
@@ -332,6 +334,36 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             if nextype[id(card)] != t:
                 body.append(FieldMapEndTrv(fmrun))
             add(card, body + [AvgOutTrv(state)])
+        elif t == 27:
+            # RayRun card 27 (D40, Q41): NSLOC sections; [aperture] NSLOC x [ACCL half,
+            # SPACECHARGES(DLEN), DECAY, RFPHASE(DLEN), ACCL half] [aperture]; OPTIONS block.
+            # data: L [m], V [V], a [m]
+            length, volt, raper = float(data[1]), float(data[2]), float(data[3])
+            nsloc, dlen = column_sections(length, volt, raper, ns)
+            column = {}
+            body = [ApertureTrv.from_qap(aper.qap, nelm)] if aper.cap else []
+            for ib in range(1, nsloc + 1):
+                half = lambda isi: AccColumnTrv(isi, 2 * nsloc, length, volt, raper, twopifreq,
+                                                state, nelm, column)
+                body.append(half(2 * ib - 1))
+                if sc_card:
+                    body.append(SpaceChargeTrv(dlen, state, nelm))
+                if rfph != 0:
+                    body.append(RFPhaseTrv(dlen, 1, state))
+                body.append(half(2 * ib))
+            if aper.cap:
+                body.append(ApertureTrv.from_qap(aper.qap, nelm))
+            aper.end_physical()
+            add(card, body + [AvgOutTrv(state)])
+        elif t == 87:
+            # DATREAD: new CORD, NORAYS, P0, PHI0, FREQ, MASS, CHARGE (not WAVEL, TWOPIFREQ, HE1) (D41)
+            path = deck.path(card.w(2))
+            if not path.exists():
+                raise DeckError(f"card {card.index}: card 87 beam file {path} not found (TRAVEL "
+                                "logs 'BEAM IMPORT CANCELED' and keeps the old beam)")
+            nb = NewBeamTrv(path, state)
+            freq = nb.beam.freq                    # PARAMS FREQ, read by later cards (HE1 of card 14)
+            add(card, [nb])
         elif t == 80:
             add(card, [RFAdjustTrv(fmrun, data[1] != 0)])
         elif t == 71:
@@ -616,6 +648,10 @@ def track_cards(entries: list[CardEntry], particles, template: TravelBeam) -> li
         for e in entries:
             current["card"], current["isc"] = e.card, 0
             for el in e.elements:
+                if isinstance(el, NewBeamTrv):     # card 87: a new beam, maybe another count
+                    particles = el.new_particles(particles._context)
+                    template = el.beam
+                    continue
                 el.track(particles)
             snaps.append(snap((e.card.index, 1, current["isc"]), e.card.ntype))
     finally:
@@ -630,6 +666,9 @@ def line_from_deck(deck: Deck, beam: TravelBeam):
     to ``track_cards``. xtrack's global aperture (|x|, |y| > 1 m) is switched off: TRAVEL has
     none."""
     entries = elements_from_deck(deck, beam)
+    if any(isinstance(el, NewBeamTrv) for e in entries for el in e.elements):
+        raise NotImplementedError("card 87 (new beam from a file) can change the particle count, "
+                                  "which an xt.Line cannot: use track_cards (D41)")
     state = entries[0].state if entries else TrvState(beam.mass, beam.charge, beam.freq)
     elements, names = [AvgOutTrv(state)], ["start_avgout"]
     for e in entries:

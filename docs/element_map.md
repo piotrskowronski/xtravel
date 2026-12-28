@@ -806,6 +806,17 @@ momentum: Q38.
 ### Used in
 No deck.
 
+### TRAVEL
+ACCCOLUMN / ACCL (AccColumn.f90): El-Kareh potential of two apertures (radius a) over L + 4a, NS
+sections of two half steps (third-order paraxial kick, energy from the potential), SPACECHARGES,
+RFPHASE between the halves. Broken (Q41): skipped when (L + 4a) / NS > 2a; otherwise the reference
+potential mixes GeV and V and the reference energy collapses (P0 -> ~1e-6 GeV/c, most particles lost).
+
+### xtravel
+Ported as it is (D40): `AccColumnTrv` (C `trv_accl`, `beam_elements/acccolumn_trv.py`), RayRun's
+NSLOC rule in `column_sections`. M1 6p (6 cases x 3 beams) and ALLCARDS (a skipped and a running
+column, last in the deck) 0 ULP. A usable column needs the Q41 fix in TRAVEL first.
+
 ### xsuite counterpart
 None.
 
@@ -1014,7 +1025,12 @@ ALLCARDS uses 83, 85, 86, 88 (M6, 2026-12-28). **Card 85** changes the beam: it 
 `TwissRematchTrv` (`beam_elements/rematch_trv.py`, NumPy, ELLIPSE's sequential sums), ISPHYSICAL,
 M1 6m 0 ULP. **Card 84** calls AVGOUTPUT (a row; folds with card 98) and GETEMIT (log output), which
 crashes TRAVEL on every beam tried (Q43): ported as its AVGOUTPUT, not in ALLCARDS. 83 and 86 are
-output only (`NO_BEAM_EFFECT`). 87 (beam from a .DAT file mid-deck): to decide.
+output only (`NO_BEAM_EFFECT`). **Card 87** (a .DAT beam read mid-deck, D41): DATREAD replaces the
+particles (the count may change) and P0, PHI0, FREQ, MASS, CHARGE; WAVEL, TWOPIFREQ, HE1 keep the old
+FREQ until a card 2 (Q51); FLAGDEAD; not ISPHYSICAL. `NewBeamTrv` (`beam_elements/newbeam_trv.py`):
+`track_cards` swaps in its new Particles; `line_from_deck` refuses it (an xt.Line cannot change the
+particle count). M1 `test_new_beam` (5 cases, 21 -> 777 particles) 0 ULP; not in ALLCARDS (whose
+check includes the deck as one line).
 
 ### xsuite counterpart
 `line.twiss` (without space charge), Python.

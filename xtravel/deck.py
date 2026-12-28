@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = set(range(40, 60)) | {11, 71, 80} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = set(range(40, 60)) | {11, 27, 71, 80, 87} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -112,11 +112,12 @@ class Deck:
         return name if name.is_absolute() or self.directory is None else self.directory / name
 
     def input_files(self) -> list[Path]:
-        """The field-map files the deck reads (cards 11, 40-59, 71), to copy next to the deck."""
+        """The input files the deck reads (field maps: cards 11, 40-59, 71; beams: card 87), to copy
+        next to the deck."""
         out = []
         for c in self.cards:
-            if (40 <= c.ntype <= 59 or c.ntype in (11, 71)) and c.nword >= 3:
-                p = self.path(c.w(3))
+            if (40 <= c.ntype <= 59 or c.ntype in (11, 71, 87)) and c.nword >= (2 if c.ntype == 87 else 3):
+                p = self.path(c.w(2 if c.ntype == 87 else 3))
                 if p not in out:
                     out.append(p)
         return out
@@ -471,6 +472,12 @@ def card_data(card: Card) -> np.ndarray:
         d[3] = w(4) * DEGREE
         d[4] = w(5)                               # E scale
         d[5] = w(6)                               # EORU: 0 even z step, 1 z from the map
+    elif t == 27:                                 # accelerator column (D40, Q41)
+        d[1] = w(2)                               # physical length [m]
+        d[2] = w(3) * 1.0e6                       # accelerating voltage MV -> V
+        d[3] = w(4) * 0.01                        # aperture radius cm -> m
+    elif t == 87:                                 # new beam from a .DAT file: file number
+        d[1] = w(2)
     elif t == 80:                                 # RF phase synchronisation of field maps
         d[1] = nint(w(2))
     elif t in (35, 72, 81, 83, 90, 91, 95, 97):  # output only, or no parameter used

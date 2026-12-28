@@ -303,8 +303,9 @@ where no real model covers a card (`tools/allcards.py`, `reference/decks/allcard
 30, 82, 19, 32, 36, 38, 39, 70 (30 card types), beta <= 39.9 m, abs(D) <= 0.29 m, 0 ULP. Stages B2-B5
 (2026-12-28): cards 9, 12, 96, 98, 99, 14, 18, 26, 25, the quadrupole fringes, 85, 90, 91, 95, 84
 and the output cards ported (M1 groups 6i-6m, 0 ULP) and added: 49 card types, 0 ULP; TRAVEL bugs
-Q33-Q43 found on the way. Coulomb SC (24, I < 0), all field maps (40-59, 71, 80) ported too; 11 refused (TRAVEL stops).
-Open: 27, 87, RNG cards 1, 10, 31, 60-69 (user decisions). Stage B: each card of the order below is added to ALLCARDS
+Q33-Q43 found on the way. Coulomb SC (24, I < 0), all field maps (40-59, 71, 80), 27 (as broken as TRAVEL, D40), 87 (card by
+card, D41) ported too; 11 refused (TRAVEL stops). Open: random cards 1, 10, 31, 60-69 (D39: own
+seeded generator, statistical validation only). Stage B: each card of the order below is added to ALLCARDS
 where it belongs as it is ported (plan in `validation/allcards/README.md`).
 
 **Status (2026-12-22):** done, each 0 ULP against TRAVEL in the M1 harness: text beam IO

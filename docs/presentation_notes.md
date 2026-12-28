@@ -498,3 +498,8 @@ Worth a slide each, for the TRAVEL developers:
   particle phase is advanced with the reference's start-of-interval speed while the reference uses
   the mean speed, so a particle on the reference trajectory slips 0.02-0.08 deg per 8 cm gap
   (2 MV/m, 3 MeV), and in RF maps then gains dp ~ 2e-6.
+
+## Random cards (M6, 2026-12-28)
+
+* TRAVEL seeds gfortran's RANDOM_NUMBER from the operating system (bare RANDOM_SEED, Q50): runs
+  with cards 1, 10, 31 or 60-69 are not reproducible, even on the same machine and binary.

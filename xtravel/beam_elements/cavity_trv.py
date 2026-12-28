@@ -55,11 +55,21 @@ class TrvState:
     reference: str = "beam"
     gap_phases: list = field(default_factory=list)   # ALPHA of every gap passage, in order
     recorder: object = None    # callable(kind) for the SC snapshots (track_cards), or None
+    # the FREQ that PARAMS WAVEL and TWOPIFREQ were derived from (RayRun start, card 2), when FREQ
+    # moved since: card 87 (DATREAD) changes FREQ only. None = FREQ itself
+    freq_derived: float | None = None
 
     @property
     def wavel(self) -> float:
         # RayRun: WAVEL = CLIGHT / FREQ, or 0 if FREQ == 0 (TRAVEL_RAYRUN overrides TravMain)
-        return CLIGHT / self.freq if self.freq != 0 else 0.0
+        f = self.freq if self.freq_derived is None else self.freq_derived
+        return CLIGHT / f if f != 0 else 0.0
+
+    @property
+    def twopifreq(self) -> float:
+        """PARAMS TWOPIFREQ: TWOPI * FREQ, or 1 if FREQ = 0."""
+        from .drift_trv import twopifreq_from_freq
+        return twopifreq_from_freq(self.freq if self.freq_derived is None else self.freq_derived)
 
 
 # IEEE semantics for the scalar arithmetic, as in the Fortran: NaN or +-inf instead of Python
@@ -304,6 +314,7 @@ class RFFrequencyTrv:
             zeta[alive] = zeta[alive] * self.newfreq / st.freq   # (CORD(5) * NEWFREQ) / FREQ
         particles.zeta[:] = ctx.nparray_to_context_array(zeta)
         st.freq = self.newfreq
+        st.freq_derived = None                     # RayRun: WAVEL, TWOPIFREQ from FREQ
         if st.sc is not None:
             from .scheff_trv import checkmesh, indx
             checkmesh(particles, st, indx(particles))

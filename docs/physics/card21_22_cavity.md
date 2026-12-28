@@ -85,6 +85,17 @@ touches only `TrvState.rfphi`. Tested at 0 ULP (M1 1e, decks `coupler` and `outp
 Cards 36-39 (beam output in XLS, DAT, DST, TXT format) only write files (`XLSWRITE`, `DATWRITE`,
 `DSTWRITE`, `TXTWRITE` read CORD and P0, change nothing) and are translated to nothing.
 
+## Card 27: electrostatic accelerator column (AccColumn.f90, d452ecc)
+Card: `27 L[m] V[MV] a[cm]`. Field region L + 4a (CORRL = 2a each side), NSI = 2 NSLOC half steps
+of DLEN = (L + 4a) / NSI. On axis (El-Kareh, two apertures), with T = z / a, TL = (z - L) / a:
+PHIO = TL atan(TL) - T atan(T), potential q (E a / pi) PHIO + PHISHIFT, E = V / L, and its
+derivatives PHI1..PHI4 give the third-order kick
+x' -> x' - C1 DLEN (1 + x'^2) / (PHI - C1 PHI2 x^2) (PHI1 x' + PHI2 x + PHI3 x' x^2 + PHI4 x^3).
+Particle energy W = PHI 1e-9 at the end of each half step; phase from the transit times
+(log-mean velocity). Reference: PHISHIFT(0) = WSYNC [GeV] - 0.5 q V 1e-9 is used with potentials in
+V (Q41b), so the reference energy collapses. RayRun's NSLOC: 0 when (L + 4a) / NS > 2a (Q41a).
+Port: `trv_accl`, D40.
+
 ## Native xsuite equivalent
 
 *Summary and status of all elements: `../element_map.md`.*

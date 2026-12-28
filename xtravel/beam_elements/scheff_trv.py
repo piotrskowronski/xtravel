@@ -24,7 +24,6 @@ import xtrack as xt
 
 from ..constants import CLIGHT, Q0, TWOPI
 from .cavity_trv import TrvState, _div, _sqrt, fortran_int
-from .drift_trv import twopifreq_from_freq
 from ._sources import trv_sources
 
 _KERNELS = {
@@ -291,6 +290,6 @@ class SpaceChargeTrv:
         scratch = [np.zeros(n) for _ in range(4)]
         _kernels(particles._context).trv_clasch(
             part=particles, rows=order, norays=n, dlen=self.dlen, p0=p0, mass=st.mass,
-            twopifreq=twopifreq_from_freq(st.freq), freq=st.freq, xc=st.xc, yc=st.yc,
+            twopifreq=st.twopifreq, freq=st.freq, xc=st.xc, yc=st.yc,
             dphic=st.dphic, ngood=len(rows), dschmin=sc.dschmin, ibeam=sc.ibeam,
             nelm=self.nelm, fx=scratch[0], fy=scratch[1], fz=scratch[2], z=scratch[3])

@@ -36,7 +36,13 @@ Done (home machine):
   With card 81 on, a 3D map aborts TRAVEL (writes to unit FLDFILE): ALLCARDS switches 81 off first.
 * Card 71 (RFQ quadrant): `read_rfq`, `trv_ebmap3drfq`, POSS / EORU state (D38); M1 6o +7 cases 0 ULP
   (TRAVEL segfaults on NaN beams there). Card 11 always stops TRAVEL (FNAME never set): refused (Q49).
-* ALLCARDS B7 final: 54 card types, 0 ULP every card and as one line, 1532/1539 rows.
+* User decisions (2026-12-28): random cards implemented but excluded from bit comparisons (D39; TRAVEL
+  itself is not reproducible, Q50); card 27 ported as it is (D40); card 87 card by card only (D41).
+* Card 87 (`NewBeamTrv`): DATREAD keeps WAVEL, TWOPIFREQ from the old FREQ (Q51, `freq_derived`);
+  `test_new_beam` 5 cases (21 -> 777 particles, SC, gap, card 29, card 2) 0 ULP.
+* Card 27 (`AccColumnTrv`, C `trv_accl`), Q41 reproduced: M1 6p 0 ULP (column skipped, running,
+  SC, aperture, all three beams); ALLCARDS adds a skipped and a running column at the end.
+* ALLCARDS B7: 55 card types, 0 ULP every card and as one line, 1534/1541 rows.
 * B2-B6: those cards added to ALLCARDS: 49 card types and Coulomb SC, 0 ULP every card,
   1527/1534 output rows, one xt.Line (84 left out: it crashes TRAVEL, Q43).
 * TRAVEL quirks Q33 (short card 12 zeroes MASS, CHARGE), Q34 (card 98 changes the beam), Q35
@@ -50,7 +56,7 @@ Done (home machine):
 State: committed. Full test suite before cards 14/18/26: 434 passed, 3 skipped; after: see below.
 
 Next: decisions needed on 27 (broken in TRAVEL, Q41) and 87 (the beam can change size mid-deck);
-then the remaining cards: 1, 10, 31, 60-69 (RNG, absorbers), 27, 87; the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
+then the random cards 1, 10, 31, 60-69 (D39); the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
 
 ## 2026-12-27 - M4.4 combined swap and N3; Linac2 and LINAC3 IH bit-exact; ALLCARDS stage A
 

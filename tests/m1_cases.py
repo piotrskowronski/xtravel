@@ -563,3 +563,37 @@ FIELDMAP.update({
                     "23 20;\n71 0.04 'RFQ_EVEN.txt' -30 1 0;\n55 0.08 'MAP3_E.txt' -30 1;"),
     "rfq_sc": ("RFQ map with space charge", "24 62.44;\n23 2;\n71 0.08 'RFQ_EVEN.txt' -30 1 0;"),
 })
+
+
+# M6 card 87: a new beam from NEW.DAT mid-deck (test_new_beam writes it: 777 DTL particles, two of
+# them dead, P0 x 1.01, PHI0 0.3, FREQ x 2, MASS x 1.001): WAVEL, TWOPIFREQ, HE1 keep the old FREQ
+_NB = "87 'NEW.DAT';"
+NEWBEAM = {
+    "nb_drift": ("new beam between drifts, then a quadrupole",
+                 '3 0.1 "d1";\n' + _NB + '\n3 0.1 "d2";\n5 0.1 3 2 "q";'),
+    "nb_sc": ("new beam under space charge (RQ from the old beam's TOTQ)",
+              '24 62.44 20 0 0 0 0 0 1;\n3 0.1 "d1";\n' + _NB + '\n3 0.1 "d2";'),
+    "nb_cav": ("new beam then a gap (WAVEL kept)",
+               '3 0.1 "d1";\n' + _NB + '\n' + cav(-0.160165, -35, label="c") + '\n3 0.1 "d2";'),
+    "nb_he1": ("new beam then card 29 (HE1 from the new FREQ) and a bend",
+               '3 0.1 "d1";\n' + _NB + '\n29 1;\n4 0.2 1 0 0 "b";\n3 0.1 "d2";'),
+    "nb_rf2": ("new beam, card 2 (WAVEL, TWOPIFREQ from the new FREQ), gap, space charge",
+               _NB + '\n2 704.4;\n' + cav(-0.160165, -35, label="c")
+               + '\n24 62.44 20 0 0 0 0 0 1;\n3 0.1 "d2";'),
+}
+
+
+# M6 card 27: accelerator column, ported with TRAVEL's bugs (D40, Q41): skipped when
+# (L + 4a) / NS > 2a; the reference energy collapses (GeV mixed with V), most particles stop
+ACCCOLUMN = {
+    "ac_skip": ("NS = 1: (L + 4a) / NS > 2a, the column is skipped (Q41a)",
+                '27 0.2 0.1 2 "col";\n3 0.1 "d";'),
+    "ac_run": ("NS = 4, 50 kV, a = 5 cm: the column runs, the reference collapses (Q41b)",
+               '23 4;\n27 0.2 0.05 5 "col";\n3 0.1 "d";'),
+    "ac_run0": ("NS = 10, 0 V (ESTRENGTH 0)", '23 10;\n27 0.2 0 5 "col";\n3 0.1 "d";'),
+    "ac_short": ("NS = 20, a = 2 cm, 100 kV", '23 20;\n27 0.2 0.1 2 "col";\n3 0.1 "d";'),
+    "ac_sc": ("NS = 4 under space charge and RF phase",
+              '23 4;\n24 62.44 20 0 0 0 0 0 1;\n21 1;\n27 0.2 0.05 5 "col";\n3 0.1 "d";'),
+    "ac_aper": ("NS = 6, -20 kV, circular aperture 2.5 mm kept",
+                '13 1 1;\n15 0.25;\n23 6;\n27 0.2 -0.02 5 "col";\n3 0.1 "d";'),
+}

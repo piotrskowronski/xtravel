@@ -17,3 +17,5 @@ from .select_trv import FilterTrv, Select2DBlockTrv, Select2DTrv
 from .selectnd_trv import SelectNDBlockTrv, SelectNDTrv
 from .solenoid_trv import SolenoidTrv
 from .scheff_trv import ScState, SpaceChargeSetupTrv, SpaceChargeTrv
+from .newbeam_trv import NewBeamTrv
+from .acccolumn_trv import AccColumnTrv, column_sections

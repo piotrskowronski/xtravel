@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, FILTER, COULOMB, FIELDMAP, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
+from m1_cases import (ACCCOLUMN, NEWBEAM, APERTURE, BEND, CAVITY, DRIFT, FILTER, COULOMB, FIELDMAP, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
                       ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SMALL, SOLENOID, SPACECHARGE_DRIFT,
                       SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
@@ -64,7 +64,8 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
                                             ("6e", LINACFLAG), ("6f", FILTER), ("6g", SELECTND),
                                             ("6h", SOLENOID), ("6i", SMALL), ("6j", MATRIX),
                                             ("6k", MULTIPOLE), ("6l", FRINGE),
-                                            ("6m", REMATCH), ("6n", COULOMB), ("6o", FIELDMAP))
+                                            ("6m", REMATCH), ("6n", COULOMB), ("6o", FIELDMAP),
+                                            ("6p", ACCCOLUMN))
             for k, v in group.items() for b in ("dtl", "handpicked", "boundary")
             if not (uses_sc(v[1]) and b == "boundary")    # NaN under SC crashes TRAVEL (Q16)
             # the sextupole kick does not converge in NS (Q37): with NS = 4 handpicked particles
@@ -143,3 +144,33 @@ def test_sc_nan_refused(beams, tmp_path):
     assert np.isnan(beam.cord[:, 0]).any()
     with pytest.raises(RuntimeError, match="SCHEFF"):
         track_cards(elements_from_deck(read_deck(deck), beam), particles_from_beam(beam), beam)
+
+
+def _new_beam_file(path):
+    import dataclasses
+    dtl = read_dat(DTL_BEAM)
+    c = dtl.cord[:777].copy()
+    c[5, 6], c[9, 5] = 3.0, -1.5                  # dead in the file; no momentum (FLAGDEAD)
+    write_dat(path, dataclasses.replace(dtl, cord=c, p0=dtl.p0 * 1.01, phi0=0.3,
+                                        freq=dtl.freq * 2, mass=dtl.mass * 1.001))
+
+
+@needs_travel
+@pytest.mark.parametrize("key", list(NEWBEAM))
+def test_new_beam(key, beams, tmp_path):
+    """Card 87 (D41): the handpicked beam (21 particles) replaced by 777 particles mid-deck."""
+    body = NEWBEAM[key][1]
+    _new_beam_file(tmp_path / "NEW.DAT")
+    deck = write_deck(tmp_path / "deck.txt", body, key)
+    cmp = run_case(deck, beams["handpicked"], tmp_path / "trv", sc="24 " in body)
+    assert cmp.passes(max_ulp=0), cmp.max_ulp
+    assert cmp.steps[-1].n_alive_test == 775
+
+
+@needs_travel
+def test_new_beam_not_in_line(tmp_path):
+    from xtravel.lattice import line_from_deck
+    _new_beam_file(tmp_path / "NEW.DAT")
+    deck = write_deck(tmp_path / "deck.txt", NEWBEAM["nb_drift"][1])
+    with pytest.raises(NotImplementedError, match="card 87"):
+        line_from_deck(read_deck(deck), read_dat(DTL_BEAM))
