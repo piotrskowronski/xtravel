@@ -299,7 +299,8 @@ Coulomb SC); (4) the reporting cards in Python. M4's native swaps are extended t
 where no real model covers a card (`tools/allcards.py`, `reference/decks/allcards/`,
 `validation/allcards/`). Stage A (cards ported today: 2, 3, 4, 5, 15, 21, 22, 23, 24, 33, 34, 37):
 1 -> 40.6 MeV in 28.4 m, beta <= 44.3 m, abs(D) <= 0.21 m, 2 mA, **bit-exact** (0 ULP every card,
-1420/1428 output rows, one xt.Line). Stage B: each card of the order below is added to ALLCARDS
+1420/1428 output rows, one xt.Line). Stage B1 (2026-12-28): + 7, 16, 17, 20, 13, 6, 8, 28+88, 29,
+30, 82, 19, 32, 36, 38, 39, 70 (30 card types), beta <= 39.9 m, abs(D) <= 0.29 m, 0 ULP. Stage B: each card of the order below is added to ALLCARDS
 where it belongs as it is ported (plan in `validation/allcards/README.md`).
 
 **Status (2026-12-22):** done, each 0 ULP against TRAVEL in the M1 harness: text beam IO
@@ -307,6 +308,27 @@ where it belongs as it is ported (plan in `validation/allcards/README.md`).
 82 incl. the continuous filter (6f), 28 with 88 (6g); RDNEW's word-count check for every card;
 reads past DATUM refused (Q29). Next: 19 (solenoid), then Linac2 end to end (copy the EOS decks to
 `reference/decks/` first).
+
+### M7 - Split the package into core and reference (user, 2026-12-28)
+**When:** after ALLCARDS stage B is committed, and before the M5 presentation material (the talk shows
+the final layout). Not started until the user says so.
+
+* **Goal:** the modelling code (`beam_elements/`, `deck.py`, `lattice.py`, `native.py`, `coords.py`,
+  `io.py`, `constants.py`, `stats.py`, `beams.py`) no longer depends on the Fortran tooling: xtravel
+  installs and runs with xsuite alone, without gfortran or the TRAVEL tree.
+* **Move** `fortran.py`, `compare.py`, `validate.py` and `rf_gap_reference.py` into a new subpackage
+  `xtravel/reference/`; also `repos.py` and `headers/` if they serve only the comparison.
+* **Untangle first:**
+  * `lattice.py` imports `Snapshot` from `compare`: either move `track_cards` and `Snapshot` into the
+    subpackage, or keep `Snapshot` in a small core module;
+  * `tools/allcards.py` takes `ROOT` from `fortran.REFERENCE_DIR`;
+  * check every other core module for real imports of the Fortran tooling (mentions of `.f90` files
+    in docstrings do not count).
+* **Compatibility:** the old import paths stay as re-exports for a while, so the tests and
+  `tools/m*.py` keep working; then the callers are updated and the re-exports removed.
+* **Done when:** the full test suite passes; LINAC4, Linac2, IH and ALLCARDS still match at 0 ULP;
+  `import xtravel` and a native swap work without the reference subpackage.
+* A decision entry in `decisions.md` and a journal entry.
 
 ## 6. Risks
 
