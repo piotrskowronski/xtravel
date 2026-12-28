@@ -13,6 +13,7 @@ import dataclasses
 import re
 from dataclasses import dataclass
 
+import numpy as np
 import xtrack as xt
 
 from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, CentreTrv,
@@ -23,20 +24,21 @@ from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, Cavi
                             FilterTrv, RmsRowTrv, SelectNDBlockTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
                             ShiftTrv, SpaceChargeSetupTrv, SpaceChargeTrv, TrvState,
                             he1_from_freq, twopifreq_from_freq)
-from .beam_elements.fieldmap_trv import (FieldMap2DTrv, FieldMapEndTrv, FieldMapInitTrv,
+from .beam_elements.fieldmap_trv import (FieldMap2DTrv, FieldMap3DTrv, FieldMapEndTrv, FieldMapInitTrv,
                                          FieldMapRun, RFAdjustTrv, map_ns2)
+from .beam_elements.fieldmap_rfq_trv import FieldMapRfqTrv
 from .compare import Snapshot
 from .coords import beam_from_particles
 from .deck import Card, Deck, DeckError, card_data, nint
-from .fieldmap import read_map2d
+from .fieldmap import read_map2d, read_map3d, read_rfq
 from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70, 35, 72, 81, 83, 86, 97}  # 97: reseeds the RNG   # + reference and acceptance output
-PORTED = set(range(40, 50)) | {80} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = set(range(40, 50)) | {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 85, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = set(range(40, 60)) | {11, 71, 80} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = set(range(40, 60)) | {71} | {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 85, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = set(range(40, 50)) | {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
+ADDS_ELEMENT = set(range(40, 60)) | {71} | {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
 # ISPHYSICAL (Nu.f90) for every card type, ported or not: NEXTYPE skips the others
 ISPHYSICAL = ({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 18, 19, 20, 22, 26, 27, 28, 30, 71, 82, 85, 96}
               | set(range(40, 70)))
@@ -206,6 +208,8 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     rstate, rmatrix_on = RMatrixState(), False          # RMATRIX_MOD; card 90 seen, no 95 yet
     enfrng = exfrng = 0
     fmrun, maps = FieldMapRun(), {}                     # EBFIELDS_MOD; SOLF per file (read once)
+    poss = {"xmax": 0.0, "ymax": 0.0, "zmax": 0.0, "dx": 0.0, "dy": 0.0, "dz": 0.0}   # POSS
+    eoru = 0                                            # EBFIELDS_MOD EORU
     for card in execution_order(deck.cards):
         t = card.ntype
         if t not in PORTED:
@@ -296,22 +300,22 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             if t == 5 and exit_ and paper != 0:
                 els = els + fringe(exfrng, False)
             add(card, els + [AvgOutTrv(state)])
-        elif 40 <= t <= 49:
-            # RayRun cards 40-49: EBINIT2D; NS2 x [aperture] EBMAP2D(LL), SPACECHARGES(D2),
+        elif 40 <= t <= 59:
+            # RayRun cards 40-59: EBINIT2D / EBINIT3D; NS2 x [aperture] EBMAP2D(LL), SPACECHARGES(D2),
             # RFPHASE(D2), EBMAP2D(LL); [aperture]; IF (NEXTYPE /= NTYPE) TEND = 0; OPTIONS block.
             # data: FLL [m], file, DPHI [rad], ESCALE, BSCALE (D37)
-            typ = t % 10
+            typ, dim3 = t % 10, t >= 50
             path = deck.path(data[2])
-            key = (str(path), typ)
+            key = (str(path), typ, dim3)
             if key not in maps:
-                maps[key] = read_map2d(path, typ)
+                maps[key] = read_map3d(path, typ) if dim3 else read_map2d(path, typ)
             solf = maps[key]
-            fll, ns2 = map_ns2(solf, float(data[1]), ns)
+            fll, ns2 = map_ns2(solf, float(data[1]), ns, poss["dz"])   # 3D: ZSTEP = POSS(3, 3)
             if ns2 > 0:
                 d2 = fll / ns2
             ll = d2 * 0.5 if ns2 > 0 else 0.0
-            half = lambda: FieldMap2DTrv(fmrun, solf, typ, ll, data[4], data[5], twopifreq,
-                                         state, nelm)
+            half = lambda: (FieldMap3DTrv if dim3 else FieldMap2DTrv)(
+                fmrun, solf, typ, ll, data[4], data[5], twopifreq, state, nelm)
             body = [FieldMapInitTrv(fmrun, solf, fll, data[3], twopifreq, state)]
             for _ in range(ns2):
                 if aper.cap:
@@ -330,6 +334,57 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             add(card, body + [AvgOutTrv(state)])
         elif t == 80:
             add(card, [RFAdjustTrv(fmrun, data[1] != 0)])
+        elif t == 71:
+            # RayRun card 71 (D38): EORU = DATA(I+5); EBINIT3DRFQ (POSS set on the file's first
+            # read only); NS2 = INT(0.5 (FLL / POSS(3, 3))) if EORU = 0 and FLL / 2 / NS < POSS(3, 3);
+            # NS2 sections as cards 40-59 with EBMAP3DRFQ; TEND = 0 unless the next card is a 71
+            eoru = int(data[5])                    # INTEGER EORU = REAL DATA (truncation)
+            path = deck.path(data[2])
+            key = (str(path), "rfq")
+            fll = float(data[1])
+            if key not in maps:
+                q, fposs = read_rfq(path, eoru)
+                maps[key] = q
+                poss.update(fposs)
+                fldlength = ((q.shape[0] - 1) * poss["dz"] if eoru == 0
+                             else q[-1, 0, 0, 3] - q[0, 0, 0, 3])
+            else:
+                # Q49: NNMAXZ, DZ are locals set only on a first read (0 here): EORU 0 gives
+                # FLDLENGTH = (0 - 1) * 0 = -0; EORU 1 reads QUAF(0, 1, 1, 4), i.e. the element
+                # before QUAF(1, 1, 1, 4) in memory
+                q = maps[key]
+                if eoru == 0:
+                    fldlength = -0.0
+                else:
+                    flat = np.ravel(q, order="F")
+                    nz_, nx_, ny_ = q.shape[:3]
+                    fldlength = flat[nz_ * nx_ * ny_ * 3 - 1] - q[0, 0, 0, 3]
+            if fldlength < fll:
+                fll = fldlength
+            zstart = 0.0 + 0.5 * (fldlength - fll)
+            ns2 = ns
+            if eoru == 0 and (0.5 * fll / ns) < poss["dz"]:
+                ns2 = int(0.5 * (fll / poss["dz"]))
+            d2 = fll / ns2 if ns2 else 0.0
+            ll = d2 * 0.5
+            pz = dict(poss)
+            half = lambda: FieldMapRfqTrv(fmrun, q, pz, eoru, ll, data[4], twopifreq, state, nelm)
+            body = [FieldMapInitTrv(fmrun, q, fll, data[3], twopifreq, state, zstart=zstart)]
+            for _ in range(ns2):
+                if aper.cap:
+                    body.append(ApertureTrv.from_qap(aper.qap, nelm))
+                body.append(half())
+                if sc_card:
+                    body.append(SpaceChargeTrv(d2, state, nelm))
+                if rfph != 0:
+                    body.append(RFPhaseTrv(d2, 1, state))
+                body.append(half())
+            if aper.cap:
+                body.append(ApertureTrv.from_qap(aper.qap, nelm))
+            aper.end_physical()
+            if nextype[id(card)] != t:
+                body.append(FieldMapEndTrv(fmrun))
+            add(card, body + [AvgOutTrv(state)])
         elif t == 85:
             # RayRun card 85 (ISPHYSICAL): rematch one plane, then the OPTIONS block
             aper.end_physical()

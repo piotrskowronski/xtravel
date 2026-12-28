@@ -72,6 +72,8 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
             and not (k == "sext_sc" and b == "handpicked")
             # NaN in the beam: TRAVEL's envelope QUICKSORT (card 72) crashes
             and not (k == "outputs" and b == "boundary")
+            # NaN in the beam: EBMAP3DRFQ indexes QUAF with FLOOR(ABS(NaN) / DX) (Q49): SIGSEGV
+            and not (k.startswith("rfq") and b == "boundary")
             # Coulomb's law is O(N^2): the DTL beam (89 204 particles) for one case only
             and not (k.startswith("clb_") and k != "clb_drift" and b == "dtl")])
 
@@ -81,7 +83,7 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
                          ids=[f"{t}-{n}-{b}" for t, n, _, b in CASES])
 def test_bit_identical(test, name, body, beam_name, beams, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body, f"M1 {test} {name}")
-    if "MAP_" in body:
+    if "MAP" in body or "RFQ_" in body:
         write_test_maps(tmp_path)
     sc = uses_sc(body)
     cmp = run_case(deck, beams[beam_name], tmp_path / "trv", sc=sc)
@@ -119,6 +121,7 @@ def test_refused(body, match, tmp_path):
 @pytest.mark.parametrize("body,match", [
     ('25 21 1 0;\n5 0.045 313.752 100 "quad";', "> 20"),
     ('5 0.1 3 2 1 4 0 0 "fringed";\n3 0.01 "short";\n5 0.1 3 2 0 0 0 0 "plain";', "too short"),
+    ("11 0.1 'MAP_E.txt' 1 1 1 30 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 10;", "CANNOT OPEN FILE"),
 ])
 def test_deck_errors(body, match, tmp_path):
     """Card 25 NM > 20 (out of DB(1:20)); a drift shorter than the fringe correction (TRAVEL:

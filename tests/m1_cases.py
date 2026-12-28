@@ -527,3 +527,39 @@ FIELDMAP.update({
     "fm_stop": ("static E map decelerating to 0.36 MeV: particles stop in the map (KILLPARTICLE)",
                 "44 0.1 'MAP_E.txt' 0 41;"),
 })
+
+# M6 6o, 3D maps (cards 50-59): xtravel.fieldmap.write_synthetic_map3d, |x|, |y| <= 6 mm (the
+# handpicked beam's outer particles are lost on the mesh edge), the gap plus a deflecting Ey, By.
+FIELDMAP.update({
+    "fm3_estatic": ("3D static E map (54), NS = 2", "23 2;\n54 0.08 'MAP3_E.txt' 0 1;"),
+    "fm3_rfe": ("3D RF E map (55) at -30 deg, NS = 2", "23 2;\n55 0.08 'MAP3_E.txt' -30 1;"),
+    "fm3_sol": ("3D static B map (56), NS = 2", "23 2;\n56 0.08 'MAP3_B.txt' 1;"),
+    "fm3_rfb": ("3D RF B map (57)", "57 0.08 'MAP3_B.txt' 45 1;"),
+    "fm3_eb": ("3D static E and B (50), as the LINAC4 chopper", "23 2;\n50 0.08 'MAP3_EB.txt' 0 1 1;"),
+    "fm3_rfe_b": ("3D RF E, static B (51)", "23 2;\n51 0.08 'MAP3_EB.txt' 20 1 1;"),
+    "fm3_e_rfb": ("3D static E, RF B (52)", "52 0.08 'MAP3_EB.txt' 20 1 1;"),
+    "fm3_rf_eb": ("3D RF E and B (53), scales 0.8, 0.5", "23 2;\n53 0.08 'MAP3_EB.txt' 20 0.8 0.5;"),
+    "fm3_type8": ("3D type 58: no field (Q45)", "58 0.08 'MAP3_EB.txt';"),
+    "fm3_full": ("3D map at its full length (TRACK0 reads QUAF(NMAXZ + 1, ...), Q48)",
+                 "23 2;\n55 0.1 'MAP3_E.txt' -30 1;"),
+    "fm3_ns": ("3D map with NS = 20 (no NS2 reduction for 3D maps, Q48)",
+               "23 20;\n55 0.08 'MAP3_E.txt' -30 1;"),
+    "fm3_sync": ("2D then 3D map, synchronised (80 1)",
+                 "80 1;\n45 0.04 'MAP_E.txt' -30 1;\n55 0.04 'MAP3_E.txt' -30 1;"),
+    "fm3_sc": ("3D map with space charge", "24 62.44;\n23 2;\n50 0.08 'MAP3_EB.txt' 0 1 1;"),
+})
+
+# M6 6o: card 71 (RFQ quadrant, xtravel.fieldmap.write_synthetic_rfq: |x|, |y| <= 5 mm)
+FIELDMAP.update({
+    "rfq_even": ("RFQ quadrant map, even z step (EORU 0), NS = 2",
+                 "23 2;\n71 0.08 'RFQ_EVEN.txt' -30 1 0;"),
+    "rfq_uneven": ("RFQ quadrant map, z listed (EORU 1), NS = 2",
+                   "23 2;\n71 0.08 'RFQ_UNEVEN.txt' -30 1 1;"),
+    "rfq_ns": ("RFQ map, NS = 20 > half the z steps: NS2 = 16", "23 20;\n71 0.08 'RFQ_EVEN.txt' -30 1 0;"),
+    "rfq_full": ("RFQ map at its full length", "23 2;\n71 0.1 'RFQ_EVEN.txt' -30 1 0;"),
+    "rfq_twice": ("two cards 71 on the same file: the second one does nothing (Q49)",
+                  "23 2;\n71 0.04 'RFQ_EVEN.txt' -30 1 0;\n71 0.04 'RFQ_EVEN.txt' -30 1 0;"),
+    "rfq_then_3d": ("RFQ map, then a 3D map with NS = 20: its NS2 uses the RFQ's POSS(3, 3) (Q48)",
+                    "23 20;\n71 0.04 'RFQ_EVEN.txt' -30 1 0;\n55 0.08 'MAP3_E.txt' -30 1;"),
+    "rfq_sc": ("RFQ map with space charge", "24 62.44;\n23 2;\n71 0.08 'RFQ_EVEN.txt' -30 1 0;"),
+})

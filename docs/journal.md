@@ -30,6 +30,13 @@ Done (home machine):
   1530/1537 rows; full suite 568 passed before the map port, M1 6o + deck tests 97 passed after.
 * LINAC4 LEBT (real deck, 3 solenoid maps `*.mf2`, SC 8 mA): 0 ULP every card, 118/118 rows, line
   0 ULP; now `tests/test_m3.py::test_linac4_lebt` (50 s, not opt-in). LINAC3 ITL still needs its beam.
+* 3D maps (cards 50-59): `read_map3d`, `trv_ebmap3d` (QUAF in Fortran order: TRAVEL's reads past a
+  dimension reproduced, Q48); M1 6o +13 cases, 0 ULP; **LINAC4 MEBT chopper on** (3D quadrupole and
+  plate maps, 92 841 particles): 0 ULP every card, 1877/1877 rows (`test_linac4_chopper_on`, opt-in).
+  With card 81 on, a 3D map aborts TRAVEL (writes to unit FLDFILE): ALLCARDS switches 81 off first.
+* Card 71 (RFQ quadrant): `read_rfq`, `trv_ebmap3drfq`, POSS / EORU state (D38); M1 6o +7 cases 0 ULP
+  (TRAVEL segfaults on NaN beams there). Card 11 always stops TRAVEL (FNAME never set): refused (Q49).
+* ALLCARDS B7 final: 54 card types, 0 ULP every card and as one line, 1532/1539 rows.
 * B2-B6: those cards added to ALLCARDS: 49 card types and Coulomb SC, 0 ULP every card,
   1527/1534 output rows, one xt.Line (84 left out: it crashes TRAVEL, Q43).
 * TRAVEL quirks Q33 (short card 12 zeroes MASS, CHARGE), Q34 (card 98 changes the beam), Q35
@@ -43,7 +50,7 @@ Done (home machine):
 State: committed. Full test suite before cards 14/18/26: 434 passed, 3 skipped; after: see below.
 
 Next: decisions needed on 27 (broken in TRAVEL, Q41) and 87 (the beam can change size mid-deck);
-then 3D field maps (50-59), the LINAC4 LEBT deck with its real solenoid maps (card 46), 11, 71; the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
+then the remaining cards: 1, 10, 31, 60-69 (RNG, absorbers), 27, 87; the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
 
 ## 2026-12-27 - M4.4 combined swap and N3; Linac2 and LINAC3 IH bit-exact; ALLCARDS stage A
 

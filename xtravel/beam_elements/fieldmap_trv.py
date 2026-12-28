@@ -33,6 +33,18 @@ _KERNELS = {
         xo.Arg(xo.Float64, pointer=True, name="io"), xo.Arg(xo.Int64, pointer=True, name="iio"),
         xo.Arg(xo.Float64, pointer=True, name="refval"),
         xo.Arg(xo.Int64, pointer=True, name="nkilled")]),
+    "trv_ebmap3d": xo.Kernel(c_name="trv_ebmap3d", ret=xo.Arg(xo.Int64), args=[
+        xo.Arg(xt.Particles._XoStruct, name="part"),
+        xo.Arg(xo.Int64, pointer=True, const=True, name="rows"), xo.Arg(xo.Int64, name="npart"),
+        xo.Arg(xo.Float64, pointer=True, const=True, name="quaf"),
+        xo.Arg(xo.Int64, name="nz"), xo.Arg(xo.Int64, name="nx"), xo.Arg(xo.Int64, name="ny"),
+        xo.Arg(xo.Int64, name="typefield"), xo.Arg(xo.Float64, name="dlen"),
+        xo.Arg(xo.Float64, name="escale"), xo.Arg(xo.Float64, name="bscale"),
+        xo.Arg(xo.Float64, name="twopifreq"), xo.Arg(xo.Float64, name="mass"),
+        xo.Arg(xo.Float64, name="charge"), xo.Arg(xo.Int64, name="nelm"),
+        xo.Arg(xo.Float64, pointer=True, name="io"),
+        xo.Arg(xo.Float64, pointer=True, name="refval"),
+        xo.Arg(xo.Int64, pointer=True, name="nkilled")]),
 }
 
 _ERRORS = {-1: "the reference particle stopped in the field map (TRAVEL: BEAM STOPPED, returns "
@@ -41,13 +53,14 @@ _ERRORS = {-1: "the reference particle stopped in the field map (TRAVEL: BEAM ST
            -3: "half step ends on the last mesh line before any particle set IR (TRAVEL reads "
                "SOLF(IZ, 0, :), out of bounds)",
            -4: "a particle at R on the first mesh line > 0 or a half step before the map (TRAVEL "
-               "reads out of bounds)"}
+               "reads out of bounds)",
+           -5: "a read outside the whole QUAF array (TRAVEL reads out of bounds)"}
 
 
 class _FieldMapKernels(xo.HybridClass):
     _xofields = {"_dummy": xo.Int64}
     _depends_on = [xt.Particles]
-    _extra_c_sources = trv_sources("fieldmap2d_trv.h")
+    _extra_c_sources = trv_sources("fieldmap3d_trv.h")     # includes fieldmap2d_trv.h
     _kernels = _KERNELS
     allow_kernel_compilation = True
 
@@ -79,16 +92,21 @@ class FieldMapRun:
     rfbphi: bool = False
 
 
-def map_ns2(solf: np.ndarray, fll: float, ns: int) -> tuple[float, int]:
-    """EBINIT2D's FLL (the map length if shorter) and RayRun's NS2 (fewer sections when the half
-    step would be shorter than the mesh step): (FLL, NS2)."""
+def map_ns2(solf: np.ndarray, fll: float, ns: int, zstep3d: float = 0.0) -> tuple[float, int]:
+    """EBINIT2D / EBINIT3D's FLL (the map length if shorter) and RayRun's NS2 (fewer sections when
+    the half step would be shorter than the mesh step): (FLL, NS2). For a 3D map (``solf`` with 4
+    dimensions) RayRun takes ZSTEP = POSS(3, 3), set only by an RFQ map (Q48): ``zstep3d``."""
+    zline = solf.reshape(solf.shape[0], -1)[:, 0]
     nmz = solf.shape[0]
-    z0 = solf[0, 0, 0]
-    fldlength = solf[nmz - 1, 0, 0] - z0
+    fldlength = zline[-1] - zline[0]
     if fldlength < fll:
         fll = fldlength                       # 'FILE FIELD SHORTER THAN CALCULATION LENGTH'
-    zstep = (solf[nmz - 1, 0, 0] - solf[0, 0, 0]) / (nmz - 1)
     ns2 = ns
+    if solf.ndim == 4:                        # RayRun 50-59: NS2 = INT(0.5 * (FLL / ZSTEP))
+        if (0.5 * fll / ns) < zstep3d:
+            ns2 = int(0.5 * (fll / zstep3d))
+        return fll, ns2
+    zstep = (zline[-1] - zline[0]) / (nmz - 1)
     if (0.5 * fll / ns) < zstep:
         ns2 = int(0.5 * fll / zstep)
     return fll, ns2
@@ -101,12 +119,17 @@ class FieldMapInitTrv:
     iscollective = True
     isthick = False
 
-    def __init__(self, run: FieldMapRun, solf, fll, dphi, twopifreq, state: TrvState):
+    def __init__(self, run: FieldMapRun, solf, fll, dphi, twopifreq, state: TrvState,
+                 zstart: float | None = None):
+        """``solf``: SOLF (2D) or QUAF (3D); both have z in [:, 0, ..., 0]. ``zstart``: given
+        instead (card 71: Z0 = 0 and its own FLDLENGTH)."""
         self.run, self.dphi, self.twopifreq, self.state = run, float(dphi), twopifreq, state
-        nmaxz = solf.shape[0]
-        z0 = solf[0, 0, 0]
-        fldlength = solf[nmaxz - 1, 0, 0] - z0
-        self.zstart = z0 + 0.5 * (fldlength - fll)
+        if zstart is None:
+            zline = solf.reshape(solf.shape[0], -1)[:, 0]
+            z0 = zline[0]
+            fldlength = zline[-1] - z0
+            zstart = z0 + 0.5 * (fldlength - fll)
+        self.zstart = zstart
 
     def track(self, particles):
         r = self.run
@@ -152,6 +175,41 @@ class FieldMap2DTrv:
         r.zstart, r.zend, r.tstart, r.tend = io[:4]
         r.ir, r.ir1, r.rffield, r.rfbphi = int(iio[0]), int(iio[1]), bool(iio[2]), bool(iio[3])
         particles._p0c[:] = io[4]                     # P0 = REFVAL0(2, JZ2) (raw, every row)
+
+
+class FieldMap3DTrv:
+    """EBMAP3D(DLEN, TYPEFIELD): one half step of length ``dlen`` through the (x, y, z) map
+    ``quaf`` (xtravel.fieldmap.read_map3d, Fortran order)."""
+
+    iscollective = True
+    isthick = True
+
+    def __init__(self, run: FieldMapRun, quaf, typefield, dlen, escale, bscale, twopifreq,
+                 state: TrvState, nelm):
+        self.run, self.quaf = run, quaf
+        self.flat = np.ascontiguousarray(np.ravel(quaf, order="F"), dtype=np.float64)
+        self.typefield, self.length = int(typefield), float(dlen)
+        self.escale, self.bscale, self.twopifreq = float(escale), float(bscale), twopifreq
+        self.state, self.nelm = state, int(nelm)
+
+    def track(self, particles):
+        r, st = self.run, self.state
+        ctx = particles._context
+        p0 = float(ctx.nparray_from_context_array(particles.p0c)[0])
+        io = np.array([r.zstart, r.zend, r.tstart, r.tend, p0])
+        nk = np.zeros(1, dtype=np.int64)
+        nz, nx, ny = self.quaf.shape[:3]
+        pid = ctx.nparray_from_context_array(particles.particle_id)
+        rows = np.argsort(pid, kind="stable").astype(np.int64)
+        ret = _kernels(ctx).trv_ebmap3d(
+            part=particles, rows=rows, npart=len(rows), quaf=self.flat, nz=nz, nx=nx, ny=ny,
+            typefield=self.typefield, dlen=self.length, escale=self.escale, bscale=self.bscale,
+            twopifreq=self.twopifreq, mass=st.mass, charge=st.charge, nelm=self.nelm, io=io,
+            refval=np.zeros(2 * (nz + 1)), nkilled=nk)
+        if ret != 0:
+            raise RuntimeError(f"3D field map (element {self.nelm}): {_ERRORS[int(ret)]}")
+        r.zstart, r.zend, r.tstart, r.tend = io[:4]
+        particles._p0c[:] = io[4]
 
 
 class FieldMapEndTrv:

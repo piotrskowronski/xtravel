@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = set(range(40, 50)) | {80} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = set(range(40, 60)) | {11, 71, 80} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -112,10 +112,10 @@ class Deck:
         return name if name.is_absolute() or self.directory is None else self.directory / name
 
     def input_files(self) -> list[Path]:
-        """The field-map files the deck reads (cards 40-49), to copy next to the deck."""
+        """The field-map files the deck reads (cards 11, 40-59, 71), to copy next to the deck."""
         out = []
         for c in self.cards:
-            if 40 <= c.ntype <= 49 and c.nword >= 3:
+            if (40 <= c.ntype <= 59 or c.ntype in (11, 71)) and c.nword >= 3:
                 p = self.path(c.w(3))
                 if p not in out:
                     out.append(p)
@@ -423,7 +423,7 @@ def card_data(card: Card) -> np.ndarray:
         d[1] = int(w(2))
         if nw >= 2:
             d[2] = w(3)
-    elif 40 <= t <= 49:                           # (r, z) field map (RdDeck CASE (40:59))
+    elif 40 <= t <= 59:                           # field map (RdDeck CASE (40:59))
         d[1] = w(2)                               # effective length [m]
         d[2] = w(3)                               # file index
         d[3] = w(4) * DEGREE if nw >= 4 else 0.0  # RF phase [rad]
@@ -446,6 +446,31 @@ def card_data(card: Card) -> np.ndarray:
             if nw >= 6:
                 raise DeckError(f"card {card.index}: too many parameters for type {t}")
             d[4] = 0.0
+    elif t == 11:                                 # MAFIA 3D field (RayRun: commented out)
+        # RdDeck checks INQUIRE(FILE=FNAME) with FNAME a local of ESETUP that card 11 never sets
+        # (blank with -finit-local-zero): TRAVEL always stops here (Q49)
+        raise DeckError(f"card {card.index}: card 11 (MAFIA field): TRAVEL stops, CANNOT OPEN FILE "
+                        "(RdDeck never sets FNAME for it)")
+        d[1] = w(2)
+        d[2] = nint(w(3))
+        d[3], d[4] = w(4), w(5)
+        d[5] = nint(w(6))
+        d[6] = w(7) * DEGREE
+        d[7] = nint(w(8))
+        for k in range(8, 14):
+            d[k] = nint(w(k + 1))
+        for k in range(14, 23):
+            d[k] = w(k + 1)
+        d[23] = w(24)
+    elif t == 71:                                 # RFQ quadrant map
+        if nw < 6:
+            raise NotImplementedError(f"card {card.index}: card 71 with fewer than 6 words "
+                                      "(TRAVEL reads stale WORK(5:6))")
+        d[1] = w(2)
+        d[2] = w(3)
+        d[3] = w(4) * DEGREE
+        d[4] = w(5)                               # E scale
+        d[5] = w(6)                               # EORU: 0 even z step, 1 z from the map
     elif t == 80:                                 # RF phase synchronisation of field maps
         d[1] = nint(w(2))
     elif t in (35, 72, 81, 83, 90, 91, 95, 97):  # output only, or no parameter used

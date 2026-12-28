@@ -5,7 +5,8 @@ from .cavity_trv import (AvgOutTrv, CavityTrv, CavityTrvKick, RFCouplerTrv, RFFr
 from .drift_trv import DriftTrv, twopifreq_from_freq
 from .frame_trv import ToNativeTrv, ToTravelTrv
 from .matrix_trv import MatrixRowTrv
-from .fieldmap_trv import FieldMap2DTrv, FieldMapEndTrv, FieldMapInitTrv, FieldMapRun, RFAdjustTrv
+from .fieldmap_rfq_trv import FieldMapRfqTrv
+from .fieldmap_trv import FieldMap2DTrv, FieldMap3DTrv, FieldMapEndTrv, FieldMapInitTrv, FieldMapRun, RFAdjustTrv
 from .multipole_trv import OctupoleTrv, SextupoleTrv
 from .quadrupole_trv import QuadFringeTrv, QuadrupoleTrv
 from .rematch_trv import TwissRematchTrv

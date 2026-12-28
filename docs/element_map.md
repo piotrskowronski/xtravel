@@ -630,6 +630,14 @@ xcoll; different scattering model, to compare if needed.
 ### Used in
 No deck.
 
+### TRAVEL
+RdDeck reads 24 words, then checks `INQUIRE(FILE=FNAME)` with FNAME a local of ESETUP that this
+card never sets (blank): TRAVEL always stops, "CANNOT OPEN FILE". RayRun's branch is commented out
+anyway (INTEGIN / INTEG). Q49.
+
+### xtravel
+Refused like TRAVEL (DeckError at the card), M6 test `test_deck_errors`.
+
 ### xsuite counterpart
 `xt.BorisSpatialIntegrator`, `xt.SplineBoris` (static magnetic maps only).
 
@@ -894,7 +902,10 @@ records, both orders), `FieldMapInitTrv`, `FieldMap2DTrv` (C kernel `trv_ebmap2d
 `RFAdjustTrv` (D37). M1 6o: 23 cases on synthetic maps (all ten types, card 80, SC, RFPHASE,
 aperture, losses), 0 ULP; ALLCARDS 0 ULP; **LINAC4 LEBT deck** (`1.LEBT/lebt.txt`, three
 solenoid maps, 8 mA SC, 10 239 particles): 0 ULP after every card, 118/118 rows (`test_m3.py`).
-3D maps (50-59) not ported yet.
+3D maps (cards 50-59): `read_map3d`, `FieldMap3DTrv` (C kernel `trv_ebmap3d`, QUAF in Fortran order
+so TRAVEL's out-of-dimension reads match, Q48); M1 6o (13 3D cases) 0 ULP; **LINAC4 MEBT with the
+chopper on** (`3.chopper/chopperon.txt`: 3D quadrupole and plate maps, 92 841 particles): 0 ULP after
+every card, 1877/1877 rows (`test_m3.py`, opt-in).
 
 ### xsuite counterpart
 Static magnetic maps: `xt.BorisSpatialIntegrator`, `xt.SplineBoris`; RF and electric maps: none.
@@ -904,7 +915,7 @@ N8: field-map integration with electric and RF fields in xtrack. Deferred (X4): 
 piece for LEBT and chopper studies. Differences to expect against xtravel: TRAVEL's piecewise-constant
 field per mesh interval (no z interpolation) and Q44-Q47.
 
-## Cards 60-69 and 71: absorber with mapped field
+## Cards 60-69: absorber with mapped field
 
 ### Used in
 No deck.
@@ -914,6 +925,28 @@ None.
 
 ### Native xsuite equivalent
 Not planned.
+
+## Card 71: RFQ quadrant field map
+
+### Used in
+No deck (LINAC4's RFQ is modelled in PARMTEQ).
+
+### TRAVEL
+EBINIT3DRFQ: one quadrant (x, y >= 0) of an RF electric field, mesh from the file header (limits,
+steps; POSS, set on the file's first read only), even z step (EORU 0) or z listed per point
+(EORU 1); EBMAP3DRFQ as EBMAP3D with |x|, |y| and the signs put back on Ex, Ey. NS2 from POSS(3, 3),
+which then also applies to every later 3D map (Q48). A second card 71 on the same file sees a field
+length from uninitialised locals and does nothing (EORU 0); a NaN coordinate crashes it (Q49).
+
+### xtravel
+`read_rfq`, `FieldMapRfqTrv` (C `trv_ebmap3drfq`, QUAF in Fortran order), D38; M1 6o (7 cases on
+synthetic quadrupole maps, both EORU) 0 ULP; ALLCARDS 0 ULP.
+
+### xsuite counterpart
+None.
+
+### Native xsuite equivalent
+With N8 (field-map integration with RF electric fields).
 
 ## Card 72: envelope output
 

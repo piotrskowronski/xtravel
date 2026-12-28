@@ -482,6 +482,9 @@ c ---------------- END ----------------
 41 0.08 'MAP_EB.txt' -30 1 0.5 "RF gap in solenoid map";
 41 0.08 'MAP_EB.txt' -30 1 0.5 "second map, synchronised";
 80 0 "map sync off";
+81 0 'FIELDOut.xls' "field output off";
+50 0.08 'MAP3_EB.txt' 0 1 1 "3D map, gap + deflector";
+71 0.08 'RFQ_EVEN.txt' -30 1 0 "RFQ quadrant map";
 35 0 'TRACK7.txt' 7 1;
 83 0.93827 1 50 'SPECOut.xls' "spectrum";
 97 0 0.5 20 0.1 1000 0.01 0 "SEM grid";

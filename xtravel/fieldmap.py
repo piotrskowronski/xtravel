@@ -96,6 +96,94 @@ def read_map2d(path: Path | str, typefield: int) -> np.ndarray:
     return solf
 
 
+def read_map3d(path: Path | str, typefield: int) -> np.ndarray:
+    """EBINIT3D's QUAF(NMAXZ, NMAXX, NMAXY, 9) for the file ``path`` (cards 50-59), as a
+    Fortran-ordered array: records ``X Y Z EX EY EZ BX BY BZ`` (types 0-3, 8, 9), ``X Y Z EX EY
+    EZ`` (4, 5) or ``X Y Z BX BY BZ`` (6, 7), x fastest, then y, then z; X, Y, Z [cm] (stored as
+    X / 100.0 [m]), E [V/m], B [kG] (stored x 0.1 [T]). QUAF(:, :, :, 1:9) = Z, X, Y, EZ, EX, EY,
+    BZ, BX, BY."""
+    body = Path(path).read_text().splitlines()[1:]
+    rd = _ListReader(body)
+    nx = ny = nz = 0
+    xmax = ymax = zmax = -10.0e10
+    while True:
+        try:
+            x, y, z = rd.read(3)
+        except EOFError:
+            break
+        if x > xmax:
+            nx, xmax = nx + 1, x
+        if y > ymax:
+            ny, ymax = ny + 1, y
+        if z > zmax:
+            nz, zmax = nz + 1, z
+    q = np.zeros((nz, nx, ny, 9), order="F")
+    rd = _ListReader(body)
+    n = 9 if typefield in (0, 1, 2, 3, 8, 9) else 6
+    for ik in range(nz):
+        for ij in range(ny):
+            for ii in range(nx):
+                v = rd.read(n)
+                x, y, z = v[0], v[1], v[2]
+                ex = ey = ez = bx = by = bz = 0.0
+                if n == 9:
+                    ex, ey, ez, bx, by, bz = v[3:9]
+                elif typefield in (4, 5):
+                    ex, ey, ez = v[3:6]
+                else:
+                    bx, by, bz = v[3:6]
+                q[ik, ii, ij, :] = (z / 100.0, x / 100.0, y / 100.0, ez, ex, ey,
+                                    bz * 0.1, bx * 0.1, by * 0.1)
+    return q
+
+
+def _nint(v):
+    return int(math.copysign(math.floor(abs(v) + 0.5), v))
+
+
+def read_rfq(path: Path | str, eoru: int):
+    """EBINIT3DRFQ (card 71) on a first read of ``path``: (QUAF, POSS values). Records: XMIN YMIN
+    ZMIN; XMAX YMAX ZMAX [m]; DX DY DZ (EORU 0) or DX DY (EORU 1); then per mesh point (x fastest,
+    then y, then z) EX EY EZ (EORU 0) or Z[cm] EX EY EZ (EORU 1). QUAF(NZ, NX, NY, 3 or 4) =
+    (EZ, EX, EY[, Z / 100]) in Fortran order; NX = NINT(XMAX / DX) + 1 (POSS(1, :) = 0), NZ the same
+    (EORU 0) or the number of increases of Z (EORU 1). POSS values: dict with xmax, ymax, zmax, dx,
+    dy and dz (EORU 0 only: EORU 1 leaves POSS(3, 3) as it was)."""
+    lines = Path(path).read_text().splitlines()
+    rd = _ListReader(lines)
+    rd.read(3)                                          # XMIN, YMIN, ZMIN (POSS(1, :) = 0)
+    xmax, ymax, zmax = rd.read(3)
+    poss = {"xmax": xmax, "ymax": ymax, "zmax": zmax}
+    if eoru == 0:
+        dx, dy, dz = rd.read(3)
+        poss.update(dx=dx, dy=dy, dz=dz)
+        nz = _nint((zmax - 0.0) / dz) + 1
+    else:
+        dx, dy = rd.read(2)
+        poss.update(dx=dx, dy=dy)
+        zm, nz = -10.0e10, 0
+        while True:
+            try:
+                (z,) = rd.read(1)
+            except EOFError:
+                break
+            if z > zm:
+                zm, nz = z, nz + 1
+    nx = _nint((xmax - 0.0) / dx) + 1
+    ny = _nint((ymax - 0.0) / dy) + 1
+    q = np.zeros((nz, nx, ny, 3 if eoru == 0 else 4), order="F")
+    rd = _ListReader(lines[3:])                         # REWIND; three READ(*) skip three records
+    for ik in range(nz):
+        for ij in range(ny):
+            for ii in range(nx):
+                if eoru == 0:
+                    ex, ey, ez = rd.read(3)
+                    q[ik, ii, ij, :] = (ez, ex, ey)
+                else:
+                    z, ex, ey, ez = rd.read(4)
+                    q[ik, ii, ij, :] = (ez, ex, ey, z / 100.0)
+    return q, poss
+
+
 # Synthetic (r, z) maps for the tests and ALLCARDS (no field-map file in the LINAC decks we have):
 # a gap-like Gaussian profile g(z) on z = 0..10 cm (0.25 cm), r = 0..1.2 cm (0.1 cm), with the
 # paraxial radial component -r/2 dF/dz (Maxwell to first order in r).
@@ -126,6 +214,48 @@ def write_synthetic_map2d(path: Path | str, columns: str = "EB", e0: float = 2.0
     Path(path).write_text("\n".join(rows) + "\n")
 
 
+SYNTH_XY_CM = np.linspace(-0.6, 0.6, 13)
+
+
+def write_synthetic_map3d(path: Path | str, columns: str = "EB", e0: float = 2.0e6,
+                          b0: float = 3.0, ed: float = 2.0e4, bd: float = 0.05):
+    """Write a TRAVEL (x, y, z) map (x fastest): the (r, z) gap of write_synthetic_map2d in
+    Cartesian form, plus a uniform deflecting Ey = ``ed`` g(z) [V/m] and By = ``bd`` g(z) [kG]
+    (a chopper-like plate pair). ``columns``: "EB" (X Y Z EX EY EZ BX BY BZ), "E" or "B"."""
+    rows = ["X[cm] Y[cm] Z[cm] fields (xtravel synthetic 3D map)"]
+    for z in SYNTH_Z_CM:
+        g = math.exp(-((z - 5.0) / 2.0) ** 2)
+        dg = -2.0 * (z - 5.0) / 4.0 * g
+        for y in SYNTH_XY_CM:
+            for x in SYNTH_XY_CM:
+                ex, ey, ez = -0.5 * x * e0 * dg, -0.5 * y * e0 * dg + ed * g, e0 * g
+                bx, by, bz = -0.5 * x * b0 * dg, -0.5 * y * b0 * dg + bd * g, b0 * g
+                vals = {"EB": (ex, ey, ez, bx, by, bz), "E": (ex, ey, ez), "B": (bx, by, bz)}[columns]
+                rows.append(" ".join(f"{v:.12e}" for v in (x, y, z) + tuple(vals)))
+    Path(path).write_text("\n".join(rows) + "\n")
+
+
+def write_synthetic_rfq(path: Path | str, eoru: int = 0, g: float = 2.0e8, e0: float = 1.0e6):
+    """Write a card-71 RFQ quadrant map (x, y in [0, 5 mm], z in [0, 10 cm]): quadrupole
+    Ex = -g x, Ey = g y [V/m] modulated along z, plus Ez = e0 sin(2 pi z / 5 cm). EORU 0: even z
+    step (2.5 mm); EORU 1: z listed per point [cm], denser at the entrance."""
+    nx = ny = 11
+    xs = [0.0005 * i for i in range(nx)]
+    zs = ([0.0025 * i for i in range(41)] if eoru == 0
+          else [0.1 * (i / 40.0) ** 1.3 for i in range(41)])
+    rows = ["0 0 0", f"{xs[-1]!r} {xs[-1]!r} {zs[-1]!r}",
+            "0.0005 0.0005 0.0025" if eoru == 0 else "0.0005 0.0005"]
+    for z in zs:
+        mod = 1.0 + 0.3 * math.cos(2.0 * math.pi * z / 0.05)
+        ez = e0 * math.sin(2.0 * math.pi * z / 0.05)
+        for y in xs:
+            for x in xs:
+                ex, ey = -g * x * mod, g * y * mod
+                vals = (ex, ey, ez) if eoru == 0 else (100.0 * z, ex, ey, ez)
+                rows.append(" ".join(f"{v:.12e}" for v in vals))
+    Path(path).write_text("\n".join(rows) + "\n")
+
+
 def write_test_maps(directory: Path | str):
     """The maps the M1 field-map cases (tests/m1_cases.py FIELDMAP) and ALLCARDS read."""
     d = Path(directory)
@@ -134,3 +264,8 @@ def write_test_maps(directory: Path | str):
     write_synthetic_map2d(d / "MAP_EB.txt", "EB")
     write_synthetic_map2d(d / "MAP_EZ.txt", "E", r_fastest=False)
     write_synthetic_map2d(d / "MAP_ES.txt", "E", r_cm=np.linspace(0.0, 0.4, 5))   # r <= 4 mm
+    write_synthetic_map3d(d / "MAP3_EB.txt", "EB")
+    write_synthetic_map3d(d / "MAP3_E.txt", "E")
+    write_synthetic_map3d(d / "MAP3_B.txt", "B")
+    write_synthetic_rfq(d / "RFQ_EVEN.txt", 0)
+    write_synthetic_rfq(d / "RFQ_UNEVEN.txt", 1)

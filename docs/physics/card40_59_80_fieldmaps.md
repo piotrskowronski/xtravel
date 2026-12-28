@@ -1,4 +1,4 @@
-# Cards 40-49 and 80: (r, z) field maps (EB2DMap.f90, d452ecc)
+# Cards 40-59, 71 and 80: (r, z), (x, y, z) and RFQ field maps (EB2DMap.f90, EB3DMap.f90, EB3DMapRFQ.f90, d452ecc)
 
 ## Map file (EBINIT2D)
 One header record, then one record per mesh point: `R Z ER EZ EPHI BR BZ BPHI` (types 0-3, 8, 9),
@@ -38,6 +38,25 @@ IR, IR1, RFFIELD, RFBPHI) in one `FieldMapRun` per deck. glibc scalar cos / sin 
 calls them scalar here, no libmvec). Validation: M1 6o (23 cases, synthetic maps of
 `xtravel.fieldmap.write_test_maps`: Gaussian gap 10 cm, 2 MV/m, 0.3 T), 0 ULP, DTL beam included;
 ALLCARDS 0 ULP.
+
+## 3D maps (EBINIT3D, EBMAP3D)
+File: header, then `X Y Z EX EY EZ BX BY BZ` (or E / B only), x fastest, then y, then z [cm, V/m,
+kG]; QUAF(IZ, IX, IY, :) = (Z / 100, X / 100, Y / 100, EZ, EX, EY, 0.1 BZ, 0.1 BX, 0.1 BY), no
+rounding. EBMAP3D as EBMAP2D, with: the reference on the central mesh line (IXC = FLOOR((NX - 1) / 2)
++ 1, the same in y) and the right components; particles: IX, IY the first lines with x_(IX+1) > x,
+bilinear in (x, y) on the lines IZ and IZ + 1, then the mean of the two (no z interpolation); lost
+outside [xmin, xmax] x [ymin, ymax]; no RFBPHI; NS2 = NS unless an RFQ map set POSS (Q48).
+xtravel: `read_map3d` (Fortran-ordered QUAF), `FieldMap3DTrv`, C `trv_ebmap3d`; real-deck check:
+LINAC4 MEBT chopper on, 0 ULP.
+
+## Card 71: RFQ quadrant (EBINIT3DRFQ, EBMAP3DRFQ)
+File: `XMIN YMIN ZMIN` (unused, POSS(1, :) = 0), `XMAX YMAX ZMAX` [m], `DX DY DZ` (EORU 0) or `DX DY`
+(EORU 1), then per point (x fastest, then y, then z) `EX EY EZ` or `Z[cm] EX EY EZ` [V/m].
+QUAF(IZ, IX, IY, :) = (EZ, EX, EY[, Z / 100]). Card: `71 FLL 'file' phase ESCALE EORU` (always RF E,
+TYPFIELD = MOD(71 - 16, 10) = 5). Z0 = 0, FLDLENGTH = (NZ - 1) DZ or z(NZ) - z(1). EBMAP3DRFQ:
+reference on x = y = 0 (QUAF(IZ, 1, 1)); particles lost outside [-XMAX, XMAX] x [-YMAX, YMAX];
+IX = FLOOR(|x| / DX) + 1, IY likewise; bilinear in (|x|, |y|) on the lines IZ, IZ + 1, then their
+mean; Ex, Ey times sign(x), sign(y). Port: `trv_ebmap3drfq`, D38, Q48, Q49.
 
 ## Native xsuite equivalent
 None yet (N8, X4). Against a native integrator, expect: TRAVEL's field constant over each mesh

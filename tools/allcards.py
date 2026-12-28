@@ -615,7 +615,13 @@ def end_section():
                       "45 0.08 'MAP_E.txt' -30 1 \"RF gap map\";", '80 1 "map sync on";',
                       "41 0.08 'MAP_EB.txt' -30 1 0.5 \"RF gap in solenoid map\";",
                       "41 0.08 'MAP_EB.txt' -30 1 0.5 \"second map, synchronised\";",
-                      '80 0 "map sync off";', "35 0 'TRACK7.txt' 7 1;",
+                      '80 0 "map sync off";',
+                      # field output off first: with card 81 on, EBMAP3D writes to unit FLDFILE
+                      # (the file index, not its unit) and TRAVEL aborts (Q48 c)
+                      "81 0 'FIELDOut.xls' \"field output off\";",
+                      "50 0.08 'MAP3_EB.txt' 0 1 1 \"3D map, gap + deflector\";",
+                      "71 0.08 'RFQ_EVEN.txt' -30 1 0 \"RFQ quadrant map\";",
+                      "35 0 'TRACK7.txt' 7 1;",
                       "83 0.93827 1 50 'SPECOut.xls' \"spectrum\";",
                       '97 0 0.5 20 0.1 1000 0.01 0 "SEM grid";', "70 'ACCEPT.DAT';"])
 

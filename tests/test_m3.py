@@ -69,3 +69,17 @@ def test_linac4_lebt():
     assert r.passes(), (r.cmp.max_ulp, r.text_mismatch[:3], r.line_max_ulp)
     assert r.cmp.steps[-1].n_alive_test == 10239
     shutil.rmtree(wd)
+
+
+# MEBT with the chopper on: 3D maps (cards 50 quadrupoles QuadChop.em3, 54 plates *.ef3); ~4 min
+@pytest.mark.skipif(os.environ.get("XTRAVEL_M3") != "1", reason="opt-in: XTRAVEL_M3=1")
+@pytest.mark.skipif(_repo() is None, reason="LINAC4 repository not available")
+def test_linac4_chopper_on():
+    repo = _repo()
+    wd = REFERENCE_DIR.parent / "reference/runs/test_m3_chopon"
+    shutil.rmtree(wd, ignore_errors=True)
+    # chop_in.DAT (Run.bat) is the 2010 beam layout TRAVEL d452ecc cannot read; MEBT_IN.DAT holds
+    # the same 92 841 particles
+    r = run_lattice_case(repo / "3.chopper/chopperon.txt", repo / "3.chopper/MEBT_IN.DAT", wd)
+    assert r.passes(), (r.cmp.max_ulp, r.text_mismatch[:3], r.line_max_ulp)
+    shutil.rmtree(wd)
