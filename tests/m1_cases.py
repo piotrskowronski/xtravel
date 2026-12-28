@@ -331,3 +331,123 @@ SOLENOID = {
     "rfphase": ("RF phase tracking: card 21, solenoid (RFPHASE inside), gap", "23 2;\n21 1;\n"
                 + sol(-10) + "\n" + cav(-0.160165, -35)),
 }
+
+# M6 6i: repeat (9), reference particle (12), centre (96), longitudinal folding (98), voltage
+# multiplier (99). DTL beam: H-, mass 0.939 GeV, P0 0.0751353 GeV/c (3.0012 MeV), PHI0 1.17e-8 rad.
+SMALL = {
+    "ref_p0": ("card 12 with all words, new P0 from the momentum word, phase 0, then a drift",
+               '12 0 0 0 0 0 0.0752 0 -1 0.939 "ref";\n3 0.1 "d";'),
+    "ref_energy": ("card 12: P0 from the kinetic energy word (3.1 MeV), phase 5 deg, then a gap "
+                   "(global MASS, CHARGE) and a drift",
+                   '12 0.1 0.2 0 0 5 0 0.0031 -1 0.939 "ref";\n' + cav(-0.160165, -35)
+                   + '\n3 0.1 "d";'),
+    "ref_charge": ("card 12 with charge -2: the gap gains twice the energy (global CHARGE)",
+                   '12 0 0 0 0 0 0.0751 0 -2 0.939 "ref";\n' + cav(-0.160165, -35) + '\n3 0.1 "d";'),
+    "ref_short": ("card 12 with 7 words: CHARGE = MASS = 0 (Q33), then a drift",
+                  '12 0 0 0 0 0 0.075;\n3 0.1 "d";'),
+    "centre_all": ("card 7 offsets, then card 96 centres x, x', y, y', phase", '7 0.1 0.5 -0.2 1 3 0 "s";\n'
+                   '96 1 1 1 1 1 "c";\n3 0.1 "d";'),
+    "centre_xy": ("card 96 centres x and y only, after a quadrupole", quad(313.752)
+                  + '\n96 1 0 1 0 0 "c";\n3 0.1 "d";'),
+    "fold": ("phases x 50 (card 8), folding on (98 1) through a drift, off, drift",
+             '8 1 1 1 1 50 1 "s";\n98 1;\n3 0.1 "d1";\n98 0;\n3 0.1 "d2";'),
+    "fold_rf": ("folding with RF phase tracking: 21 1, phases x 20, 98 1, gap, drift, gap",
+                '21 1;\n8 1 1 1 1 20 1 "s";\n98 1;\n' + cav(-0.160165, -35, label="c1")
+                + '\n3 0.05 "d";\n' + cav(-0.160165, -35, label="c2")),
+    "multvolt": ("card 99: voltages x 2 for one gap, then off", '21 1;\n99 1 2;\n'
+                 + cav(-0.08, -35, label="c1") + '\n3 0.05 "d";\n99 0 2;\n'
+                 + cav(-0.160165, -35, label="c2")),
+    "repeat": ("card 9: drift + quadrupole repeated 3 times", '9 3;\n3 0.05 "d";\n' + quad(313.752)
+               + '\n9 0;'),
+    "repeat_nested": ("nested repeats: 2 x (drift, 3 x (quadrupole, drift))", '9 2;\n3 0.02 "d1";\n9 3;\n'
+                      + quad(313.752) + '\n3 0.01 "d2";\n9 0;\n9 0;'),
+    "repeat_sc": ("space charge (DTL card 24) in a repeated drift, NS = 2",
+                  SC_DTL + '\n23 2;\n9 2;\n3 0.05 "d";\n9 0;'),
+    "repeat_filter": ("continuous x filter on through a repeat block (card 9 is ISPHYSICAL)",
+                      '82 1 -0.0015 0.0015 1;\n9 2;\n3 0.1 "d";\n9 0;\n82 1 -1 1 0;'),
+}
+
+# M6 6j: arbitrary matrix (card 14): one row per card, deck units (cm, mrad, cm, mrad, % (phase,
+# sic), %); second order with card 17 and all 30 words (word 9 is not read). Consecutive rows share one RAY2 (Q36).
+_T21 = " ".join(f"{0.01 * (k % 5 - 2):g}" for k in range(21))
+MATRIX = {
+    "row1": ("x = x + 0.5 x' (a drift in one row), then a drift", '14 1 0.5 0 0 0 0 1 "r1";\n3 0.1 "d";'),
+    "row2": ("x' = -2 x + x' (a thin lens), drift", '14 -2 1 0 0 0 0 2 "r2";\n3 0.1 "d";'),
+    "row5": ("phase = phase + 0.2 dp (the phase row)", '14 0 0 0 0 1 0.2 5 "r5";\n3 0.1 "d";'),
+    "isolated": ("rows 1 and 3, a drift between: each card alone", '14 1 0.5 0 0 0 0 1 "r1";\n3 0.1 "d1";\n'
+                 '14 0 0 1 0.5 0 0 3 "r3";\n3 0.1 "d2";'),
+    "chain": ("six consecutive rows (Q36: RAY2 shared by the particles)",
+              "\n".join(f'14 {" ".join("1" if j == i else ("0.1" if j == (i + 1) % 6 else "0") for j in range(6))} '
+                        f'{i + 1} "r{i + 1}";' for i in range(6)) + '\n3 0.1 "d";'),
+    "chain_output": ("two rows with an output card between (NEXTYPE skips non-physical cards)",
+                     '14 1 0.5 0 0 0 0 1 "r1";\n33 1 \'avg.xls\';\n14 0 0 1 0.5 0 0 3 "r3";\n3 0.1 "d";'),
+    "second_order": ("row 1 with 21 second-order terms, card 17 on", '17 1;\n14 1 0.5 0 0 0 0 1 0 '
+                     + _T21 + ' "r1";\n17 0;\n3 0.1 "d";'),
+    "second_order_off": ("the same card without card 17: second order ignored",
+                         '14 1 0.5 0 0 0 0 1 0 ' + _T21 + ' "r1";\n3 0.1 "d";'),
+}
+
+# M6 6k: sextupole (card 18, SEXT: a drift unless card 17 is on, Q37) and octupole (card 26, OCTUP).
+def sext(b_kg, length=0.1, aper_cm=2.0, label="sx"):
+    return f'18 {length} {b_kg} {aper_cm} "{label}";'
+
+
+def octu(b_kg, length=0.1, aper_cm=2.0, label="oc"):
+    return f'26 {length} {b_kg} {aper_cm} "{label}";'
+
+
+MULTIPOLE = {
+    "sext_first_order": ("sextupole 0.1 m, 5 kG at 2 cm, NS = 2, no card 17: a drift (Q37)",
+                         "23 2;\n" + sext(5)),
+    "sext_ns1": ("sextupole, card 17 on, NS = 1", "23 1;\n17 1;\n" + sext(5) + "\n17 0;"),
+    "sext_ns4": ("sextupole, card 17 on, NS = 4 (kick per half step, Q37)", "23 4;\n17 1;\n" + sext(5)
+                 + "\n17 0;"),
+    "sext_neg": ("sextupole -8 kG, card 17 on, NS = 3", "23 3;\n17 1;\n" + sext(-8) + "\n17 0;"),
+    "sext_zero_aperture": ("sextupole with aperture 0: a drift (RayRun)", "17 1;\n" + sext(5, aper_cm=0)
+                           + "\n17 0;"),
+    "sext_sc": ("space charge (DTL card 24) in a sextupole between drifts, card 17 on, NS = 4",
+                SC_DTL + '\n23 4;\n17 1;\n3 0.05 "d1";\n' + sext(5) + '\n3 0.05 "d2";\n17 0;'),
+    "sext_rfphase": ("RF phase tracking through a sextupole: 21 1, sextupole, gap",
+                     "23 2;\n21 1;\n17 1;\n" + sext(5) + "\n17 0;\n" + cav(-0.160165, -35)),
+    "oct_ns1": ("octupole 0.1 m, 5 kG at 2 cm, NS = 1", "23 1;\n" + octu(5)),
+    "oct_ns4": ("octupole, NS = 4", "23 4;\n" + octu(5)),
+    "oct_strong": ("octupole -20 kG at 1 cm, 0.3 m, NS = 3", "23 3;\n" + octu(-20, 0.3, 1.0)),
+    "oct_aperture": ("aperture (circle 2.5 mm) around an octupole", "13 1;\n15 0.25;\n23 2;\n" + octu(5)),
+    "oct_sc": ("space charge in an octupole, NS = 4", SC_DTL + '\n23 4;\n' + octu(5) + '\n3 0.05 "d";'),
+}
+
+# M6 6l: quadrupole fringe fields (card 5 words 5-8, QUADFRINGE), card 25 (MULTIABERRATIONS, THIRD).
+def fquad(b_kg=3.0, length=0.1, aper_cm=2.0, entry=0, n_in=0, exit_=0, n_out=0, label="fq"):
+    return f'5 {length} {b_kg} {aper_cm} {entry} {n_in} {exit_} {n_out} "{label}";'
+
+
+FRINGE = {
+    "fr_entry": ("entrance fringe (N2 = 4), 0.1 m, 3 kG at 2 cm, NS = 2",
+                 "23 2;\n" + fquad(entry=1, n_in=4)),
+    "fr_exit": ("exit fringe (N2 = 3), defocusing", "23 2;\n" + fquad(-3.0, exit_=1, n_out=3)),
+    "fr_both": ("both fringes (4, 2), NS = 3", "23 3;\n" + fquad(entry=1, n_in=4, exit_=1, n_out=2)),
+    "fr_third": ("both fringes with third-order terms (card 25 NM = 0, THIRD on)",
+                 "23 2;\n25 0 0 1;\n" + fquad(5.0, entry=1, n_in=4, exit_=1, n_out=4)),
+    "fr_third_odd": ("third order, N2 = 3 and 1 (the IS == N2 test, Q39)",
+                     "23 1;\n25 0 0 1;\n" + fquad(-5.0, entry=1, n_in=3, exit_=1, n_out=1)),
+    "fr_drifts": ("drift - quadrupole with both fringes - drift: the drifts lose one PAPER each",
+                  '23 2;\n3 0.1 "d1";\n' + fquad(entry=1, n_in=4, exit_=1, n_out=4) + '\n3 0.1 "d2";'),
+    "fr_stale": ("EXFRNG kept from an earlier quadrupole shortens the drift after a plain one (Q39)",
+                 '23 2;\n' + fquad(exit_=1, n_out=2) + '\n3 0.1 "d1";\n' + fquad(-3.0)
+                 + '\n3 0.1 "d2";'),
+    "fr_sc": ("space charge in the fringes and the body, NS = 2",
+              SC_DTL + "\n23 2;\n" + fquad(entry=1, n_in=4, exit_=1, n_out=4) + '\n3 0.05 "d";'),
+    "fr_rfphase": ("RF phase through fringes: 21 1, quadrupole with fringes, gap",
+                   "23 2;\n21 1;\n" + fquad(entry=1, n_in=2, exit_=1, n_out=2) + "\n"
+                   + cav(-0.160165, -35)),
+    "fr_aperture": ("aperture around a quadrupole with fringes (not applied in the fringes)",
+                    "13 1;\n15 0.3;\n23 2;\n" + fquad(entry=1, n_in=2, exit_=1, n_out=2)),
+    "ab_dipole": ("card 25 NM = 1 (dipole error, 0.1 mm, 0.3 rad)", "23 2;\n25 1 1e-4 0.3;\n" + fquad()),
+    "ab_sext": ("card 25 NM = 3 (sextupole component, 50 /m), NS = 3",
+                "23 3;\n25 3 50 0.1;\n" + fquad(-3.0)),
+    "ab_multi": ("card 25 NM = 2 and 4 (skew 0.01, octupole 1e4 /m^2), then 2 reset to 0",
+                 "23 2;\n25 2 0.01 1.5707963;\n25 4 1e4 0.2;\n" + fquad() + "\n25 2 0 0;\n"
+                 + fquad(-3.0, label="fq2")),
+    "ab_sc": ("aberrations with space charge (the half-section order)",
+              SC_DTL + "\n23 2;\n25 3 50 0.1;\n" + fquad(entry=1, n_in=2) + '\n3 0.05 "d";'),
+}

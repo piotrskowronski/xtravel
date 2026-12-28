@@ -75,7 +75,7 @@ def run_m2_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
                 build: str = DUMP_BUILD, timeout: float = 600) -> M2Result:
     import numpy as np
     from .compare import ulp_distance
-    from .lattice import PHYSICAL, line_from_deck
+    from .lattice import PHYSICAL, PRINTS, line_from_deck
     from .coords import beam_from_particles
     from . import stats
     deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
@@ -112,8 +112,8 @@ def run_m2_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
              (34, stats.read_rmsout(workdir / output_file(parsed_deck, 34, "RMSOut.xls")),
               stats.RMS_COLUMNS))
     for own, rows, cols in files:
-        sref = _moment_snapshots(ref, PHYSICAL, own)
-        stest = _moment_snapshots(test, PHYSICAL, own)
+        sref = _moment_snapshots(ref, PHYSICAL | PRINTS, own)
+        stest = _moment_snapshots(test, PHYSICAL | PRINTS, own)
         if not (len(rows) == len(sref) == len(stest)):
             mismatch.append((own, "rows", len(rows), len(sref), len(stest)))
         for row, a_, b_ in zip(rows, sref, stest):
@@ -173,7 +173,7 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
     from . import stats
     from .compare import Snapshot, compare_snapshots, ulp_distance
     from .coords import beam_from_particles
-    from .lattice import PHYSICAL, line_from_deck
+    from .lattice import PHYSICAL, PRINTS, line_from_deck
     from .beam_elements import AvgOutTrv
     deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
     run = run_travel(travel_executable(build), beam_file, deck, workdir,
@@ -181,7 +181,12 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
     if run.returncode != 0:
         raise RuntimeError(f"TRAVEL failed (rc={run.returncode}) on {deck.name}:\n"
                            + run.stdout[-1500:])
-    ref = {s.key: s for s in snapshots_from_trackdump(read_trackdump(workdir / "TRACKDUMP.BIN"))}
+    ref = {}                               # key -> snapshots in order (card 9 repeats keys)
+    ref_last = None                        # the last after-card snapshot (the end of the deck)
+    for s_ in snapshots_from_trackdump(read_trackdump(workdir / "TRACKDUMP.BIN")):
+        ref.setdefault(s_.key, []).append(s_)
+        if s_.key[1] == 1:
+            ref_last = s_
     beam = flag_dead(read_dat(beam_file))
     parsed = read_deck(deck)
     entries = elements_from_deck(parsed, beam)
@@ -201,8 +206,8 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
 
     def check(key, ntype):
         t = snap(key, ntype)
-        if key in ref:
-            steps.append(compare_snapshots(ref[key], t))
+        if ref.get(key):
+            steps.append(compare_snapshots(ref[key].pop(0), t))
         else:
             missing.append(key)
         return t
@@ -254,14 +259,14 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
                     cur["on"].add(nt)
                 else:
                     cur["on"].discard(nt)
-            elif nt in PHYSICAL:
-                refresh(t)
+            elif nt in PHYSICAL or nt in PRINTS:   # PRINTS: no ADJOURNINDX, but these cards
+                refresh(t)                         # lose no particle: INDX is the same
                 record(t)
     finally:
         state.recorder = None
     cards_seconds = time.perf_counter() - t0
-    seen = {st.key for st in steps}
-    cmp = RunComparison(steps, missing_in_test=[k for k in ref if k[1] <= 1 and k not in seen],
+    cmp = RunComparison(steps, missing_in_test=[k for k, lst in ref.items() if k[1] <= 1
+                                                for _ in lst],   # not paired (popped) above
                         missing_in_ref=missing)
 
     # TRAVEL's printed moments
@@ -293,7 +298,7 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
         ln.track(p)
         line_seconds = time.perf_counter() - t1
         end = beam_from_particles(p, beam).cord
-        last = ref[max(k for k in ref if k[1] == 1)].cord
+        last = ref_last.cord
         u = ulp_distance(np.asarray(last), end)
         line_ulp = int(np.max(u)) if u.size else 0
         rows_same = bool((np.ascontiguousarray(last).view(np.uint64) == end.view(np.uint64)).all())

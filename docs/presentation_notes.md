@@ -25,7 +25,7 @@ the users to confirm that they don't need them, today or for future studies.
 | # | Feature | TRAVEL code | Evidence it is unused | Question for users / developers |
 |---|---|---|---|---|
 | X1 | **Coulomb-law space charge** (point-to-point, card 24 with a negative current) | `CLASCH` in `Spacecharges_mod.f90` | All 22 LINAC4 decks and both LINAC3 decks with SC use a positive current, i.e. rings of charge (`linac4_inventory.md`, `linac3_inventory.md`) | Is it used anywhere, for example in benchmark or LEBT studies? Should xsuite offer it? |
-| X2 | **Quadrupole fringe fields** (card 5 entry/exit flags, parameters 4-7) | `QUADFRINGE` (`QuadFringe.f90`) | Flags are 0 on every quadrupole in the LINAC4 DTL/CCDTL/PIMS decks and in both LINAC3 decks | Are hard-edge quadrupoles good enough for the linac quads? Are fringes needed in the transfer lines? |
+| X2 | **Quadrupole fringe fields** (card 5 entry/exit flags, parameters 4-7) | `QUADFRINGE` (`QuadFringe.f90`) | Flags are 0 on every quadrupole in the LINAC4 DTL/CCDTL/PIMS decks and in both LINAC3 decks | Are hard-edge quadrupoles good enough for the linac quads? Are fringes needed in the transfer lines? **Ported in M6 (2026-12-28); TRAVEL's fringe map is wrong (Q39), so fringes were never usable.** |
 | X3 | **Colton quadrupole model with third-order aberrations** (card 25) | `QUADC` in `Quadrupole.f90` | Card 25 is in no deck. Also, `QUADRUPOLE` sets `COLTON = .FALSE.` on entry (`Quadrupole.f90:34`), so `QUADC` **can never run**: it is dead code. | Is this intended, or a TRAVEL bug? |
 | X4 | Field-map tracking (cards 40-69) | `EB2DMap.f90`, `EB3DMap.f90`, ... | Used only in LINAC4 LEBT (card 46), LINAC4 chopper on (cards 50, 54) and LINAC3 ITL (card 46) | Deferred, not dropped: is it needed for the first version? |
 | X5 | RFQ | not TRAVEL (PARMTEQ) | both machines | Out of scope; should the RFQ output beam be the start of every comparison? |
@@ -455,3 +455,32 @@ far) is bit-exact: 0 ULP after every card, all output rows identical, one xt.Lin
 remaining card is added as it is ported: the end state is a single deck proving the 1-to-1
 transcription of every card.
 
+
+Status 2026-12-28 (stage B4): 39 card types in the deck (every card ported so far), still 0 ULP
+after every card, 1533 / 1541 output rows identical, one xt.Line identical; 1 -> 40.6 MeV in 28.9 m,
+beta <= 39.9 m, abs(D) <= 0.19 m. A card is "in" only if it acts: every cut removes particles
+(input 4D cut, slit, filter, ellipse cuts), card 96 corrects the orbit of a misaligned quadrupole.
+
+## TRAVEL bugs found by porting the rarely used cards (M6, 2026-12-28)
+
+Worth a slide each, for the TRAVEL developers:
+* **Sextupole (card 18, Q37):** a drift unless card 17 is on; with it the kick per half step lacks
+  the step length. 0.1 m, 5 kG at 2 cm, x = 1 mm, 3 MeV H-: 0.0128 rad at NS = 1, 0.226 at NS = 4,
+  26.8 at NS = 8, against 5.0e-4 rad physically. With space charge the runaway particles crash
+  TRAVEL. Any study that used card 18 is suspect.
+* **Matrix (card 14, Q36):** a matrix given as consecutive rows mixes particles: the scratch vector
+  RAY2 is shared by the whole beam, so every particle ends with the last particle's values in all
+  rows but the last one. Only single-row use is correct.
+* **Octupole (card 26, Q38):** dimensionally wrong chromatic term (on-momentum kick correct).
+* **Card 12 (Q33):** a short card silently sets the reference MASS and CHARGE to 0.
+* **Card 98 (Q34):** "longitudinal folding" is an option of the output routine but changes the beam.
+* **Quadrupole fringe fields (card 5 words 5-8, Q39):** the Airy scaling uses ABS(AP)**(1/3)
+  instead of **(2/3): the fringe kick is AP = K / (2 a) times too strong (~1000 for a real
+  quadrupole). One fringe on the DTL beam: rms x 0.7 mm -> 10 m. With 2/3, the map converges to the
+  exact linear-ramp solution (checked to 1e-5). Also: fringe strength achromatic, SAVEd step counts
+  shorten drifts next to plain quadrupoles. Explains why no deck uses fringes (X2).
+* **Build dependence (Q40):** gfortran -O3 vectorises the card-25 COS/SIN into glibc's libmvec,
+  whose results differ by a few ULP from scalar cos/sin; bit-exactness needed the same vector calls.
+  TRAVEL's numbers depend on the compiler's vectoriser, not only on the source.
+* xtravel reproduces each of them bit for bit (D8); the native xsuite swaps will be physics
+  corrections, shown as such.

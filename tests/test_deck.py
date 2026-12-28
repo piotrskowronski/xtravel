@@ -81,8 +81,8 @@ def test_unit_conversions(tmp_path):
 
 
 def test_unsupported_card(tmp_path):
-    with pytest.raises(NotImplementedError, match="card type 18"):
-        deck_data(read_deck(write(tmp_path, "18 0.2 1.5 3 ;\n")))   # sextupole: not ported yet
+    with pytest.raises(NotImplementedError, match="card type 27"):
+        deck_data(read_deck(write(tmp_path, "27 0.2 0.1 2 ;\n")))   # accelerator column: not ported (Q41)
 
 
 def test_solenoid_conversion(tmp_path):

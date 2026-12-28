@@ -300,7 +300,9 @@ where no real model covers a card (`tools/allcards.py`, `reference/decks/allcard
 `validation/allcards/`). Stage A (cards ported today: 2, 3, 4, 5, 15, 21, 22, 23, 24, 33, 34, 37):
 1 -> 40.6 MeV in 28.4 m, beta <= 44.3 m, abs(D) <= 0.21 m, 2 mA, **bit-exact** (0 ULP every card,
 1420/1428 output rows, one xt.Line). Stage B1 (2026-12-28): + 7, 16, 17, 20, 13, 6, 8, 28+88, 29,
-30, 82, 19, 32, 36, 38, 39, 70 (30 card types), beta <= 39.9 m, abs(D) <= 0.29 m, 0 ULP. Stage B: each card of the order below is added to ALLCARDS
+30, 82, 19, 32, 36, 38, 39, 70 (30 card types), beta <= 39.9 m, abs(D) <= 0.29 m, 0 ULP. Stages B2-B4
+(2026-12-28): cards 9, 12, 96, 98, 99, 14, 18, 26, 25 and the quadrupole fringes ported (M1 groups
+6i-6l, 0 ULP) and added: 39 card types, 0 ULP; TRAVEL bugs Q33-Q40 found on the way. Stage B: each card of the order below is added to ALLCARDS
 where it belongs as it is ported (plan in `validation/allcards/README.md`).
 
 **Status (2026-12-22):** done, each 0 ULP against TRAVEL in the M1 harness: text beam IO

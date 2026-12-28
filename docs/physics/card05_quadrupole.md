@@ -46,6 +46,40 @@ With `h` = HALFDLEN, `C1 = H1 * CLIGHT * 1.E-9`, `DT0 = h / (BETA0 * CLIGHT)`:
 `**2` is a product in gfortran; `-SIN(KL) * K` is `-(SIN(KL) * K)` (same value, sign is exact).
 BETAP is computed once per particle: CORD(6) and CORD(9) do not change in QUADR.
 
+## Card 25 aberrations (MULTIABERRATIONS), before the first and after the second QUADR
+
+```
+MMAX = last NM with DB(NM) /= 0 (0: return); COSM, SINM = COS, SIN(ANG(1:MMAX))   ! libmvec, Q40
+alive: DBX = DBY = DBT = DBC = 0, DBS = 1
+   DO NM = 1, MMAX: IF (DB(NM) /= 0) DBX += DB (DBC COSM - DBS SINM); DBY += DB (DBC SINM + DBS COSM)
+                    DBT = DBC x + DBS y; DBS = DBS x - DBC y; DBC = DBT
+   CAYSQ = H1 CLIGHT 1E-9 CORD(8) / P1;  x' -= CAYSQ DLEN DBY;  y' += CAYSQ DLEN DBX
+```
+
+(DBS + i DBC runs through (x - i y)^(NM-1) up to a phase: DB(NM) is the relative NM-pole error.)
+With SC the halves are separate elements: `half_offset` tells `QuadrupoleTrv` whether its first half
+step is a first (aberration before) or a second half (aberration after).
+
+## Fringe fields (QUADFRINGE), card 5 words 5-8
+
+RayRun: entrance flag -> QUADFRINGE(ENFRNG, B/PAPER, 2 PAPER, .TRUE.), SPACECHARGES(2 PAPER),
+RFPHASE(2 PAPER) before the first aperture; exit likewise after the last; body D2 = (FLL - 4 or 2
+PAPER) / NS. Drifts: FLL - PAPER next to a fringed quadrupole, by TRAVEL's SAVEd ENFRNG / EXFRNG (Q39c).
+
+```
+CAYSQ0 = H1 (CHARGE Q0) / (P0 GEVC); EL = DLEN / (2 N2); AP = +-CAYSQ0 / DLEN, AST = 0 or CAYSQ0
+CSN = -AP / ABS(AP)**(1/3)             ! Q39a: must be **(2/3); the map is then abs(AP) too strong
+IS = 1 .. 2 N2: BC = AST + AP EL (IS-1); ZAX = CSN BC / AP; ZBX = CSN (EL + BC/AP); DZX = ZBX - ZAX
+   FAC1 = DZX^2 (2 ZAX + ZBX)/6, FAC2 = DZX^2 (ZAX + 2 ZBX)/6, TPX = CSN DZX (ZAX + ZBX)/2
+   x = (1+FAC1) x + (DZX/CSN) x';  x' = TPX x + (1+FAC2) x'
+   y = (1-FAC1) y + (DZX/CSN) y';  y' = -TPX y + (1-FAC2) y'
+   [THIRD: + SX, SXP, SY, SYP, cubic in (x, x', y, y'), QuadFringe.f90:104-213]
+   phase += HE1 EL (1/BETA0 - 1/BETAP)
+```
+
+Check of Q39a (linear ramp to K = 99.8 /m^2 over 4 cm): exact R = (0.9735 0.0395; -1.975 0.9471);
+TRAVEL N2 = 4: (43.6 0.44; -21105 65.4); with the 2/3 exponent: (0.9735 0.0395; -1.975 0.9471).
+
 ## Bit-exactness
 
 * Each half step is `n_half_steps = 2 NS` calls of QUADR, as in DriftTrv; for SC (M1 1f)

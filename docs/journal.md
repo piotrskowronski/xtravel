@@ -2,6 +2,35 @@
 
 Dated log of work and findings, newest first.
 
+## 2026-12-28 - ALLCARDS stage B (B1-B4): 39 card types bit-exact; cards 9, 12, 14, 18, 25, 26, 96, 98, 99 and quadrupole fringes ported; M7 planned
+
+Done (home machine):
+* B1: the 17 card types already ported added to ALLCARDS (solenoid + decoupling rotation in the
+  MEBT, bend edges and fringes with card 17, slit, filters, cuts, shift, rotated quadrupole,
+  coupling cells with card 16, outputs); rematched (beta <= 39.9 m); cut levels chosen so that
+  every cut removes particles.
+* Ported, each with an M1 group at 0 ULP against TRAVEL: 9 (repeat, unrolled by
+  `lattice.execution_order`; repeated snapshot keys paired by occurrence, D33), 12 (reference
+  particle, sets mass0/q0 too; prints AvgOut/RMSOut, `lattice.PRINTS`), 96 (centre), 98 (folding in
+  `AvgOutTrv`), 99 (voltage factor) - group 6i; 14 (matrix row, RAY2 shared, PRETYPE/NEXTYPE) -
+  6j; 18 and 26 (sextupole, octupole; gfortran's integer-power trees checked) - 6k.
+* Card 25 and quadrupole fringe fields (D34): `QuadFringeTrv`, aberrations in `QuadrupoleTrv`,
+  drift shortening - group 6l (14 cases). Card-25 cos/sin needed glibc libmvec, as gfortran -O3
+  vectorised TRAVEL's loop (Q40, found by objdump after a few-ULP mismatch).
+* B2-B4: those cards added to ALLCARDS: 39 card types, 0 ULP every card, 1533/1541 output rows,
+  one xt.Line.
+* TRAVEL quirks Q33 (short card 12 zeroes MASS, CHARGE), Q34 (card 98 changes the beam), Q35
+  (repeat numbering), Q36 (card-14 rows mix particles), Q37 (sextupole kick lacks the step length,
+  divergent in NS), Q38 (octupole chromatic term), Q39 (quadrupole fringe map wrong by a factor
+  K/(2a): CSN exponent 1/3 instead of 2/3; fringes destroy the beam), Q40 (libmvec); presentation
+  notes.
+* Plan: M7 (split core / reference subpackage), user request; not started until the user says so.
+
+State: committed. Full test suite before cards 14/18/26: 434 passed, 3 skipped; after: see below.
+
+Next: card 87 needs a decision (the beam can change size mid-deck); then 27, 90/95, 85, field
+maps, reporting cards; the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
+
 ## 2026-12-27 - M4.4 combined swap and N3; Linac2 and LINAC3 IH bit-exact; ALLCARDS stage A
 
 Done (home machine):

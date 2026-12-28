@@ -117,7 +117,7 @@ def probe_beam(template: TravelBeam, p0: float, freq: float) -> TravelBeam:
 # ---------------------------------------------------------------------------------------------
 # optics through xtravel
 
-CARD_LENGTH = {3: 1, 4: 1, 5: 1, 19: 1}
+CARD_LENGTH = {3: 1, 4: 1, 5: 1, 18: 1, 19: 1, 26: 1}
 
 
 def track_section(body: str, beam: TravelBeam, tag: str):
@@ -190,7 +190,8 @@ def solenoid_rotation_deg(p, sign):
 
 def mebt(q, rot_sign=1.0):
     p = p_of_w(W_IN)
-    L = ['23 4;', '15 2.5 0 0 0 0 0 "MEBT aperture 25 mm";', '3 0.10 "mebt d0";',
+    L = ['23 4;', '15 2.5 0 0 0 0 0 "MEBT aperture 25 mm";',
+         '9 2 "repeat 2";', '9 2 "repeat 2 (nested)";', '3 0.025 "mebt d0";', '9 0;', '9 0;',
          f'19 {SOL_L} {SOL_KG} "MEBT solenoid";',
          f'20 {solenoid_rotation_deg(p, rot_sign):.10f} "solenoid decoupling";', '3 0.05 "mebt ds";']
     gaps = [0.12, 0.12, 0.25, 0.25, 0.12, 0.12]
@@ -236,6 +237,8 @@ def dtl(kf, kd, des: DtlDesign, p_in):
     return "\n".join(L), w
 
 
+SEXT_KG = 0.005                      # chicane sextupole pole-tip field [kG] at 2.5 cm (weak: TRAVEL's
+                                     # kick is ~450 x the physical one at NS = 4, Q37)
 EDGE_DEG = 6.0                       # chicane bend face angles [deg] (half the bend angle)
 SLIT_CM = 0.55                       # x slit half width at the chicane centre [cm]
 FILTER_DW = 0.006                    # energy filter after the chicane: W0 (1 +- FILTER_DW)
@@ -257,7 +260,7 @@ def chicane(q, p, theta_deg=12.0, lb=0.25, buncher_mv=0.0, edge=EDGE_DEG, slit_c
     bkg = brho(p) / rho * 10
     w0 = math.hypot(p, MASSH) - MASSH
     p1, p2, ka1, ka2, kc, kb2, kb1, m1, m2, m3, m4 = q
-    arm1 = [f'3 0.30 "CH a1";', kick_card("CH QA1", 0.08, ka1, p), f'3 0.25 "CH a2";',
+    arm1 = ['9 3 "repeat 3";', '3 0.10 "CH a1";', '9 0;', kick_card("CH QA1", 0.08, ka1, p), f'3 0.25 "CH a2";',
             kick_card("CH QA2", 0.08, ka2, p), f'3 0.30 "CH a3";']
     arm2 = [f'3 0.30 "CH b3";', kick_card("CH QB2", 0.08, kb2, p), f'3 0.25 "CH b2";',
             kick_card("CH QB1", 0.08, kb1, p), f'3 0.30 "CH b1";']
@@ -267,7 +270,7 @@ def chicane(q, p, theta_deg=12.0, lb=0.25, buncher_mv=0.0, edge=EDGE_DEG, slit_c
          '17 1 "second order fringes";', '29 0 "no bend phase term";',
          bend_card("CH B1", lb, bkg, edge), *arm1, bend_card("CH B2", lb, -bkg, edge),
          '3 0.30 "CH c1";', f'6 1 {slit_cm} 0 0 "CH slit";', kick_card("CH QC", 0.08, kc, p),
-         '3 0.30 "CH c2";',
+         '3 0.10 "CH c2";', f'18 0.10 {SEXT_KG} 2.5 "CH sextupole";', '3 0.10 "CH c3";',
          bend_card("CH B3", lb, -bkg, edge), *arm2, bend_card("CH B4", lb, bkg, edge),
          '29 1 "linac phase again";', '17 0;',
          '3 0.30 "CH e1";', kick_card("CH M1", 0.08, m1, p), '3 0.40 "CH e2";',
@@ -291,6 +294,8 @@ COUPLED = (2, 7)                     # cavities (0-based) with a coupling cell +
 ROTATED = 1                          # cavity whose D quadrupole is a rotated F (20 90 / 20 -90)
 SHIFTED = 3                          # cavity whose F quadrupole is misaligned (card 7 around it)
 SHIFT = (0.02, 0.01, -0.01, 0.005, 0.5, 0.01)   # card 7 words: cm, mrad, cm, mrad, deg, %
+ABERRATED = 4                        # cavity whose F quadrupole has card-25 aberrations
+OCTUPOLE_AFTER = 6                   # cavity (0-based) followed by an octupole (card 26)
 E0LTP = 0.01                         # E0LT' of the cavity gaps (card 22 word 5)
 
 
@@ -303,7 +308,7 @@ def cavities(kf, kd, des: CavDesign, p_in):
     sh = " ".join(f"{v}" for v in SHIFT)
     shm = " ".join(f"{-v}" for v in SHIFT)
     L = ['15 2.0 0 0 0 0 0 "cavity aperture 20 mm";', '82 7 0.9 1.0 1 "mass filter on";',
-         '3 0.20 "CAV d0";']
+         '98 1 "phase folding on";', '3 0.20 "CAV d0";']
     for c in range(des.n_cav):
         if c == des.n_cav_f1:
             L += ["36 'CAV_MID.XLS';", "38 'CAV_MID.DST';", "39 'CAV_MID.TXT';",
@@ -312,15 +317,23 @@ def cavities(kf, kd, des: CavDesign, p_in):
         p = p_of_w(w)
         qf = kick_card(f"CAV Q{c + 1}F", 0.08, kf, p)
         if c == SHIFTED:
-            qf = f'7 {sh} "misalign in";\n{qf}\n7 {shm} "misalign out";'
+            qf = (f'7 {sh} "misalign in";\n{qf}\n7 {shm} "misalign out";\n'
+                  '96 1 1 1 1 0 "centre the beam";')
+        if c == ABERRATED:                         # card 25: skew-quadrupole and octupole errors
+            qf = ('25 2 0.002 1.5707963 "skew error";\n25 4 20 0.2 "octupole error";\n'
+                  f'{qf}\n25 2 0 0;\n25 4 0 0 "errors off";')
         qd = kick_card(f"CAV Q{c + 1}D", 0.08, kd, p)
         if c == ROTATED:
             qd = f'20 90 "rotate";\n{kick_card(f"CAV Q{c + 1}D rot", 0.08, -kd, p)}\n20 -90 "back";'
         L += [qf, '3 0.08 "CAV dq";', qd, '3 0.15 "CAV dc";', f'21 0.5 "cavity {c + 1}";']
+        mult = c == des.n_cav - 1                   # last cavity: half voltages x 2 (card 99)
+        if mult:
+            L.append('99 1 2 "voltages x 2";')
         for g in range(des.n_gaps):
             b = beta_of_p(p_of_w(w))
             volt = des.e0t * b * lam / 2
-            L.append(f'22 {volt:.6f} {des.phis} 1 {E0LTP} "CAV{c + 1} gap {g + 1}";')
+            vdeck = f"{volt / 2:.7f}" if mult else f"{volt:.6f}"
+            L.append(f'22 {vdeck} {des.phis} 1 {E0LTP} "CAV{c + 1} gap {g + 1}";')
             w += volt * 1e-3 * math.cos(math.radians(des.phis))
             if g < des.n_gaps - 1:
                 cell = beta_of_p(p_of_w(w)) * lam / 2
@@ -328,7 +341,11 @@ def cavities(kf, kd, des: CavDesign, p_in):
                     L += [f'3 {2 * cell:.8f} "CAV{c + 1} coupling cell";', '16 180 "coupler";']
                 else:
                     L.append(f'3 {cell:.8f} "CAV{c + 1} cell";')
+        if mult:
+            L.append('99 0 2;')
         L += ['21 0;', '3 0.15 "CAV de";']
+        if c == OCTUPOLE_AFTER:
+            L += ['26 0.05 0.5 2.0 "CAV octupole";', '3 0.05 "CAV do";']
     L.append('82 7 0.9 1.0 0 "mass filter off";')
     return "\n".join(L), w
 
@@ -554,14 +571,34 @@ def header():
     return HEADER.format(cur=CURRENT_MA, cut4d=cut)
 
 
+REF_W = 0.0405784                    # card 12 at the end: the mean energy of the beam [GeV]
+REF_PHASE_DEG = 10.0                 # and a new reference phase [deg]
+
+
 def end_section():
     s11, s12, s22 = SIG_X_END
     erms = math.sqrt(s11 * s22 - s12 * s12)
     a, b, ez = TWISS_Z_END
-    return "\n".join([f"88 1 {s11:.6e};", f"88 2 {s12:.6e};", f"88 3 {s22:.6e};",
+    ref = (f'12 0 0 0 0 {REF_PHASE_DEG} 0 {REF_W:.7f} 1 {MASSH!r} "re-reference";')
+    # card 14: two isolated rows (x and y "drift" of 0.1 m, deck units cm/mrad), a physical card
+    # between them (consecutive rows share RAY2, Q36); then a 30-word row with second-order terms
+    t2 = " ".join(["0.001"] + ["0"] * 20)           # T(2,1,1) = 1e-3 mrad/cm^2, the rest 0
+    rows = ['14 1 0.01 0 0 0 0 1 "matrix x";', '3 0 "separator";', '14 0 0 1 0.01 0 0 3 "matrix y";',
+            '3 0 "separator";', '17 1;', f'14 0 1 0 0 0 0 2 0 {t2} "matrix x second order";',
+            '17 0;']
+    # quadrupole with fringe fields (card 5 words 5-8) and THIRD (card 25): TRAVEL's QUADFRINGE
+    # kick is abs(AP) = K / (2 PAPER) [1/m^3] times too strong (Q39), so the quadrupole is set to
+    # abs(AP) = 1, where the error vanishes (K = 0.04 /m^2: optically negligible)
+    p_end = math.sqrt(REF_W * (REF_W + 2 * MASSH))
+    b_kg = 1.0 * 2 * 0.02 * brho(p_end) * 0.02 * 10
+    # (after the cuts: the 0.3 m it adds would move the x cut off its sigma matrix)
+    fringed = ['25 0 0 1 "third order on";', '3 0.10 "fringe d1";',
+               f'5 0.10 {b_kg:.6e} 2.0 1 4 1 3 "quadrupole with fringes";', '3 0.10 "fringe d2";',
+               '25 0 0 0;']
+    return "\n".join([ref, *rows, f"88 1 {s11:.6e};", f"88 2 {s12:.6e};", f"88 3 {s22:.6e};",
                       f'28 2 -2 {CUT_X_END * erms:.6e} "x cut, sigma matrix";',
                       f'30 -3 {a} {b} {CUT_Z_END * ez:.6e} "phase-energy cut";',
-                      "70 'ACCEPT.DAT';"])
+                      *fringed, "70 'ACCEPT.DAT';"])
 
 
 def full_optics(res):

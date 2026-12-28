@@ -301,17 +301,47 @@ class RunComparison:
         return bool(ok)
 
 
+def _by_key(snaps) -> dict:
+    """{key: [snapshots with that key, in order]}: a key repeats when card 9 repeats a block."""
+    out = {}
+    for s in snaps:
+        out.setdefault(s.key, []).append(s)
+    return out
+
+
+def pair_snapshots(ref, test):
+    """Pair by key and, for a repeated key (card 9 blocks), by occurrence, in the reference order.
+    Returns (pairs as a generator, a function giving (missing_in_test, missing_in_ref) once the
+    generator is exhausted)."""
+    tmap = _by_key(test)
+    used, missing_test = {}, []
+
+    def gen():
+        for r in ref:
+            k = r.key
+            i = used.get(k, 0)
+            lst = tmap.get(k, ())
+            if i < len(lst):
+                used[k] = i + 1
+                yield r, lst[i]
+            else:
+                missing_test.append(k)
+
+    def missing():
+        return missing_test, [k for k, lst in tmap.items() for _ in range(len(lst) - used.get(k, 0))]
+
+    return gen(), missing
+
+
 def compare_runs(ref: list[Snapshot], test: list[Snapshot], rtol: float = RTOL,
                  atol: float = ATOL) -> RunComparison:
-    """Pair snapshots by key, in the reference order. One snapshot pair is in memory at
-    a time (memory-mapped dumps are read as they are compared). ``rtol``/``atol``: the
+    """Pair snapshots by key (and occurrence), in the reference order. One snapshot pair is in
+    memory at a time (memory-mapped dumps are read as they are compared). ``rtol``/``atol``: the
     combined tolerance (D14)."""
-    tmap = {s.key: s for s in test}
-    rkeys = {s.key for s in ref}
-    steps = [compare_snapshots(r, tmap[r.key], rtol, atol) for r in ref if r.key in tmap]
-    return RunComparison(steps,
-                         missing_in_test=[r.key for r in ref if r.key not in tmap],
-                         missing_in_ref=[t.key for t in test if t.key not in rkeys])
+    pairs, missing = pair_snapshots(ref, test)
+    steps = [compare_snapshots(r, t, rtol, atol) for r, t in pairs]
+    miss_test, miss_ref = missing()
+    return RunComparison(steps, missing_in_test=miss_test, missing_in_ref=miss_ref)
 
 
 def tolerance_floor(ref: list[Snapshot], test: list[Snapshot],
@@ -320,13 +350,10 @@ def tolerance_floor(ref: list[Snapshot], test: list[Snapshot],
     all paired snapshots, streamed). Used to calibrate D14 on a 1-ULP perturbed run:
     for each rtol, the atol (x rms) needed so that every value is within; for each atol,
     the rtol needed. Returns (rows_by_rtol, rows_by_atol) of (given, needed, n_above_given)."""
-    tmap = {s.key: s for s in test}
     need_a = {r: [0.0, 0] for r in rtols}
     need_r = {a: [0.0, 0] for a in atols}
-    for snap in ref:
-        if snap.key not in tmap:
-            continue
-        A, B = np.asarray(snap.cord), np.asarray(tmap[snap.key].cord)
+    for snap, other in pair_snapshots(ref, test)[0]:
+        A, B = np.asarray(snap.cord), np.asarray(other.cord)
         both = (A[:, LOST] == 0) & (B[:, LOST] == 0)
         for name in PHASE_SPACE:
             x, y = A[both, COLUMN[name]], B[both, COLUMN[name]]

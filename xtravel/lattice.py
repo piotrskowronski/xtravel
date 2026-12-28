@@ -9,27 +9,35 @@ Cards without a port raise NotImplementedError: a deck is never tracked partiall
 """
 from __future__ import annotations
 
+import dataclasses
 import re
 from dataclasses import dataclass
 
 import xtrack as xt
 
-from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, DriftTrv,
+from .beam_elements import (ApertureTrv, AvgOutTrv, BendFringeTrv, BendTrv, CavityTrv, CentreTrv,
+                            QuadFringeTrv,
+                            DriftTrv, MatrixRowTrv, OctupoleTrv, RefParticleTrv, SextupoleTrv,
                             QuadrupoleTrv, RFCouplerTrv, RFFrequencyTrv, RFPhaseTrv, RFSwitchTrv, SolenoidTrv,
                             FilterTrv, RmsRowTrv, SelectNDBlockTrv, ScaleTrv, Select2DBlockTrv, SlitTrv,
                             ShiftTrv, SpaceChargeSetupTrv, SpaceChargeTrv, TrvState,
                             he1_from_freq, twopifreq_from_freq)
 from .compare import Snapshot
 from .coords import beam_from_particles
-from .deck import Card, Deck, card_data
+from .deck import Card, Deck, DeckError, card_data, nint
 from .io import TravelBeam
 
 # output switches (AvgOut, RMSOut) and beam file writers (XLS, DAT, DST, TXT): no effect on the beam
 NO_BEAM_EFFECT = {32, 33, 34, 36, 37, 38, 39, 70}   # + reference and acceptance output
-PORTED = {2, 3, 4, 5, 6, 7, 8, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
-PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 19, 20, 22, 28, 30, 82}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
+PORTED = {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24} | NO_BEAM_EFFECT
+PHYSICAL = {2, 3, 4, 5, 6, 7, 8, 9, 14, 18, 19, 26, 20, 22, 28, 30, 82, 96}  # ported cards for which ISPHYSICAL (Nu.f90) is true: RayRun's OPTIONS
                                # block (AVGOUTPUT, RMSOUTPUT, CAP reset) follows them
-ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 19, 22, 28, 30, 82}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
+ADDS_ELEMENT = {3, 4, 5, 6, 7, 8, 18, 19, 22, 26, 28, 30, 82, 96}
+# ISPHYSICAL (Nu.f90) for every card type, ported or not: NEXTYPE skips the others
+ISPHYSICAL = ({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 18, 19, 20, 22, 26, 27, 28, 30, 71, 82, 85, 96}
+              | set(range(40, 70)))
+# not ISPHYSICAL, but the card itself calls AVGOUTPUT and RMSOUTPUT (no ADJOURNINDX): card 12
+PRINTS = {12}  # ported cards that call ADDPHYSICAL (NELM = NELM + 1); card 20 does not
 
 
 @dataclass
@@ -84,6 +92,57 @@ class _ApertureState:
             self.cap = False
 
 
+class _PhaseFoldSwitch:
+    """Card 98: PS = DATA(I+1) /= 0 (AVGOUTPUT folds the phases while PS is on). Not ISPHYSICAL."""
+
+    iscollective = True
+    isthick = False
+
+    def __init__(self, on: bool, state: TrvState):
+        self.on, self.state = bool(on), state
+
+    def track(self, particles):
+        self.state.ps = self.on
+
+
+def execution_order(cards: list[Card]) -> list[Card]:
+    """The cards in the order RayRun executes them, with the repeat blocks of card 9 unrolled.
+
+    ``9 N`` (N /= 0) opens a block (IP = IP + 1, at most 4 nested; IC(IP) = N, IS(IP) = I,
+    CS(IP) = NCARD); ``9 0`` decrements IC(IP): at 0 the block ends, otherwise RayRun sets
+    I = IS(IP), NCARD = CS(IP) and goes on with the card after the opening one. Card 9 is
+    ISPHYSICAL: its OPTIONS block runs every time, and when ``9 0`` jumps back it runs with
+    NCARD = CS(IP): that pass is returned as a copy of the ``9 0`` card numbered like the opening
+    card (the AvgOut row and the dump carry that number)."""
+    out, stack, i = [], [], 0
+    while i < len(cards):
+        c = cards[i]
+        if c.ntype == 9:
+            n = nint(c.words[1])
+            if n == 0:
+                if not stack:
+                    raise DeckError(f"card {c.index}: end of a repeat block that was not opened "
+                                    "(TRAVEL decrements IC(0): undefined)")
+                stack[-1][1] -= 1
+                if stack[-1][1] == 0:
+                    out.append(c)
+                    stack.pop()
+                else:
+                    out.append(dataclasses.replace(c, index=stack[-1][2].index))
+                    i = stack[-1][0]
+            elif n < 0:
+                raise DeckError(f"card {c.index}: repeat count {n} < 0 never ends in TRAVEL")
+            else:
+                if len(stack) == 4:
+                    raise DeckError(f"card {c.index}: more than 4 repeat blocks nested (FATAL)")
+                stack.append([i, n, c])
+                out.append(c)
+        else:
+            out.append(c)
+        i += 1
+    return out
+
+
 def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     ns = 1                                     # TravMain: NSI = 1
     nelm = 0                                   # POSITION_MOD: physical elements so far
@@ -92,8 +151,9 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
     he1 = he1_from_freq(beam.freq)
     freq = beam.freq                           # PARAMS FREQ as known at build time (card 2)
     sec = False                                # SECONDORDER_MOD SEC (card 17), known from card order
-    state = TrvState(mass=beam.mass, charge=beam.charge, freq=beam.freq)
+    state = TrvState(mass=beam.mass, charge=beam.charge, freq=beam.freq, phi0=beam.phi0)
     aper = _ApertureState()
+    multvolt, prod = False, 0.0                # MULTVOLTAGES_MOD (card 99), known from card order
     sc_card = False                            # a card 24 with a positive current was seen
     entries = []
     filt = None                                # FILTERFLAG /= 0: (PINDXF, XMINF, XMAXF)
@@ -119,14 +179,26 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
                 body += [make(1), SpaceChargeTrv(length / ns, state, nelm)]
                 if rfph != 0:
                     body.append(RFPhaseTrv(length / ns, 1, state))
-                body.append(make(1))
+                body.append(make(1, 1))           # second half of the section
             return body
         body = [make(2 * ns)]
         if rfph != 0:                          # RFPHASE(D2) between the halves of each section
             body.append(RFPhaseTrv(length / ns, ns, state))
         return body
 
-    for card in deck.cards:
+    # NEXTYPE: the type of the next ISPHYSICAL card in the deck (DATA order, not execution order),
+    # 0 at the end; PRETYPE: the type of the last executed ISPHYSICAL card (0 at the start)
+    nextype, nextcard, following, following_card = {}, {}, 0, None
+    for c in reversed(deck.cards):
+        nextype[id(c)], nextcard[id(c)] = following, following_card
+        if c.ntype in ISPHYSICAL:
+            following, following_card = c.ntype, c
+    pretype, precard = 0, None
+    # card 25 (QUADRUPOLE_MOD): DB(1:20), ANG(1:20), THIRD; card 5: ENFRNG, EXFRNG (SAVEd in RayRun,
+    # set only by a card 5 whose flag is on, never reset: Q39)
+    db, ang, third = [0.0] * 20, [0.0] * 20, False
+    enfrng = exfrng = 0
+    for card in execution_order(deck.cards):
         t = card.ntype
         if t not in PORTED:
             raise NotImplementedError(
@@ -170,28 +242,86 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
         elif t in (3, 5):
             length = float(data[1])
             if t == 3:
-                # RayRun shortens FLL next to quadrupoles with fringe fields; fringes are out
-                # of scope (X2) and refused at card 5, so FLL is the card value.
-                make = lambda n: DriftTrv(length=length, ns=ns, twopifreq=twopifreq,
-                                          n_half_steps=n)
+                # RayRun: FLL - PAPER of the previous quadrupole if PRETYPE == 5 and EXFRNG > 0,
+                # FLL - PAPER of the next one (deck order) if NEXTYPE == 5 and ENFRNG > 0 (Q39)
+                if pretype == 5 and exfrng > 0:
+                    length -= float(card_data(precard)[3])
+                if nextype[id(card)] == 5 and enfrng > 0:
+                    length -= float(card_data(nextcard[id(card)])[3])
+                if length < 0:
+                    raise DeckError(f"card {card.index}: drift too short for the quadrupole "
+                                    "fringe correction (TRAVEL: FATAL, EXIT)")
+                make = lambda n, h0=0: DriftTrv(length=length, ns=ns, twopifreq=twopifreq,
+                                                n_half_steps=n)
             else:
                 # data: FLL [m], BSTRENGTH [T], PAPER [m], entry flag, steps, exit flag, steps
-                if data[4] != 0 or data[6] != 0:
-                    raise NotImplementedError(
-                        f"card {card.index}: quadrupole fringe fields are out of scope (X2)")
-                make = lambda n: QuadrupoleTrv(length=length, bstrength=float(data[2]),
-                                               raper=float(data[3]), ns=ns,
-                                               twopifreq=twopifreq, n_half_steps=n)
+                b, paper = float(data[2]), float(data[3])
+                entry, exit_ = data[4] != 0, data[6] != 0
+                if entry:
+                    enfrng = nint(data[5])
+                if exit_:
+                    exfrng = nint(data[7])
+                # D2 = (FLL - 4 PAPER) / NS with both fringes, (FLL - 2 PAPER) / NS with one
+                if entry and exit_:
+                    length = float(data[1]) - 4.0 * paper
+                elif entry or exit_:
+                    length = float(data[1]) - 2.0 * paper
+                dbs, angs = list(db), list(ang)
+                make = lambda n, h0=0: QuadrupoleTrv(length=length, bstrength=b, raper=paper,
+                                                     ns=ns, twopifreq=twopifreq, n_half_steps=n,
+                                                     half_offset=h0, db=dbs, ang=angs)
+
+                def fringe(n2, is_entry):
+                    # QUADFRINGE(N2, BSTRENGTH/PAPER, 2 PAPER, ENTRANCE); SPACECHARGES(2 PAPER);
+                    # RFPHASE(2 PAPER) (DECAY: card 31, not ported)
+                    out = [QuadFringeTrv(length=2.0 * paper, n2=n2, h1=b / paper,
+                                         entrance=is_entry, third=third, he1=he1)]
+                    if sc_card:
+                        out.append(SpaceChargeTrv(2.0 * paper, state, nelm))
+                    if rfph != 0:
+                        out.append(RFPhaseTrv(2.0 * paper, 1, state))
+                    return out
             if t == 5 and ns == 0:
                 raise NotImplementedError(f"card {card.index}: quadrupole with NS = 0")
-            add(card, aper.wrap(sections(make, length), nelm) + [AvgOutTrv(state)])
+            els = aper.wrap(sections(make, length), nelm)
+            if t == 5 and entry and paper != 0:
+                els = fringe(enfrng, True) + els
+            if t == 5 and exit_ and paper != 0:
+                els = els + fringe(exfrng, False)
+            add(card, els + [AvgOutTrv(state)])
+        elif t == 25:
+            # RayRun card 25 (not ISPHYSICAL): NM > 0: DB(NM), ANG(NM); NM = 0: COLTON (reset by
+            # every QUADRUPOLE call: dead, Q3), THIRD
+            nm = nint(data[1])
+            if nm > 20:
+                raise DeckError(f"card {card.index}: aberration order {nm} > 20 (DB(20))")
+            if nm > 0:
+                db[nm - 1], ang[nm - 1] = float(data[2]), float(data[3])
+            elif nm == 0:
+                third = data[3] != 0
+            add(card, [])
         elif t == 19:
             # RayRun card 19: ADDPHYSICAL('SOLENOID'); [aperture] NS x SOLENOID(D2) [aperture];
             # then the OPTIONS block. SOLENOID(D2) = SOLO(D2/2), SPACECHARGES(D2), RFPHASE(D2),
             # SOLO(D2/2), as DRIFT. data: FLL [m], BSTRENGTH [T]
             length, b = float(data[1]), float(data[2])
-            make = lambda n: SolenoidTrv(length=length, bstrength=b, ns=ns, twopifreq=twopifreq,
+            make = lambda n, h0=0: SolenoidTrv(length=length, bstrength=b, ns=ns, twopifreq=twopifreq,
                                          n_half_steps=n)
+            add(card, aper.wrap(sections(make, length), nelm) + [AvgOutTrv(state)])
+        elif t in (18, 26):
+            # RayRun cards 18, 26: ADDPHYSICAL; PAPER <= 0: PAPER = 1, BSTRENGTH = 0 (a drift);
+            # [aperture] NS x SEXTUPOLE / OCTUPOLE(D2) [aperture]; then the OPTIONS block.
+            # Each section: SEXT/OCTUP(D2/2), SPACECHARGES(D2), RFPHASE(D2), SEXT/OCTUP(D2/2).
+            length, b, a = float(data[1]), float(data[2]), float(data[3])
+            if a <= 0:
+                a, b = 1.0, 0.0
+            if t == 18:
+                make = lambda n, h0=0: SextupoleTrv(length=length, ns=ns, twopifreq=twopifreq,
+                                              bstrength=b, raper=a, sec=int(sec), n_half_steps=n)
+            else:
+                make = lambda n, h0=0: OctupoleTrv(length=length, ns=ns, twopifreq=twopifreq,
+                                             bstrength=b, raper=a, n_half_steps=n)
+            # NS = 0: DO IB = 0, -1 runs zero times (sections() gives no element)
             add(card, aper.wrap(sections(make, length), nelm) + [AvgOutTrv(state)])
         elif t == 4:
             # RayRun card 4: [entrance BENDFRINGE] RMSOUTPUT [aperture] NS x BENDINGMAGNET(D2)
@@ -214,10 +344,10 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             if aper.cap:
                 els.append(ApertureTrv.from_qap(aper.qap, nelm))
             if b != 0:
-                make = lambda n: BendTrv(length=length, ns=ns, bstrength=b, he1=he1, nelm=nelm,
+                make = lambda n, h0=0: BendTrv(length=length, ns=ns, bstrength=b, he1=he1, nelm=nelm,
                                          n_half_steps=n)
             else:                              # ' - WARNING - BENDING WITHOUT FIELD - USING DRIFT'
-                make = lambda n: DriftTrv(length=length, ns=ns, twopifreq=twopifreq,
+                make = lambda n, h0=0: DriftTrv(length=length, ns=ns, twopifreq=twopifreq,
                                           n_half_steps=n)
             els += sections(make, length)
             els.append(RmsRowTrv(state))
@@ -304,16 +434,43 @@ def elements_from_deck(deck: Deck, beam: TravelBeam) -> list[CardEntry]:
             rot = xt.Rotation(rot_s_rad=float(data[1]))
             aper.end_physical()
             add(card, [rot, AvgOutTrv(state)])
+        elif t == 9:
+            # repeat (unrolled by execution_order): ISPHYSICAL, no ADDPHYSICAL: the OPTIONS block
+            aper.end_physical()
+            add(card, [AvgOutTrv(state)])
+        elif t == 14:
+            # RayRun card 14: one matrix row (RAY2 shared, Q36); ONETRACK; ISPHYSICAL: OPTIONS
+            aper.end_physical()
+            add(card, [MatrixRowTrv(data, state, first=pretype != 14,
+                                    last=nextype.get(id(card), 0) != 14,
+                                    second_order=sec and data[8] == 0), AvgOutTrv(state)])
+        elif t == 12:
+            # RayRun card 12: new reference; ONETRACK; AVGOUTPUT; RMSOUTPUT (not ISPHYSICAL: no
+            # OPTIONS block, no ADJOURNINDX, no aperture reset)
+            add(card, [RefParticleTrv(data, state), AvgOutTrv(state)])
+        elif t == 96:
+            # RayRun card 96: ADDPHYSICAL('SHIFT'); subtract the means; ONETRACK; OPTIONS block
+            aper.end_physical()
+            add(card, [CentreTrv(data, state), AvgOutTrv(state)])
+        elif t == 98:
+            add(card, [_PhaseFoldSwitch(data[1] != 0, state)])
+        elif t == 99:
+            # RayRun card 99: MULTVOLT = DATA(I+1) /= 0; PROD = DATA(I+2); not ISPHYSICAL
+            multvolt, prod = data[1] != 0, float(data[2])
+            add(card, [])
         elif t == 22:
-            # VOLT [V], DPHI [rad], HARM, E0LTP; no aperture (RayRun card 22), MULTVOLT needs
-            # card 99, which is not ported
-            cav = CavityTrv(volt=data[1], dphi=data[2], harm=int(data[3]), e0ltp=data[4],
+            # VOLT [V], DPHI [rad], HARM, E0LTP; no aperture (RayRun card 22); IF (MULTVOLT)
+            # VOLT = VOLT * PROD (card 99)
+            volt = float(data[1]) * prod if multvolt else data[1]
+            cav = CavityTrv(volt=volt, dphi=data[2], harm=int(data[3]), e0ltp=data[4],
                             state=state, nelm=nelm)
             cav.twopifreq = twopifreq          # TWOPIFREQ here (card 2), for the native swap
             aper.end_physical()
             add(card, [cav, AvgOutTrv(state)])
         else:
             add(card, [])
+        if t in ISPHYSICAL:
+            pretype, precard = t, card         # RayRun: PRETYPE = NTYPE; IOLD = I
     return entries
 
 

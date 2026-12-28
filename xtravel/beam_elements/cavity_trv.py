@@ -25,7 +25,7 @@ import numpy as np
 import xobjects as xo
 import xtrack as xt
 
-from ..constants import CLIGHT, TWOPI
+from ..constants import CLIGHT, PI, TWOPI
 from ._sources import trv_sources
 
 
@@ -40,6 +40,11 @@ class TrvState:
     xc: float = 0.0            # CENTERVALUES_MOD XC, YC [m], DPHIC [rad] (AVGOUTPUT)
     yc: float = 0.0
     dphic: float = 0.0
+    xpc: float = 0.0           # XPC, YPC [rad] (AVGOUTPUT; read by card 96)
+    ypc: float = 0.0
+    phi0: float = 0.0          # REFVALUES PHI0 [rad] (beam file; card 12 changes it)
+    ps: bool = False           # PHASESHIFT_MOD PS (card 98): longitudinal folding in AVGOUTPUT
+    ray2: object = None        # RAYRUN RAY2(1:6), carried between card-14 rows (Q36)
     x2c: float = 0.0           # RMSOUTPUT X2C, Y2C [m2]
     y2c: float = 0.0
     sc: object = None          # scheff_trv.ScState once card 24 was seen
@@ -217,9 +222,13 @@ class RFPhaseTrv:
 
 
 class AvgOutTrv:
-    """AVGOUTPUT's WC, XC, YC, DPHIC: sums over INDX in order, divided by NGOOD (0 if none).
+    """AVGOUTPUT's WC, XC, XPC, YC, YPC, DPHIC: sums over INDX in order, divided by NGOOD (0 if
+    none). XC, YC, DPHIC are read by space charge (card 24's CHECKMESH), XC-DPHIC by card 96.
 
-    XC, YC, DPHIC are read only by space charge (card 24's CHECKMESH)."""
+    With PS (card 98) the loop first folds the phase of every alive particle into
+    [PHI0 - PI, PHI0 + PI] (in place, in CORD(5)) before it adds it to DPHIC:
+    CORD(5) > PHI0 + PI: I = NINT(CORD(5) / TWOPI), CORD(5) = CORD(5) - I * TWOPI;
+    CORD(5) < PHI0 - PI: I = NINT(ABS(CORD(5) / TWOPI)), CORD(5) = CORD(5) + I * TWOPI."""
 
     iscollective = True
     isthick = False
@@ -228,21 +237,45 @@ class AvgOutTrv:
         self.state = state
 
     def track(self, particles):
+        st = self.state
+        if st.ps:
+            _fold_phases(particles, st.phi0)
         p0 = _p0(particles)
         dp = _alive_sorted(particles, "delta")
         m = _alive_sorted(particles, "chi")
         if len(dp) == 0:
-            self.state.wc = self.state.xc = self.state.yc = self.state.dphic = 0.0
+            st.wc = st.xc = st.yc = st.dphic = st.xpc = st.ypc = 0.0
             return
         n = float(len(dp))
-        for attr, name in (("xc", "x"), ("yc", "y"), ("dphic", "zeta")):
+        for attr, name in (("xc", "x"), ("xpc", "px"), ("yc", "y"), ("ypc", "py"),
+                           ("dphic", "zeta")):
             v = _alive_sorted(particles, name)
-            setattr(self.state, attr, _div(float(np.add.accumulate(v)[-1]), n))
+            setattr(st, attr, _div(float(np.add.accumulate(v)[-1]), n))
         p1 = p0 * (1.0 + dp)
         with np.errstate(all="ignore"):
             energy = np.sqrt(m * m + p1 * p1) - m              # ENERGY(NR), element-wise
         total = float(np.add.accumulate(energy)[-1])           # sequential, like the DO loop
-        self.state.wc = _div(total, float(len(dp)))
+        st.wc = _div(total, float(len(dp)))
+
+
+def _nint_array(x):
+    """Fortran NINT (round half away from zero) to a default INTEGER, element-wise."""
+    return np.copysign(np.floor(np.abs(x) + 0.5), x)
+
+
+def _fold_phases(particles, phi0):
+    ctx = particles._context
+    state = np.asarray(ctx.nparray_from_context_array(particles.state))
+    zeta = np.asarray(ctx.nparray_from_context_array(particles.zeta)).copy()
+    alive = state > 0
+    z = zeta[alive]
+    with np.errstate(all="ignore"):
+        hi = z > (phi0 + PI)
+        lo = (~hi) & (z < (phi0 - PI))
+        z[hi] = z[hi] - _nint_array(z[hi] / TWOPI) * TWOPI
+        z[lo] = z[lo] + _nint_array(np.abs(z[lo] / TWOPI)) * TWOPI
+    zeta[alive] = z
+    particles.zeta[:] = ctx.nparray_to_context_array(zeta)
 
 
 class RFFrequencyTrv:

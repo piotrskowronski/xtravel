@@ -7,11 +7,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, FILTER, LINACFLAG, QUAD, RFFREQ, RFPHASE,
-                      ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SOLENOID, SPACECHARGE_DRIFT,
+from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, FILTER, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, RFFREQ, RFPHASE,
+                      ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SMALL, SOLENOID, SPACECHARGE_DRIFT,
                       SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
+from xtravel.lattice import execution_order
 from xtravel.fortran import travel_executable
 from xtravel.io import flag_dead, read_dat, write_dat
 from xtravel.lattice import elements_from_deck
@@ -60,9 +61,13 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
          + [("6a", k, v[1], b) for k, v in RFFREQ.items() for b in ("dtl", "handpicked")]
          + [(t, k, v[1], b) for t, group in (("6b", SCALE), ("6c", SLIT), ("6d", SELECT2D),
                                             ("6e", LINACFLAG), ("6f", FILTER), ("6g", SELECTND),
-                                            ("6h", SOLENOID))
+                                            ("6h", SOLENOID), ("6i", SMALL), ("6j", MATRIX),
+                                            ("6k", MULTIPOLE), ("6l", FRINGE))
             for k, v in group.items() for b in ("dtl", "handpicked", "boundary")
-            if not (uses_sc(v[1]) and b == "boundary")])  # NaN under SC crashes TRAVEL (Q16)
+            if not (uses_sc(v[1]) and b == "boundary")    # NaN under SC crashes TRAVEL (Q16)
+            # the sextupole kick does not converge in NS (Q37): with NS = 4 handpicked particles
+            # reach |x'| ~ 1e170 and TRAVEL's SC mesh crashes (SIGSEGV)
+            and not (k == "sext_sc" and b == "handpicked")])
 
 
 @needs_travel
@@ -77,7 +82,7 @@ def test_bit_identical(test, name, body, beam_name, beams, tmp_path):
                                    cmp.loss_sets_equal, cmp.dead_rows_identical,
                                    cmp.max_scalar_ulp)
     after_card = [s for s in cmp.steps if s.key[1] <= 1]
-    assert len(after_card) == len(read_deck(deck).cards) + 1
+    assert len(after_card) == len(execution_order(read_deck(deck).cards)) + 1
     if sc:                                     # SC snapshots: pre and post of every kick
         n_pre = sum(s.key[1] == 2 for s in cmp.steps)
         assert n_pre > 0 and n_pre == sum(s.key[1] == 3 for s in cmp.steps)
@@ -93,14 +98,26 @@ def test_flag_dead_rules():
 @needs_travel
 @pytest.mark.parametrize("body,match", [
     ('6 1 2 3 4 5 6 7 8 9 10 11 "slit";', "random addition"),
-    ('5 0.045 313.752 100 1 4 0 0 "quad with entry fringe";', "fringe"),
-    ('5 0.045 313.752 100 0 0 1 4 "quad with exit fringe";', "fringe"),
     ('15 0.25 0 0 0 0 0 1;', "from file"),
     ('24 -62.44 0.01;', "Coulomb"),
 ])
 def test_refused(body, match, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body)
     with pytest.raises(NotImplementedError, match=match):
+        elements_from_deck(read_deck(deck), read_dat(DTL_BEAM))
+
+
+@needs_travel
+@pytest.mark.parametrize("body,match", [
+    ('25 21 1 0;\n5 0.045 313.752 100 "quad";', "> 20"),
+    ('5 0.1 3 2 1 4 0 0 "fringed";\n3 0.01 "short";\n5 0.1 3 2 0 0 0 0 "plain";', "too short"),
+])
+def test_deck_errors(body, match, tmp_path):
+    """Card 25 NM > 20 (out of DB(1:20)); a drift shorter than the fringe correction (TRAVEL:
+    FATAL, EXIT): ENFRNG, left by the first quadrupole, shortens the drift before the second (Q39)."""
+    from xtravel.deck import DeckError
+    deck = write_deck(tmp_path / "deck.txt", body)
+    with pytest.raises(DeckError, match=match):
         elements_from_deck(read_deck(deck), read_dat(DTL_BEAM))
 
 

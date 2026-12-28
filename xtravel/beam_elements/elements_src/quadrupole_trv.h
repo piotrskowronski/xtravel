@@ -10,15 +10,48 @@
 // TRAVEL frame (D12): x, px = x', y, py = y', zeta = phase, delta = CORD(6),
 // charge_ratio = charge state CORD(8), chi = mass CORD(9), p0c = P0 [GeV/c], mass0 = MASS.
 //
-// Not here: MULTIABERRATIONS (a no-op unless card 25 sets DB; card 25 is not ported, X3),
-// the Colton model QUADC (dead code, Q3), fringe fields (X2), and SC / decay / RFPHASE
-// between the half sections (Quadrupole.f90:57-65).
+// MULTIABERRATIONS (QuadFringe.f90; acts once card 25 sets DB) before the first and after the
+// second QUADR of each section. Not here: the Colton model QUADC (dead code, Q3), the fringe
+// fields (QuadFringeTrv, quad_fringe_trv.h), SC / decay / RFPHASE between the half sections
+// (separate elements, Quadrupole.f90:57-65).
 
 #ifndef XTRAVEL_QUADRUPOLE_TRV_H
 #define XTRAVEL_QUADRUPOLE_TRV_H
 
 #include <math.h>
 #include "xtravel/headers/trv_common.h"
+
+// TRAVEL's MULTIABERRATIONS loop DO NM = 1, MMAX: COSM(NM) = COS(ANG(NM)), SINM(NM) = SIN(ANG(NM)) is
+// vectorised by gfortran -O3 into glibc libmvec calls, two lanes at a time (NM = 1-2, 3-4, ...),
+// and the odd last NM (or MMAX = 1) is scalar SINCOS (objdump of the reference build). The vector
+// cos/sin round differently from the scalar ones (Q40). libmvec is loaded RTLD_GLOBAL by
+// quadrupole_trv.py; without it (non-x86_64) scalar cos/sin are used (not bit-exact for MMAX >= 2).
+#if defined(__x86_64__) && defined(XO_CONTEXT_CPU) && !defined(XTRAVEL_NO_LIBMVEC)
+#include <emmintrin.h>
+__m128d _ZGVbN2v_cos(__m128d);
+__m128d _ZGVbN2v_sin(__m128d);
+#define XTRAVEL_HAVE_LIBMVEC 1
+#endif
+
+GPUFUN
+void QuadrupoleTrv_cos_sin(QuadrupoleTrvData el, int64_t const mmax, double* cosm, double* sinm){
+    int64_t nm = 0;
+#ifdef XTRAVEL_HAVE_LIBMVEC
+    if (mmax > 1){
+        for (; nm + 1 < mmax; nm += 2){
+            double a[2] = {QuadrupoleTrvData_get_ang(el, nm), QuadrupoleTrvData_get_ang(el, nm + 1)};
+            __m128d const va = _mm_loadu_pd(a);
+            _mm_storeu_pd(sinm + nm, _ZGVbN2v_sin(va));
+            _mm_storeu_pd(cosm + nm, _ZGVbN2v_cos(va));
+        }
+    }
+#endif
+    for (; nm < mmax; nm++){
+        double const a = QuadrupoleTrvData_get_ang(el, nm);
+        cosm[nm] = cos(a);
+        sinm[nm] = sin(a);
+    }
+}
 
 
 // SUBROUTINE FOCUS (K2, DLEN, K, KL, R) (Focus.f90): 2x2 matrix (r1 r2; r3 r4).
@@ -49,6 +82,33 @@ void QuadrupoleTrv_focus(double const k2, double const dlen, double* r1, double*
         *r2 = -(*r3 / k2);                      // R(2) = - R(3) / K2
     }
     *r4 = *r1;                                  // R(4) = R(1)
+}
+
+
+// SUBROUTINE MULTIABERRATIONS(DLEN, H1) for one particle; dlen is QUADRUPOLE's HALFDLEN.
+// mmax: the highest NM with DB(NM) /= 0 (0: RETURN).
+GPUFUN
+void QuadrupoleTrv_multiaberrations(QuadrupoleTrvData el, LocalParticle* part, int64_t const mmax,
+                                    double const* cosm, double const* sinm,
+                                    double const dlen, double const c1){
+    double const x = LocalParticle_get_x(part);
+    double const y = LocalParticle_get_y(part);
+    double dbx = 0.0, dby = 0.0, dbs = 1.0, dbt = 0.0, dbc = 0.0;
+    for (int64_t nm = 0; nm < mmax; nm++){
+        double const db = QuadrupoleTrvData_get_db(el, nm);
+        if (db != 0){
+            dbx = dbx + db * (dbc * cosm[nm] - dbs * sinm[nm]);
+            dby = dby + db * (dbc * sinm[nm] + dbs * cosm[nm]);
+        }
+        dbt = dbc * x + dbs * y;                 // DBT = DBC * CORD(1,NR) + DBS * CORD(3,NR)
+        dbs = dbs * x - dbc * y;                 // DBS = DBS * CORD(1,NR) - DBC * CORD(3,NR)
+        dbc = dbt;
+    }
+    double const p1 = LocalParticle_get_p0c(part) * (1.0 + LocalParticle_get_delta(part));
+    double const caysq = c1 * LocalParticle_get_charge_ratio(part) / p1;
+    // CORD(2,NR) = CORD(2,NR) - CAYSQ * DLEN * DBY;  CORD(4,NR) = CORD(4,NR) + CAYSQ * DLEN * DBX
+    LocalParticle_set_px(part, LocalParticle_get_px(part) - caysq * dlen * dby);
+    LocalParticle_set_py(part, LocalParticle_get_py(part) + caysq * dlen * dbx);
 }
 
 
@@ -102,6 +162,13 @@ void QuadrupoleTrv_track_local_particle(QuadrupoleTrvData el, LocalParticle* par
     int64_t const ns = QuadrupoleTrvData_get_ns(el);
     int64_t const n_half_steps = QuadrupoleTrvData_get_n_half_steps(el);
     double const twopifreq = QuadrupoleTrvData_get_twopifreq(el);
+    int64_t const half_offset = QuadrupoleTrvData_get_half_offset(el);
+    int64_t mmax = 0;                             // MMAX: last II with DB(II) /= 0
+    for (int64_t ii = 0; ii < 20; ii++){
+        if (QuadrupoleTrvData_get_db(el, ii) != 0) mmax = ii + 1;
+    }
+    double cosm[20], sinm[20];
+    QuadrupoleTrv_cos_sin(el, mmax, cosm, sinm);
 
     double const d2 = length / (double) ns;       // RayRun card 5: D2 = FLL / NS
     double const halfdlen = 0.5 * d2;             // QUADRUPOLE: HALFDLEN = 0.5D0 * DLEN
@@ -120,9 +187,13 @@ void QuadrupoleTrv_track_local_particle(QuadrupoleTrvData el, LocalParticle* par
             double const p1 = p0 * (1.0 + LocalParticle_get_delta(part));
             double const massp = LocalParticle_get_chi(part);
             double const betap = p1 / sqrt(p1 * p1 + massp * massp);
-            // Each section: QUADR(HALFDLEN) twice (MULTIABERRATIONS no-op, no SC/decay/RFPHASE)
+            // Each section: MULTIABERRATIONS, QUADR(HALFDLEN) | QUADR(HALFDLEN), MULTIABERRATIONS
+            // (no SC/decay/RFPHASE here); half_offset = 1: this element starts at a second half
             for (int64_t i = 0; i < n_half_steps; i++){
+                int64_t const first = ((i + half_offset) % 2) == 0;
+                if (first && mmax > 0) QuadrupoleTrv_multiaberrations(el, part, mmax, cosm, sinm, halfdlen, c1);
                 QuadrupoleTrv_quadr(part, halfdlen, c1, dt0, twopifreq, betap);
+                if (!first && mmax > 0) QuadrupoleTrv_multiaberrations(el, part, mmax, cosm, sinm, halfdlen, c1);
             }
         }
     END_PER_PARTICLE_BLOCK;

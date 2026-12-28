@@ -80,12 +80,16 @@ and would change the MEBT results at the 0.1 % level.
 ## Card 5: quadrupole
 
 ### TRAVEL
-`QUADRUPOLE` / `QUADR` (`Quadrupole.f90`): hard edge, no fringes (X2); per half section the thick
-linear matrix in (x, x') with the particle's own K^2 = G c q / P (gradient G = BSTRENGTH / PAPER);
-time of flight from the mean of the longitudinal speeds at the two ends of the half section.
+`QUADRUPOLE` / `QUADR` (`Quadrupole.f90`): per half section the thick linear matrix in (x, x')
+with the particle's own K^2 = G c q / P (gradient G = BSTRENGTH / PAPER); time of flight from the
+mean of the longitudinal speeds at the two ends of the half section; MULTIABERRATIONS (card 25)
+before the first and after the second half. Optional fringe fields (words 5-8): QUADFRINGE over
+2 PAPER at each flagged end, linear ramp in 2 N2 steps, body shortened to FLL - 2 or 4 PAPER, the
+neighbouring drifts by PAPER. The fringe map is wrong by a factor AP = K / (2 PAPER) (Q39).
 
 ### xtravel
-`QuadrupoleTrv`, 0 ULP (M1 1b).
+`QuadrupoleTrv` (aberrations: libmvec cos/sin as TRAVEL's build, Q40), `QuadFringeTrv`; 0 ULP (M1
+1b, 6l; ALLCARDS).
 
 ### xsuite counterpart
 `xt.Quadrupole` with model `mat-kick-mat` (what `adaptive` selects for a pure quadrupole) or
@@ -98,7 +102,10 @@ single MEBT quadrupole); the path length is integrated along the trajectory, whe
 trapezoid (speeds averaged at the ends): the phases differ at second order in the angles times
 (K h)^2, verified against the analytic difference to 3e-15 rad. `mat-kick-mat-exact`: exact
 kinematics, 3rd order in the angles (4.6e-3 of the rms in y after one 5.6 cm MEBT quadrupole at
-3 MeV, 5e-7 at 160 MeV). Neither has TRAVEL's Colton aberrations (dead code, X3).
+3 MeV, 5e-7 at 160 MeV). Neither has TRAVEL's Colton aberrations (dead code, X3). Fringes: xsuite's
+`edge_entry_active` / `edge_exit_active` (hard-edge fringe integrals) are a different model; a TRAVEL
+deck with fringe flags gives unphysical results (Q39) and should be compared with xsuite fringes only
+after a TRAVEL fix. Card 25 errors: `knl` / `ksl` of the quadrupole (order NM - 1, rotated by ANG).
 
 ### LINAC4 effect
 **Measured (M4.3).** `mat-kick-mat`: moments <= 7e-6, mean energy <= 4e-3 keV, centroid phase
@@ -584,13 +591,28 @@ Python (or `xt.FirstOrderTaylorMap` with a diagonal matrix).
 ## Card 9: repeat
 
 ### Used in
-No deck.
+No repository deck; ALLCARDS (nested, in the MEBT and the chicane).
+
+### TRAVEL
+`9 N` opens a block (at most 4 nested), `9 0` closes it; RayRun jumps back to the card after the
+opening one N - 1 times. Card 9 is ISPHYSICAL: the OPTIONS block (filter, ADJOURNINDX, AVGOUTPUT,
+RMSOUTPUT, aperture reset) follows every pass of both cards; a jump-back pass is numbered as the
+opening card (Q35).
+
+### xtravel
+`lattice.execution_order` unrolls the blocks (TRAVEL's numbering included); the cards are then built
+once per pass. The comparison pairs repeated snapshot keys by occurrence. M1 group 6i (`repeat`,
+`repeat_nested`, `repeat_sc`, `repeat_filter`), 0 ULP; ALLCARDS 0 ULP (M6, 2026-12-28).
 
 ### xsuite counterpart
 Line construction in Python (repeat a list of elements).
 
+### Model differences
+None (bookkeeping), except the OPTIONS block of every card 9 pass: an AVGOUTPUT (WC for card 21, the
+phase folding of card 98) and the continuous filter of card 82.
+
 ### Native xsuite equivalent
-Python.
+Python: repeat the element list when building the line.
 
 ## Card 10: absorber
 
@@ -617,35 +639,80 @@ N8 for electric and RF fields.
 ## Card 12: reference particle definition
 
 ### Used in
-No deck.
+No repository deck; ALLCARDS (end: re-reference to the mean energy, phase 10 deg).
+
+### TRAVEL
+Sets a new reference: DPHI = PHI0 - NEWPHI0 is added to every phase, dp is recomputed against the
+new P0 (given, or from the kinetic energy word), and the global CHARGE and MASS are replaced (0 if the
+card is short, Q33). Not ISPHYSICAL, but it calls AVGOUTPUT and RMSOUTPUT itself (no ADJOURNINDX).
+
+### xtravel
+`RefParticleTrv` (`beam_elements/reference_trv.py`, C kernel `ref_particle_trv.h` for the particle
+loop) + `AvgOutTrv`; it also sets the particles' `mass0`, `q0` (TRAVEL's MASS, CHARGE in the TRAVEL
+frame, read by the drift, quadrupole, bend and solenoid kernels) and `TrvState` mass, charge, phi0.
+M1 group 6i (`ref_p0`, `ref_energy`, `ref_charge`, `ref_short`), 0 ULP; ALLCARDS 0 ULP.
 
 ### xsuite counterpart
-`line.particle_ref`.
+`line.particle_ref`; changing the reference momentum of a beam: `Particles.update_p0c_and_energy_deviations`.
+
+### Model differences
+None in physics: the particles' momenta do not change, only the reference.
 
 ### Native xsuite equivalent
-`particle_ref`.
+`particles.update_p0c_and_energy_deviations(p0c=...)` between line segments (a reference phase shift is a
+`zeta` shift). Not an element.
 
 ## Card 14: arbitrary R matrix
 
 ### Used in
-No deck.
+No repository deck; ALLCARDS (end: two isolated first-order rows and one 30-word row with
+second-order terms under card 17).
+
+### TRAVEL
+One row per card: CORD(NROW) = sum R(NROW, i) CORD(i) [+ sum_{i <= j} T(NROW, i, j) CORD(i) CORD(j)
+with card 17 and the 30-word form], deck units cm, mrad, cm, mrad, % (phase, sic), %. Consecutive
+rows are meant to build a full matrix through RAY2, which is shared by all particles (Q36): only an
+isolated row is right. ISPHYSICAL, no ADDPHYSICAL, no aperture.
+
+### xtravel
+`MatrixRowTrv` (`beam_elements/matrix_trv.py`, NumPy in Fortran order; PRETYPE / NEXTYPE from the
+builder, RAY2 in `TrvState.ray2`); M1 group 6j, 8 cases x 3 beams, 0 ULP (the Q36 chain included);
+ALLCARDS 0 ULP (M6, 2026-12-28).
 
 ### xsuite counterpart
 `xt.FirstOrderTaylorMap`, `xt.SecondOrderTaylorMap`.
 
+### Model differences
+TRAVEL's row is in (x, x', y, y', phase, dp) and applies per row; a full matrix in TRAVEL does not
+work (Q36). The xsuite maps are full 6D maps in canonical variables.
+
 ### Native xsuite equivalent
-Taylor map, with TRAVEL's (x, x', y, y', phase, dp) matrix converted to xsuite's canonical variables.
+A Taylor map with the (single) row converted to xsuite's canonical variables (x' = px / (1 + delta),
+phase = -zeta 2 pi f / (beta0 c)); for a full matrix, what the user meant, not what TRAVEL does.
 
 ## Card 18: sextupole
 
 ### Used in
-No deck.
+No repository deck; ALLCARDS (chicane centre, 0.005 kG, card 17 on).
+
+### TRAVEL
+SEXTUPOLE: NS sections of two half steps of SEXT with SC, decay and RFPHASE between them, aperture
+before and after. SEXT is a drift unless card 17 is on, and its kick lacks the step length (Q37).
+
+### xtravel
+`SextupoleTrv` (C kernel `sextupole_trv.h`); M1 group 6k, 7 cases x 3 beams (one excluded: TRAVEL
+crashes), 0 ULP; ALLCARDS 0 ULP (M6, 2026-12-28).
 
 ### xsuite counterpart
-`xt.Sextupole`.
+`xt.Sextupole` (k2 = B'' / B rho with B'' = 2 B_tip / a^2).
+
+### Model differences
+Q37: TRAVEL's kick is 25x the physical one at NS = 1 and grows with NS; first order (no card 17):
+none at all in TRAVEL.
 
 ### Native xsuite equivalent
-`xt.Sextupole` with k2 from the field and the local P0 (N2).
+`xt.Sextupole` with k2 from the field and the local P0 (N2). It will not reproduce TRAVEL (Q37):
+the swap is a physics correction, to be shown as such.
 
 ## Card 19: solenoid
 
@@ -675,27 +742,56 @@ native solenoid does not have. Swap not measured yet (no repository deck uses ca
 ### Physics file
 `physics/card19_solenoid.md`
 
-## Card 25: quadrupole options (Colton aberrations, fringes)
+## Card 25: quadrupole options (aberrations, third-order fringes, Colton)
 
 ### Used in
-No deck; the Colton model is dead code in TRAVEL (Q3, X3).
+No repository deck; ALLCARDS (skew-quadrupole and octupole errors on one cavity quadrupole; THIRD on
+for the fringed quadrupole).
+
+### TRAVEL
+Not ISPHYSICAL. NM > 0: DB(NM) = word 3, ANG(NM) = word 4 [rad], kept until changed; every later
+quadrupole gets kicks x' -= K dl DBY, y' += K dl DBX with DBX + i DBY = sum DB(NM) e^(i ANG) (x + i y)^(NM-1)
+before and after each section. NM = 0: COLTON (reset by every QUADRUPOLE call: dead, Q3) and THIRD
+(third-order terms in QUADFRINGE). NM > 20 writes out of bounds (refused).
+
+### xtravel
+Builder state (`lattice.py`), passed to `QuadrupoleTrv` (db, ang) and `QuadFringeTrv` (third); M1
+6l, 0 ULP; ALLCARDS 0 ULP (M6, 2026-12-28).
 
 ### xsuite counterpart
-None for Colton; quadrupole fringes: `edge_entry_qint1/2`.
+`knl` / `ksl` on `xt.Quadrupole` (or a thin `xt.Multipole` at both ends of each slice).
+
+### Model differences
+TRAVEL's kicks scale with the particle's K (chromatic, charge state); xsuite's knl with delta as well.
+Same expansion order.
 
 ### Native xsuite equivalent
-Not needed.
+knl[NM-1] + i ksl[NM-1] = K L DB(NM) e^(i ANG(NM)) (NM-1)! with TRAVEL's sign convention (to be
+checked when M4 swaps a card-25 deck).
 
 ## Card 26: octupole impulse
 
 ### Used in
-No deck.
+No repository deck; ALLCARDS (after cavity 7, 0.5 kG at 2 cm).
+
+### TRAVEL
+OCTUPOLE: NS sections of two half steps of OCTUP (thick-lens expansion to DLEN^5, with SC, decay
+and RFPHASE between the halves), aperture before and after; works without card 17. The chromatic
+term of the strength is dimensionally wrong (Q38).
+
+### xtravel
+`OctupoleTrv` (C kernel `octupole_trv.h`, gfortran's expansion of DLEN**n); M1 group 6k, 5 cases x
+3 beams, 0 ULP; ALLCARDS 0 ULP (M6, 2026-12-28).
 
 ### xsuite counterpart
 `xt.Octupole`, thin `xt.Multipole`.
 
+### Model differences
+On momentum: the thick-lens kick agrees with the thin lens to 0.1 % in the Q37 example. Off
+momentum: Q38.
+
 ### Native xsuite equivalent
-`xt.Multipole` (N2 for the strength).
+`xt.Octupole` (k3 = 6 B_tip / (a^3 B rho)) with the local P0 (N2).
 
 ## Card 27: accelerator column (electrostatic)
 
@@ -890,19 +986,34 @@ Out of scope (X5): start from the RFQ output beam.
 *Found 2026-12-22 (M6); not in the earlier inventory.*
 
 ### Used in
-No deck found.
+No repository deck; ALLCARDS uses 96 (after the misaligned quadrupole), 98 (cavity section), 99 (the
+last cavity at half voltage x 2).
 
-### What they do
-96 subtracts the centroids (chosen coordinates) from every particle; 97 simulates a SEM-grid
-measurement (output file); 98 folds the phase only in the averages output (`AvgOut.f90`); 99
-multiplies the voltage of the following card 22 gaps by a factor (`RayRun.f90:1649`).
+### TRAVEL
+96 subtracts the means of the last AVGOUTPUT (XC, XPC, YC, YPC, DPHIC; the words choose which) from
+every alive particle; ADDPHYSICAL, ISPHYSICAL. 97 simulates a SEM-grid measurement (output file).
+98 sets PS: from then on AVGOUTPUT folds the phase of every alive particle into
+[PHI0 - PI, PHI0 + PI] *in place* (Q34): a beam change, not only an output option. 99 sets MULTVOLT
+and PROD: every following card 22 uses VOLT * PROD (`RayRun.f90:1649`) until `99 0`.
+
+### xtravel
+96: `CentreTrv` (C kernel `centre_trv.h`) + `AvgOutTrv` keeping XPC, YPC. 98: a switch element and
+the folding in `AvgOutTrv` (`_fold_phases`, NINT as gfortran). 99: the builder multiplies the
+voltage. M1 group 6i (`centre_all`, `centre_xy`, `fold`, `fold_rf`, `multvolt`), 0 ULP; ALLCARDS
+0 ULP (M6, 2026-12-28). 97: not ported (reporting).
 
 ### xsuite counterpart
-96: none (Python on particles); 97, 98: Python; 99: the voltage of each cavity.
+96: none (Python on particles); 98: none (the RF elements are periodic in phase; space charge is
+not); 99: the voltage of each cavity; 97: Python.
+
+### Model differences
+96 and 99: none. 98: the folding matters only where the phase enters non-periodically (space-charge
+binning, drifts of a debunched beam).
 
 ### Native xsuite equivalent
 96: a small shift element reading the centroids (collective), or Python between line segments;
-99: scale the gap voltages when building the line; 97, 98: Python (reporting).
+98: Python between segments (`zeta` folding); 99: scale the gap voltages when building the line;
+97: Python (reporting).
 
 ## Card 24 with a negative current: Coulomb-law space charge
 

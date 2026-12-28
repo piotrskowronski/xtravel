@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -246,6 +246,47 @@ def card_data(card: Card) -> np.ndarray:
         for k in range(7):
             if nw >= 6 + k:
                 d[5 + k] = w(6 + k) * conv[k]
+    elif t == 9:                                  # repeat: NINT(WORK(2)) (0 ends the block)
+        d[1] = nint(w(2))
+    elif t == 14:                                 # one row of an arbitrary matrix
+        nrow = nint(w(8))
+        if not 1 <= nrow <= 6:
+            raise DeckError(f"card {card.index}: matrix row {nrow} outside 1-6: TRAVEL reads "
+                            "CONV(NROW) out of bounds")
+        conv = (0.01, 0.001, 0.01, 0.001, 0.01, 0.01)   # cm, mrad, cm, mrad, % (sic, Q36), %
+        d[7] = nrow
+        for ib in range(1, 7):
+            d[ib] = w(ib + 1) * conv[nrow - 1] / conv[ib - 1]
+        if nw > 8:                                # second-order terms T(NROW, IB, IB2), IB2 >= IB
+            d[8] = 0.0
+            ipl = 9
+            for ib in range(1, 7):
+                for ib2 in range(ib, 7):
+                    ipl += 1
+                    d[ipl - 1] = w(ipl) * conv[nrow - 1] / (conv[ib - 1] * conv[ib2 - 1])
+        else:
+            d[8] = 1.0                            # no second-order matrix
+    elif t in (18, 26):                           # sextupole, octupole: L [m], tip kG, a cm
+        d[1] = w(2)
+        d[2] = w(3) * 0.1
+        d[3] = w(4) * 0.01
+    elif t == 12:                                 # reference particle
+        d[1] = w(2) * 0.01                        # X [m]
+        d[2] = w(3) * 0.001                       # X' [rad]
+        d[3] = w(4) * 0.01                        # Y [m]
+        d[4] = w(5) * 0.001                       # Y' [rad]
+        d[5] = w(6) * DEGREE                      # phase [rad]
+        d[6] = w(7)                               # momentum [GeV/c]
+        d[7] = w(8) if (nw >= 8 and w(8) > 0) else 0.0   # kinetic energy [GeV] (overrides)
+        if nw >= 9:
+            d[8] = w(9)                           # charge state (0 if not given, Q33)
+        d[9] = w(10) if (nw == 10 and w(10) > 0) else 0.0   # rest mass [GeV] (0 if not given, Q33)
+    elif t == 96:                                 # centre the beam: flags x, x', y, y', phase
+        d[1:6] = [w(k) for k in range(2, 7)]
+    elif t == 98:                                 # longitudinal folding flag
+        d[1] = w(2)
+    elif t == 99:                                 # card 22 voltage multiplier: flag, factor
+        d[1], d[2] = w(2), w(3)
     elif t == 30:                                 # select 2D: plane, alpha, beta, epsilon
         d[1], d[2], d[3], d[4] = nint(w(2)), w(3), w(4), w(5)
     elif t == 8:                                  # scale factors x, x', y, y', phase, dp
@@ -278,6 +319,8 @@ def card_data(card: Card) -> np.ndarray:
         d[3] = w(4) * 0.01                        # aperture cm -> m
         if nw >= 5:
             d[4:8] = [w(5), w(6), w(7), w(8)]     # fringe flags and steps
+    elif t == 25:                                 # quadrupole options: NM, DB or COLTON, ANG or THIRD
+        d[1:4] = [w(2), w(3), w(4)]
     elif t == 7:                                  # shift
         d[1:7] = [w(2) * 0.01, w(3) * 0.001, w(4) * 0.01, w(5) * 0.001,
                   w(6) * DEGREE, w(7) * 0.01]
