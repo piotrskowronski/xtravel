@@ -61,7 +61,7 @@ def check_length(card) -> None:
 
 
 # card types whose ESETUP conversion card_data() implements
-SUPPORTED = {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
+SUPPORTED = set(range(40, 50)) | {80} | {2, 3, 4, 5, 6, 7, 8, 9, 12, 14, 18, 25, 26, 35, 72, 81, 83, 84, 85, 86, 90, 91, 95, 97, 96, 98, 99, 13, 19, 28, 29, 30, 82, 88, 15, 16, 17, 20, 21, 22, 23, 24, 32, 33, 34, 36, 37, 38, 39, 70}
 
 
 class DeckError(ValueError):
@@ -100,9 +100,26 @@ class Card:
 class Deck:
     cards: list[Card]
     files: list[str] = field(default_factory=list)   # LIST(1:NBFILE)%NAME
+    directory: Path | None = None                     # the deck's folder (TRAVEL's working dir)
 
     def file(self, number: float) -> str:
         return self.files[int(number) - 1]
+
+    def path(self, number: float) -> Path:
+        """An input file of the deck (file names are relative to TRAVEL's working directory,
+        where xtravel.fortran.run_travel puts the deck)."""
+        name = Path(self.file(number).replace("\\", "/"))
+        return name if name.is_absolute() or self.directory is None else self.directory / name
+
+    def input_files(self) -> list[Path]:
+        """The field-map files the deck reads (cards 40-49), to copy next to the deck."""
+        out = []
+        for c in self.cards:
+            if 40 <= c.ntype <= 49 and c.nword >= 3:
+                p = self.path(c.w(3))
+                if p not in out:
+                    out.append(p)
+        return out
 
 
 def nint(x: float) -> int:
@@ -144,7 +161,7 @@ def read_deck(path: str | Path) -> Deck:
         chr_ = "#"
         while chr_ != ";":    # READCARD: raw lines (not upper-cased), until ';'
             if k >= len(lines):
-                return Deck(cards, files)          # EOF inside a card: card dropped
+                return Deck(cards, files, Path(path).parent)   # EOF inside a card: card dropped
             text = lines[k].rstrip(" ")
             k += 1
             if text[:1] == "C" or text[:3] == "REM":
@@ -211,7 +228,7 @@ def read_deck(path: str | Path) -> Deck:
     datum_len = max((c.nword for c in cards), default=0)   # DATUM => ALLOCDBL(MAXVAL(TOTARG))
     for c in cards:
         c.datum_len = datum_len
-    return Deck(cards, files)
+    return Deck(cards, files, Path(path).parent)
 
 
 def _sep(buf: str, cline: str) -> str:
@@ -406,6 +423,31 @@ def card_data(card: Card) -> np.ndarray:
         d[1] = int(w(2))
         if nw >= 2:
             d[2] = w(3)
+    elif 40 <= t <= 49:                           # (r, z) field map (RdDeck CASE (40:59))
+        d[1] = w(2)                               # effective length [m]
+        d[2] = w(3)                               # file index
+        d[3] = w(4) * DEGREE if nw >= 4 else 0.0  # RF phase [rad]
+        typ = t % 10
+        d[4:6] = 1.0                              # E, B scales
+        if typ <= 3:
+            if nw >= 5:
+                d[4] = w(5)
+            if nw >= 6:
+                d[5] = w(6)
+        elif typ <= 5:
+            if nw >= 5:
+                d[4] = w(5)
+            if nw >= 6:
+                raise DeckError(f"card {card.index}: too many parameters for type {t}")
+            d[5] = 0.0
+        elif typ <= 7:
+            if nw >= 5:
+                d[5] = w(5)
+            if nw >= 6:
+                raise DeckError(f"card {card.index}: too many parameters for type {t}")
+            d[4] = 0.0
+    elif t == 80:                                 # RF phase synchronisation of field maps
+        d[1] = nint(w(2))
     elif t in (35, 72, 81, 83, 90, 91, 95, 97):  # output only, or no parameter used
         pass
     else:

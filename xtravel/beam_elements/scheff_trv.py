@@ -24,6 +24,7 @@ import xtrack as xt
 
 from ..constants import CLIGHT, Q0, TWOPI
 from .cavity_trv import TrvState, _div, _sqrt, fortran_int
+from .drift_trv import twopifreq_from_freq
 from ._sources import trv_sources
 
 _KERNELS = {
@@ -53,6 +54,17 @@ _KERNELS = {
         xo.Arg(xo.Int64, name="nbunches"), xo.Arg(xo.Float64, name="distadjbeam"),
         xo.Arg(xo.Int64, name="dcbeam"), xo.Arg(xo.Int64, name="nelm"),
         xo.Arg(xo.Int64, pointer=True, name="nkilled")]),
+    "trv_clasch": xo.Kernel(c_name="trv_clasch", ret=xo.Arg(xo.Int64), args=[
+        xo.Arg(xt.Particles._XoStruct, name="part"),
+        xo.Arg(xo.Int64, pointer=True, const=True, name="rows"), xo.Arg(xo.Int64, name="norays"),
+        xo.Arg(xo.Float64, name="dlen"), xo.Arg(xo.Float64, name="p0"),
+        xo.Arg(xo.Float64, name="mass"), xo.Arg(xo.Float64, name="twopifreq"),
+        xo.Arg(xo.Float64, name="freq"), xo.Arg(xo.Float64, name="xc"),
+        xo.Arg(xo.Float64, name="yc"), xo.Arg(xo.Float64, name="dphic"),
+        xo.Arg(xo.Int64, name="ngood"), xo.Arg(xo.Float64, name="dschmin"),
+        xo.Arg(xo.Float64, name="ibeam"), xo.Arg(xo.Int64, name="nelm"),
+        xo.Arg(xo.Float64, pointer=True, name="fx"), xo.Arg(xo.Float64, pointer=True, name="fy"),
+        xo.Arg(xo.Float64, pointer=True, name="fz"), xo.Arg(xo.Float64, pointer=True, name="z")]),
 }
 
 
@@ -81,6 +93,8 @@ def _kernels(context):
 class ScState:
     """SPACECHARGES_MOD (rings of charge) and BEAM_MOD's IBEAM."""
     scheffcalc: bool = False
+    coulomblaw: bool = False     # card 24 with a negative current: CLASCH
+    dschmin: float = 0.0         # Coulomb's-law interaction threshold [m] (0: from the beam)
     ibeam: float = 0.0
     rq: float = 0.0
     nmaxr: int = 0
@@ -180,7 +194,8 @@ def scheffinit(context, st: TrvState, p0):
 
 
 class SpaceChargeSetupTrv:
-    """Card 24 with a positive current (rings of charge). ``data`` as RdDeck stores it."""
+    """Card 24: rings of charge (positive current) or Coulomb's law (negative current, D36).
+    ``data`` as RdDeck stores it."""
 
     iscollective = True
     isthick = False
@@ -200,12 +215,17 @@ class SpaceChargeSetupTrv:
             sc.scheffcalc = False
             return
         sc.scheffcalc = True
+        sc.coulomblaw = d[1] < 0
+        if sc.coulomblaw:
+            sc.dschmin = d[2]                                 # DSCHMIN = DATA(I+2)
         ibeam = abs(d[1])
         if totq < 0:
             ibeam = -ibeam
         sc.ibeam = ibeam
         beamq = _div(ibeam, st.freq)                          # BEAMQ = IBEAM / FREQ
         sc.rq = _div(beamq, Q0 * totq)                        # RQ = BEAMQ / (Q0 * TOTQ)
+        if sc.coulomblaw:
+            return                                            # (no mesh: NMAXR... not read)
         sc.nmaxr, sc.nmaxz = int(d[4]), int(d[5])
         sc.nbunches = int(d[6])
         sc.box = d[7] != 0
@@ -238,6 +258,11 @@ class SpaceChargeTrv:
         avg_rms(particles, st, rows)                          # AVGOUTPUT, RMSOUTPUT
         if st.recorder is not None:
             st.recorder(2)
+        if sc.coulomblaw:
+            self._clasch(particles, st, sc, rows)
+            if st.recorder is not None:
+                st.recorder(3)
+            return
         checkmesh(particles, st, rows)
         if sc.table_nmax != (sc.nmaxr, sc.nmaxz):
             # a later card 24 changed NMAXR/NMAXZ and CHECKMESH kept the old tables: TRAVEL
@@ -257,3 +282,15 @@ class SpaceChargeTrv:
                                "outside its arrays here")
         if st.recorder is not None:
             st.recorder(3)
+
+    def _clasch(self, particles, st, sc, rows):
+        """CLASCH(DLEN): O(N^2) over all NORAYS rows in TRAVEL's order."""
+        order = np.argsort(_get(particles, "particle_id"), kind="stable").astype(np.int64)
+        n = len(order)
+        p0 = float(_get(particles, "p0c")[0])
+        scratch = [np.zeros(n) for _ in range(4)]
+        _kernels(particles._context).trv_clasch(
+            part=particles, rows=order, norays=n, dlen=self.dlen, p0=p0, mass=st.mass,
+            twopifreq=twopifreq_from_freq(st.freq), freq=st.freq, xc=st.xc, yc=st.yc,
+            dphic=st.dphic, ngood=len(rows), dschmin=sc.dschmin, ibeam=sc.ibeam,
+            nelm=self.nelm, fx=scratch[0], fy=scratch[1], fz=scratch[2], z=scratch[3])

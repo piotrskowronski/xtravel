@@ -20,8 +20,16 @@ Done (home machine):
 * Cards 85 (Twiss rematch), 90/91/95 (R-matrix probes; 90 switches SC off), 84 (its AVGOUTPUT),
   output-only 35, 72, 81, 83, 86, 97 (D35) - group 6m (11 cases). Card 90's AvgOut row is printed
   mid-card (validate: recorder kind 5); 84 and 90 print no RMSOut row.
-* B2-B5: those cards added to ALLCARDS: 49 card types, 0 ULP every card, 1522/1529 output rows,
-  one xt.Line (84 left out: it crashes TRAVEL, Q43).
+* Coulomb's-law space charge (card 24, I < 0; X1): `trv_clasch` C kernel, M1 6n (D36).
+* (r, z) field maps (cards 40-49) and card 80: map reader as EBINIT2D, `trv_ebmap2d` C kernel
+  (reference, then particles; DRKNYS), M1 6o (23 cases, synthetic maps, all ten types, losses),
+  0 ULP (D37). Quirks Q44-Q47: the reference reads z and r as Ex, Ey; types 8, 9 switch on no field;
+  the reference field at the last mesh line depends on the beam's last particle; the particle phase
+  uses L / V0 against the reference's L / VAV (an on-reference particle slips 0.02-0.08 deg per gap).
+* ALLCARDS B7: + Coulomb SC and three maps (45; 80 1, 41, 41, 80 0): 52 card types, 0 ULP,
+  1530/1537 rows; full suite 568 passed before the map port, M1 6o + deck tests 97 passed after.
+* B2-B6: those cards added to ALLCARDS: 49 card types and Coulomb SC, 0 ULP every card,
+  1527/1534 output rows, one xt.Line (84 left out: it crashes TRAVEL, Q43).
 * TRAVEL quirks Q33 (short card 12 zeroes MASS, CHARGE), Q34 (card 98 changes the beam), Q35
   (repeat numbering), Q36 (card-14 rows mix particles), Q37 (sextupole kick lacks the step length,
   divergent in NS), Q38 (octupole chromatic term), Q39 (quadrupole fringe map wrong by a factor
@@ -33,7 +41,7 @@ Done (home machine):
 State: committed. Full test suite before cards 14/18/26: 434 passed, 3 skipped; after: see below.
 
 Next: decisions needed on 27 (broken in TRAVEL, Q41) and 87 (the beam can change size mid-deck);
-then Coulomb SC (24, I < 0), field maps (40-59, 80, 11, 71); the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
+then 3D field maps (50-59), the LINAC4 LEBT deck with its real solenoid maps (card 46), 11, 71; the RNG cards (1, 10, 31, 60-69) need the deterministic-generator decision.
 
 ## 2026-12-27 - M4.4 combined swap and N3; Linac2 and LINAC3 IH bit-exact; ALLCARDS stage A
 

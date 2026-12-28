@@ -106,6 +106,22 @@ CLIGHT2 in SCHEFF (up to 30 720 ULP). Found during the port: RFPHASE applied onc
 instead of after each section's SC kick leaves every particle at 0 ULP but RFPHI wrong at the SC
 snapshots; only the scalar check caught it.
 
+## CLASCH (C, `trv_clasch`): card 24 with a negative current (D36)
+
+```
+BETA = P0/SQRT(P0^2+MASS^2); GAMMA2 = 1/(1-BETA^2); VZ = BETA c; DT = DLEN/VZ; DZDPHI = -VZ/TWOPIFREQ
+Z(II) = CORD(5,II) DZDPHI for every row; ZC = DPHIC DZDPHI
+DMIN = DSCHMIN, or 2 min(max|x-XC|, max|y-YC|, max|Z-ZC|) / NGOOD**0.3333333 (alive rows)
+II < IJ, both alive: D = r_IJ - r_II (z from Z); DIST = max(|D|, DMIN) (DIST2 not clamped)
+   F = 1 / (DIST DIST2 (1 - BETA^2 (1 - (DZ/DIST)^2))^(3/2));  F(IJ) += F D;  F(II) -= F D
+Q = IBEAM / (FREQ NORAYS); XQL = Q c^2 1e-7 / GAMMA2; XQT = XQL / GAMMA2; DTBYP0 = DT/P0 c 1e-9/Q0
+alive: x' += MR DTBYP0 XQT Q0 CORD(8) FX; y' likewise; dp += DTBYP0 XQL Q0 CORD(8) FZ (no MR);
+       dp <= -1: KILLPARTICLE
+```
+
+Validation: M1 6n (5 cases; the DTL beam for one of them: 4e9 pairs per kick), 0 ULP, the kill
+path included (10 kA on the handpicked beam); ALLCARDS 0 ULP.
+
 ## Native xsuite equivalent
 
 *Summary and status of all elements: `../element_map.md`.*

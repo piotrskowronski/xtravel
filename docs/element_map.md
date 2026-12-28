@@ -878,12 +878,29 @@ Monitor.
 ### Used in
 LINAC4 LEBT (46), LINAC4 chopper on (50, 54); LINAC3 ITL (46).
 
+### TRAVEL
+RayRun: EBINIT2D (map read once per file; FLL cut to the map length; ZSTART centred; TSTART =
+-(PHI0 + DPHI) / (2 pi f), or the previous map's TEND with card 80), NS2 sections (fewer than NS if
+the half step would be shorter than the mesh step) of EBMAP2D(LL), SPACECHARGES(D2), RFPHASE(D2),
+EBMAP2D(LL), the aperture before every section and after the last; TEND = 0 unless the next physical
+card is a map of the same type. EBMAP2D: the reference first (one Runge-Kutta-Nystroem step in t per
+mesh interval, the field of the interval taken as the mean of its two z lines, new P0), then every
+particle (field linearly interpolated in r, the same z mean; E cos(wt), B sin(wt) for RF types);
+particles outside the mesh, stopped (vz <= 0) or at v >= c are lost. Quirks Q44-Q47.
+
+### xtravel
+2D maps (cards 40-49) and card 80: `xtravel.fieldmap.read_map2d` (EBINIT2D's reader, list-directed
+records, both orders), `FieldMapInitTrv`, `FieldMap2DTrv` (C kernel `trv_ebmap2d`), `FieldMapEndTrv`,
+`RFAdjustTrv` (D37). M1 6o: 23 cases on synthetic maps (all ten types, card 80, SC, RFPHASE,
+aperture, losses), 0 ULP; ALLCARDS 0 ULP. 3D maps (50-59) not ported yet.
+
 ### xsuite counterpart
 Static magnetic maps: `xt.BorisSpatialIntegrator`, `xt.SplineBoris`; RF and electric maps: none.
 
 ### Native xsuite equivalent
 N8: field-map integration with electric and RF fields in xtrack. Deferred (X4): the largest missing
-piece for LEBT and chopper studies.
+piece for LEBT and chopper studies. Differences to expect against xtravel: TRAVEL's piecewise-constant
+field per mesh interval (no z interpolation) and Q44-Q47.
 
 ## Cards 60-69 and 71: absorber with mapped field
 
@@ -911,6 +928,10 @@ Python.
 
 ### Used in
 With cards 40-59 only.
+
+### xtravel
+Card 80: `RFAdjustTrv` (sets RFADJUST, read by the next EBINIT2D), M1 6o 0 ULP. Card 81: output only
+(FLDOUT file), no beam effect.
 
 ### xsuite counterpart
 None.
@@ -1034,10 +1055,21 @@ binning, drifts of a debunched beam).
 ## Card 24 with a negative current: Coulomb-law space charge
 
 ### Used in
-No deck.
+No repository deck; ALLCARDS (a 10 cm drift at the end, 2 mA, M6 2026-12-28).
+
+### TRAVEL
+CLASCH: all-pairs relativistic Coulomb field in the lab frame (1/(r^3 (1 - beta^2 sin^2 psi)^(3/2))),
+distance clamped below DMIN (word 3, or 2 min(max |x - xc|, |y - yc|, |z - zc|) / NGOOD^0.3333333),
+macro-charge I / (f NORAYS) (NORAYS includes the dead rows), kicks x', y' (x mass ratio) and dp;
+dp <= -1 kills. The AvgOut/RMSOut rows before the kick as for the rings model.
+
+### xtravel
+`trv_clasch` (C, in `scheff_trv.h`, sequential pair loop in TRAVEL's order), called by
+`SpaceChargeTrv` when card 24 has I < 0 (D36); M1 6n 0 ULP (the DTL beam's 89 204 particles too);
+ALLCARDS 0 ULP.
 
 ### xsuite counterpart
-None.
+None (xfields: PIC solvers, no direct summation).
 
 ### Native xsuite equivalent
-Not planned (X1); direct point-to-point summation is impractical at 1e5 particles.
+Not planned; direct summation is O(N^2). A reference for xfields' PIC solvers at small N.

@@ -419,4 +419,107 @@ int64_t trv_scheff(ParticlesData part, int64_t const* indx, int64_t const ngood,
     return status;
 }
 
+
+// SUBROUTINE CLASCH(DLEN) (Spacecharges_mod.f90, d452ecc): point-to-point Coulomb's law (card 24
+// with a negative current). rows: all NORAYS rows in TRAVEL's order (dead ones included: Z is
+// computed for every row); fx, fy, fz, z: scratch arrays of length norays. Sequential, in TRAVEL's
+// order (the pair loop accumulates FX(IJ) in II order). Returns the number of particles killed.
+int64_t trv_clasch(ParticlesData part, int64_t const* rows, int64_t const norays,
+                   double const dlen, double const p0, double const mass,
+                   double const twopifreq, double const freq, double const xc, double const yc,
+                   double const dphic, int64_t const ngood, double const dschmin,
+                   double const ibeam, int64_t const nelm,
+                   double* fx, double* fy, double* fz, double* z){
+    if (dlen <= 0) return 0;
+    double const beta = p0 / sqrt(p0 * p0 + mass * mass);    // BETA = P0 / SQRT(P0**2 + MASS**2)
+    double const gamma2 = 1.0 / (1.0 - beta * beta);         // GAMMA2 = 1. / (1. - BETA**2)
+    double const vz = beta * TRV_CLIGHT;
+    double const dt = dlen / vz;
+    double const dzdphi = -vz / twopifreq;
+    for (int64_t ii = 0; ii < norays; ii++){
+        z[ii] = ParticlesData_get_zeta(part, rows[ii]) * dzdphi;   // Z(II) = CORD(5,II) * DZDPHI
+    }
+    double const zc = dphic * dzdphi;
+    double dmin;
+    if (dschmin <= 0){
+        double xmax = -1.e10, ymax = -1.e10, zmax = -1.e10;
+        for (int64_t ii = 0; ii < norays; ii++){
+            int64_t const r = rows[ii];
+            if (ParticlesData_get_state(part, r) > 0){
+                if (fabs(ParticlesData_get_x(part, r) - xc) > xmax)
+                    xmax = fabs(ParticlesData_get_x(part, r) - xc);
+                if (fabs(ParticlesData_get_y(part, r) - yc) > ymax)
+                    ymax = fabs(ParticlesData_get_y(part, r) - yc);
+                if (fabs(z[ii] - zc) > zmax) zmax = fabs(z[ii] - zc);
+            }
+        }
+        dmin = xmax;
+        if (ymax < dmin) dmin = ymax;
+        if (zmax < dmin) dmin = zmax;
+        dmin = 2.0 * dmin / pow((double) ngood, 0.3333333);    // 2.*DMIN/((REAL(NGOOD))**0.3333333)
+    } else {
+        dmin = dschmin;
+    }
+    for (int64_t ii = 0; ii < norays; ii++){ fx[ii] = 0.0; fy[ii] = 0.0; fz[ii] = 0.0; }
+    double const beta2 = beta * beta;
+    for (int64_t ii = 0; ii < norays - 1; ii++){
+        int64_t const ri = rows[ii];
+        if (ParticlesData_get_state(part, ri) <= 0) continue;
+        double const xi = ParticlesData_get_x(part, ri);
+        double const yi = ParticlesData_get_y(part, ri);
+        for (int64_t ij = ii + 1; ij < norays; ij++){
+            int64_t const rj = rows[ij];
+            if (ParticlesData_get_state(part, rj) <= 0) continue;
+            double const dx = ParticlesData_get_x(part, rj) - xi;
+            double const dy = ParticlesData_get_y(part, rj) - yi;
+            double const dz = z[ij] - z[ii];
+            double const dist2 = dx * dx + dy * dy + dz * dz;
+            double dist = sqrt(dist2);
+            if (dist < dmin) dist = dmin;
+            double const q = dz / dist;
+            double const s2psi = 1.0 - q * q;                 // 1. - (DZ / DIST)**2
+            double const paren = 1.0 - (beta2 * s2psi);       // 1. - (BETA**2 * S2PSI)
+            double const qsp = sqrt(paren);
+            double const qsp3 = qsp * qsp * qsp;
+            double const invdist3 = 1.0 / (dist * dist2 * qsp3);
+            fx[ij] = fx[ij] + invdist3 * dx;
+            fx[ii] = fx[ii] - invdist3 * dx;
+            fy[ij] = fy[ij] + invdist3 * dy;
+            fy[ii] = fy[ii] - invdist3 * dy;
+            fz[ij] = fz[ij] + invdist3 * dz;
+            fz[ii] = fz[ii] - invdist3 * dz;
+        }
+    }
+    double const qmacro = ibeam / (freq * (double) norays);  // Q = IBEAM / (FREQ * NORAYS)
+    double const xmks = TRV_CLIGHT2 * 1.e-7;
+    double const xql = qmacro * xmks / gamma2;
+    double const xqt = xql / gamma2;
+    double const units = TRV_CLIGHT * 1.e-9 / TRV_Q0;
+    double const dtbyp0 = dt / p0 * units;
+    int64_t nkilled = 0;
+    for (int64_t ii = 0; ii < norays; ii++){
+        int64_t const r = rows[ii];
+        if (ParticlesData_get_state(part, r) <= 0) continue;
+        double const c8 = ParticlesData_get_charge_ratio(part, r);
+        double const fxi = xqt * (TRV_Q0 * c8) * fx[ii];
+        double const fyi = xqt * (TRV_Q0 * c8) * fy[ii];
+        double const fzi = xql * (TRV_Q0 * c8) * fz[ii];
+        double const mr = mass / ParticlesData_get_chi(part, r);
+        ParticlesData_set_px(part, r, ParticlesData_get_px(part, r) + mr * dtbyp0 * fxi);
+        ParticlesData_set_py(part, r, ParticlesData_get_py(part, r) + mr * dtbyp0 * fyi);
+        double const d6 = ParticlesData_get_delta(part, r) + dtbyp0 * fzi;
+        ParticlesData_set_delta(part, r, d6);
+        if (d6 <= -1){                                        // KILLPARTICLE
+            ParticlesData_set_px(part, r, 0.0);
+            ParticlesData_set_py(part, r, 0.0);
+            ParticlesData_set_zeta(part, r, 0.0);
+            ParticlesData_set_delta(part, r, -1.0);
+            ParticlesData_set_state(part, r, XTRAVEL_SC_LOST);
+            ParticlesData_set_at_element(part, r, nelm);
+            nkilled++;
+        }
+    }
+    return nkilled;
+}
+
 #endif /* XTRAVEL_SCHEFF_TRV_H */

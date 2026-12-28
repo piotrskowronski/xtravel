@@ -471,3 +471,59 @@ REMATCH = {
                 "35 1 'RAY.TXT' 3 1;\n72 1 'ENV.XLS' 0.5 0.9 0.99;\n3 0.1 \"d\";\n"
                 "83 0.938 1 20 'SPEC.XLS';\n35 0 'RAY.TXT' 3 1;\n72 0 'ENV.XLS' 0.5 0.9 0.99;"),
 }
+
+# M6 6n: card 24 with a negative current: point-to-point Coulomb's law (CLASCH, O(N^2)).
+COULOMB = {
+    "clb_drift": ("Coulomb's law, 62.44 mA, threshold from the beam (word 3 = 0), drift NS = 1",
+                  '24 -62.44 0;\n23 1;\n3 0.1 "d";'),
+    "clb_dmin": ("Coulomb's law with a 0.01 cm threshold, drift NS = 3",
+                 '24 -62.44 0.01;\n23 3;\n3 0.1 "d";'),
+    "clb_quad": ("Coulomb's law in a quadrupole, NS = 2", "24 -62.44 0;\n23 2;\n" + quad(313.752)),
+    "clb_strong": ("Coulomb's law at 10 kA (kills 6 of 21 handpicked particles), NS = 2",
+                   '24 -1e7 0.001;\n23 2;\n3 0.2 "d";'),
+    "clb_off": ("Coulomb's law, then card 24 0 (off), drift", '24 -62.44 0;\n3 0.05 "d1";\n24 0;\n3 0.05 "d2";'),
+}
+
+# M6 6o: (r, z) field maps, cards 40-49 and 80, on the synthetic maps of
+# xtravel.fieldmap.write_test_maps (Gaussian gap 10 cm long, r <= 1.2 cm: E0 = 2 MV/m, B0 = 0.3 T).
+FIELDMAP = {
+    "fm_estatic": ("static E map (44), NS = 2", "23 2;\n44 0.08 'MAP_E.txt' 0 1;"),
+    "fm_rfe": ("RF E map (45) at -30 deg, NS = 2", "23 2;\n45 0.08 'MAP_E.txt' -30 1;"),
+    "fm_rfe_ns": ("RF E map, NS = 20 > half the mesh steps (NS2 = 16)",
+                  "23 20;\n45 0.08 'MAP_E.txt' -30 1;"),
+    "fm_zfirst": ("RF E map written z-fastest (RFIRST false)", "23 2;\n45 0.08 'MAP_EZ.txt' -30 1;"),
+    "fm_sol": ("static B map (46): solenoid, NS = 2", "23 2;\n46 0.08 'MAP_B.txt' 1;"),
+    "fm_rfb": ("RF B map (47), NS = 1", "47 0.08 'MAP_B.txt' 45 1;"),
+    "fm_eb": ("static E and B (40)", "23 2;\n40 0.08 'MAP_EB.txt' 0 1 1;"),
+    "fm_rfe_b": ("RF E, static B (41)", "23 2;\n41 0.08 'MAP_EB.txt' 20 1 1;"),
+    "fm_e_rfb": ("static E, RF B (42)", "23 2;\n42 0.08 'MAP_EB.txt' 20 1 1;"),
+    "fm_rf_eb": ("RF E and B (43), scales 0.8, 0.5", "23 2;\n43 0.08 'MAP_EB.txt' 20 0.8 0.5;"),
+    "fm_escale0": ("RF E and B (43) with E scale 0", "23 2;\n43 0.08 'MAP_EB.txt' 20 0 1;"),
+    "fm_type8": ("type 48: no field is switched on (Q44), a drift through the mesh",
+                 "48 0.08 'MAP_EB.txt';"),
+    "fm_full": ("map at its full length 0.1 m (the last half step reaches the last mesh line)",
+                "23 2;\n45 0.1 'MAP_E.txt' -30 1;"),
+    "fm_long": ("FLL 0.3 m > map length: the map length is used", "45 0.3 'MAP_E.txt' -30 1;"),
+    "fm_chain": ("two RF maps, no synchronisation (TSTART from the phase each time)",
+                 "45 0.04 'MAP_E.txt' -30 1;\n45 0.04 'MAP_E.txt' -30 1;"),
+    "fm_sync": ("80 1: the second map starts at the first one's TEND",
+                "80 1;\n45 0.04 'MAP_E.txt' -30 1;\n45 0.04 'MAP_E.txt' -30 1;\n80 0;\n"
+                "45 0.04 'MAP_E.txt' -30 1;"),
+    "fm_sync_drift": ("80 1 with a drift between the maps (TEND = 0 after the first)",
+                      "80 1;\n45 0.04 'MAP_E.txt' -30 1;\n3 0.01 \"d\";\n45 0.04 'MAP_E.txt' -30 1;"),
+    "fm_sc": ("RF E map with space charge (62.44 mA), NS = 2",
+              "24 62.44;\n23 2;\n45 0.08 'MAP_E.txt' -30 1;"),
+    "fm_rfph": ("RF E map with RFPHASE (21 1)", "21 1;\n23 2;\n45 0.08 'MAP_E.txt' -30 1;"),
+    "fm_aper": ("RF E map with a kept 2.5 mm aperture (every section)",
+                "13 1 1;\n15 0.25;\n23 3;\n45 0.08 'MAP_E.txt' -30 1;"),
+    "fm_line": ("drift, quad, map (41), drift",
+                '3 0.02 "d";\n' + quad(313.752) + "\n23 2;\n41 0.08 'MAP_EB.txt' 20 1 1;\n"
+                '3 0.02 "d2";'),
+}
+FIELDMAP.update({
+    "fm_outside": ("map with r <= 4 mm: particles outside the mesh are lost", "23 2;\n45 0.08 'MAP_ES.txt' -30 1;"),
+})
+FIELDMAP.update({
+    "fm_stop": ("static E map decelerating to 0.36 MeV: particles stop in the map (KILLPARTICLE)",
+                "44 0.1 'MAP_E.txt' 0 41;"),
+})

@@ -40,6 +40,7 @@ from xtravel.coords import beam_from_particles, particles_from_beam
 from xtravel.deck import read_deck
 from xtravel.fortran import REFERENCE_DIR
 from xtravel.io import TravelBeam, write_dat
+from xtravel.fieldmap import write_test_maps
 from xtravel.lattice import elements_from_deck
 from xtravel.validate import write_deck
 
@@ -606,7 +607,15 @@ def end_section():
                       f'28 2 -2 {CUT_X_END * erms:.6e} "x cut, sigma matrix";',
                       f'30 -3 {a} {b} {CUT_Z_END * ez:.6e} "phase-energy cut";',
                       '90 1 "R-matrix probes, SC off";', *fringed, '91 1 "R matrix";',
-                      '95 1 "R matrix off";', "35 0 'TRACK7.txt' 7 1;",
+                      '95 1 "R matrix off";',
+                      f'24 -{CURRENT_MA} 0 "Coulomb space charge";', '3 0.10 "Coulomb drift";',
+                      '24 0 "space charge off";',
+                      # (r, z) field maps (xtravel.fieldmap.write_test_maps): an RF gap, then two
+                      # synchronised maps (80 1: the second starts at the first one's TEND)
+                      "45 0.08 'MAP_E.txt' -30 1 \"RF gap map\";", '80 1 "map sync on";',
+                      "41 0.08 'MAP_EB.txt' -30 1 0.5 \"RF gap in solenoid map\";",
+                      "41 0.08 'MAP_EB.txt' -30 1 0.5 \"second map, synchronised\";",
+                      '80 0 "map sync off";', "35 0 'TRACK7.txt' 7 1;",
                       "83 0.93827 1 50 'SPECOut.xls' \"spectrum\";",
                       '97 0 0.5 20 0.1 1000 0.01 0 "SEM grid";', "70 'ACCEPT.DAT';"])
 
@@ -645,6 +654,7 @@ def write_deck_and_beam(res):
         "\nc ---------------- END ----------------\n" + end_section() + \
         "\n37 'ALLCARDS_OUT.DAT';"
     write_deck(DECKS / "ALLCARDS.txt", body, "ALLCARDS (tools/allcards.py)")
+    write_test_maps(DECKS)
     write_dat(DECKS / "ALLCARDS_IN.DAT", input_beam())
     w_end = 1e3 * (math.hypot(rows[-1]["p0"], MASSH) - MASSH)
     summ = {"cards": len(rows), "length_m": rows[-1]["s"], "w_end_mev": w_end,

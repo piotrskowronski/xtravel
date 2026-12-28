@@ -7,11 +7,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, FILTER, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
+from m1_cases import (APERTURE, BEND, CAVITY, DRIFT, FILTER, COULOMB, FIELDMAP, FRINGE, LINACFLAG, MATRIX, MULTIPOLE, QUAD, REMATCH, RFFREQ, RFPHASE,
                       ROTATION, SCALE, SELECT2D, SELECTND, SLIT, SMALL, SOLENOID, SPACECHARGE_DRIFT,
                       SPACECHARGE_QUAD, uses_sc)
 from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
+from xtravel.fieldmap import write_test_maps
 from xtravel.lattice import execution_order
 from xtravel.fortran import travel_executable
 from xtravel.io import flag_dead, read_dat, write_dat
@@ -63,14 +64,16 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
                                             ("6e", LINACFLAG), ("6f", FILTER), ("6g", SELECTND),
                                             ("6h", SOLENOID), ("6i", SMALL), ("6j", MATRIX),
                                             ("6k", MULTIPOLE), ("6l", FRINGE),
-                                            ("6m", REMATCH))
+                                            ("6m", REMATCH), ("6n", COULOMB), ("6o", FIELDMAP))
             for k, v in group.items() for b in ("dtl", "handpicked", "boundary")
             if not (uses_sc(v[1]) and b == "boundary")    # NaN under SC crashes TRAVEL (Q16)
             # the sextupole kick does not converge in NS (Q37): with NS = 4 handpicked particles
             # reach |x'| ~ 1e170 and TRAVEL's SC mesh crashes (SIGSEGV)
             and not (k == "sext_sc" and b == "handpicked")
             # NaN in the beam: TRAVEL's envelope QUICKSORT (card 72) crashes
-            and not (k == "outputs" and b == "boundary")])
+            and not (k == "outputs" and b == "boundary")
+            # Coulomb's law is O(N^2): the DTL beam (89 204 particles) for one case only
+            and not (k.startswith("clb_") and k != "clb_drift" and b == "dtl")])
 
 
 @needs_travel
@@ -78,6 +81,8 @@ CASES = ([("1a", k, v[1], b) for k, v in DRIFT.items() for b in ("dtl", "handpic
                          ids=[f"{t}-{n}-{b}" for t, n, _, b in CASES])
 def test_bit_identical(test, name, body, beam_name, beams, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body, f"M1 {test} {name}")
+    if "MAP_" in body:
+        write_test_maps(tmp_path)
     sc = uses_sc(body)
     cmp = run_case(deck, beams[beam_name], tmp_path / "trv", sc=sc)
     shutil.rmtree(tmp_path / "trv")            # TRAVEL output: up to ~100 MB per case
@@ -102,7 +107,7 @@ def test_flag_dead_rules():
 @pytest.mark.parametrize("body,match", [
     ('6 1 2 3 4 5 6 7 8 9 10 11 "slit";', "random addition"),
     ('15 0.25 0 0 0 0 0 1;', "from file"),
-    ('24 -62.44 0.01;', "Coulomb"),
+    ('90 1;\n24 62.44;\n3 0.1 "d";', "SCMATRIX"),
 ])
 def test_refused(body, match, tmp_path):
     deck = write_deck(tmp_path / "deck.txt", body)

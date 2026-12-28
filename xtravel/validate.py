@@ -22,6 +22,7 @@ def run_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
     xtravel tracks the same deck card by card from the same file, after TRAVEL's FLAGDEAD."""
     deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
     run = run_travel(travel_executable(build), beam_file, deck, workdir,
+                     extra_files=read_deck(deck).input_files(),
                      env={"XTRAVEL_DUMP": "ELEM,SC" if sc else "ELEM"}, timeout=timeout)
     if run.returncode != 0:
         raise RuntimeError(f"TRAVEL failed (rc={run.returncode}) on {deck.name}:\n"
@@ -80,6 +81,7 @@ def run_m2_case(deck: Path | str, beam_file: Path | str, workdir: Path | str,
     from . import stats
     deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
     run = run_travel(travel_executable(build), beam_file, deck, workdir,
+                     extra_files=read_deck(deck).input_files(),
                      env={"XTRAVEL_DUMP": "ELEM,SC"}, timeout=timeout)
     if run.returncode != 0:
         raise RuntimeError(f"TRAVEL failed (rc={run.returncode}) on {deck.name}:\n"
@@ -178,6 +180,7 @@ def run_lattice_case(deck: Path | str, beam_file: Path | str, workdir: Path | st
     from .beam_elements import AvgOutTrv
     deck, beam_file, workdir = Path(deck), Path(beam_file), Path(workdir)
     run = run_travel(travel_executable(build), beam_file, deck, workdir,
+                     extra_files=read_deck(deck).input_files(),
                      env={"XTRAVEL_DUMP": "ELEM"}, timeout=timeout)
     if run.returncode != 0:
         raise RuntimeError(f"TRAVEL failed (rc={run.returncode}) on {deck.name}:\n"
