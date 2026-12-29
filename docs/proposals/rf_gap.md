@@ -3,7 +3,7 @@
 *Status (2026-12-22): stage 1 (bootstrap) and stage 2 (thin-gap physics) implemented and tested;
 LINAC4 chain swap in `validation/m4_4_gap/`. Decision D28; goal D27. Prototype:
 `xtravel/beam_elements/rf_gap.py`, `elements_src/rf_gap.h`; independent NumPy model
-`xtravel/rf_gap_reference.py`; tests: `tests/test_rf_gap.py` (22).*
+`xtravel/reference/rf_gap_reference.py`; tests: `tests/test_rf_gap.py` (22).*
 
 ## Why
 
@@ -73,7 +73,7 @@ lines, which keep GeV). `xtravel.native.NativeGap` does this with TRAVEL's own s
 ## Validation
 
 1. Bootstrap: bit-identical to `xt.Cavity` with defaults (done; kept forever).
-2. Single gap (done): `RFGap` = the independent NumPy model `xtravel/rf_gap_reference.py` (physical
+2. Single gap (done): `RFGap` = the independent NumPy model `xtravel/reference/rf_gap_reference.py` (physical
    momenta, SciPy Bessel functions) to rounding (px 1e-14 relative; delta within xtrack's own
    `add_to_energy` rounding, 3.5e-14 at 3 MeV); the model with TRAVEL's approximations (K without
    gamma, truncated series) = `CavityTrv` to rounding (x' 2e-15, dp 4e-14, P0 1e-14). No TRAVEL switch

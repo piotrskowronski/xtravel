@@ -35,7 +35,7 @@ def run_child(variant: str, outdir: Path, prepare=None, transform=None):
     from xtravel.deck import read_deck
     from xtravel.io import flag_dead, read_dat
     from xtravel.lattice import line_from_deck
-    from xtravel.repos import linac4_repository
+    from xtravel.reference.repos import linac4_repository
     repo = linac4_repository()
     outdir.mkdir(parents=True, exist_ok=True)
 

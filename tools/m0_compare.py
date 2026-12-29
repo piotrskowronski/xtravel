@@ -19,9 +19,9 @@ from pathlib import Path
 
 import numpy as np
 
-from xtravel.compare import (ATOL, RTOL, compare_runs, snapshots_from_trackdump,
+from xtravel.reference.compare import (ATOL, RTOL, compare_runs, snapshots_from_trackdump,
                              tolerance_floor, write_report)
-from xtravel.fortran import REFERENCE_DIR, read_trackdump, run_travel, travel_executable
+from xtravel.reference.fortran import REFERENCE_DIR, read_trackdump, run_travel, travel_executable
 from xtravel.io import read_dat, write_dat
 
 ROOT = REFERENCE_DIR.parent

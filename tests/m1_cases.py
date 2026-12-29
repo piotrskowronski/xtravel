@@ -1,5 +1,5 @@
 """Decks of the M1 single-element tests, shared by tests/ and tools/ (plain newlines;
-xtravel.validate.write_deck adds CRLF and SENTINEL)."""
+xtravel.reference.validate.write_deck adds CRLF and SENTINEL)."""
 
 
 def quad(b_kg, length=0.045, aper_cm=100):

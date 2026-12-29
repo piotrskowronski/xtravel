@@ -107,7 +107,7 @@ class Deck:
 
     def path(self, number: float) -> Path:
         """An input file of the deck (file names are relative to TRAVEL's working directory,
-        where xtravel.fortran.run_travel puts the deck)."""
+        where xtravel.reference.fortran.run_travel puts the deck)."""
         name = Path(self.file(number).replace("\\", "/"))
         return name if name.is_absolute() or self.directory is None else self.directory / name
 

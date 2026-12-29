@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from xtravel.fortran import read_trackdump, run_travel, travel_executable
+from xtravel.reference.fortran import read_trackdump, run_travel, travel_executable
 from xtravel.io import read_dat, write_dat
 
 DECK = Path(__file__).parent / "data" / "dtl_first_cell.txt"

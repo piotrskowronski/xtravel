@@ -14,7 +14,7 @@ In all NativeGap variants the synchronous phase is TRAVEL's own (DPHI, or RFPHI 
 card 21), so only the gap physics changes.
 
 Also single gaps without space charge (synthetic beams, 352.2 MHz, 1 MV): the chain of checks
-RFGap = NumPy model (xtravel/rf_gap_reference.py) = CavityTrv with TRAVEL's approximations, and the
+RFGap = NumPy model (xtravel/reference/rf_gap_reference.py) = CavityTrv with TRAVEL's approximations, and the
 size of each approximation. Writes docs/validation/m4_4_gap/.
 """
 from __future__ import annotations
@@ -60,7 +60,7 @@ def one_gap():
     from xtravel.beam_elements import RFGap
     from xtravel.beam_elements.cavity_trv import CavityTrv, TrvState
     from xtravel.coords import beam_from_particles, particles_from_beam
-    from xtravel.rf_gap_reference import from_particles, thin_gap
+    from xtravel.reference.rf_gap_reference import from_particles, thin_gap
     volt, dphi = 1.0e6, -0.5
     rows = []
     for ekin in (0.003, 0.05, 0.16):
@@ -103,7 +103,7 @@ def gap_inventory():
     from xtravel.deck import read_deck
     from xtravel.io import flag_dead, read_dat
     from xtravel.lattice import line_from_deck
-    from xtravel.repos import linac4_repository
+    from xtravel.reference.repos import linac4_repository
     repo = linac4_repository()
     inv = {}
     for name, deck, inp in [(n, d, CHAIN_INPUT) for n, d in CHAIN] + [TL]:

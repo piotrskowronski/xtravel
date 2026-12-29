@@ -2,13 +2,13 @@
 
 usage: python3 tools/m3_linac4.py [--noperf] [--keep]
 
-Decks and input beams from the LINAC4 model repository (xtravel.repos). The MEBT (chopper off)
+Decks and input beams from the LINAC4 model repository (xtravel.reference.repos). The MEBT (chopper off)
 starts from 3.chopper/MEBT_IN.DAT (bit-identical data to chop_in.DAT, which d452ecc cannot read,
 Q19); the DTL from the repository's 4.DTL/DTL_IN.DAT (the Windows MEBT output, not ours); the
 CCDTL and PIMS from the beam our TRAVEL build wrote at the end of the previous section (card 37),
 as the repository's Run.bat files chain them.
 
-For every section (xtravel.validate.run_lattice_case): TRAVEL d452ecc+dump dumps the beam after
+For every section (xtravel.reference.validate.run_lattice_case): TRAVEL d452ecc+dump dumps the beam after
 every card; xtravel tracks card by card and compares each card at 0 ULP; moments at every AvgOut/
 RMSOut row (every card and every SC step) equal TRAVEL's printed values; the deck as one xt.Line
 ends bit-identical to TRAVEL.
@@ -30,12 +30,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from xtravel.compare import write_report  # noqa: E402
-from xtravel.fortran import REFERENCE_DIR, run_travel, travel_executable  # noqa: E402
+from xtravel.reference.compare import write_report  # noqa: E402
+from xtravel.reference.fortran import REFERENCE_DIR, run_travel, travel_executable  # noqa: E402
 from xtravel.io import read_dat  # noqa: E402
-from xtravel.repos import linac4_repository  # noqa: E402
+from xtravel.reference.repos import linac4_repository  # noqa: E402
 from xtravel.stats import moments  # noqa: E402
-from xtravel.validate import run_lattice_case  # noqa: E402
+from xtravel.reference.validate import run_lattice_case  # noqa: E402
 
 ROOT = REFERENCE_DIR.parent
 OUT = ROOT / "docs/validation/m3_linac4"

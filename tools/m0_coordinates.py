@@ -9,7 +9,7 @@ import numpy as np
 
 from xtravel.coords import beam_from_particles, particles_from_beam
 from xtravel.io import read_dat
-from xtravel.repos import linac4_repository
+from xtravel.reference.repos import linac4_repository
 
 ROOT = Path(__file__).resolve().parent.parent
 

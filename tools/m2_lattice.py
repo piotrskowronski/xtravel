@@ -3,7 +3,7 @@
 usage: python3 tools/m2_lattice.py [case ...] [--keep]      (default: all cases of tests/m2_cases.py)
 
 For every case: TRAVEL (d452ecc+dump) dumps the beam after every card and around every SC kick;
-xtravel tracks the deck card by card and as one xt.Line (xtravel.validate.run_m2_case).
+xtravel tracks the deck card by card and as one xt.Line (xtravel.reference.validate.run_m2_case).
 Checks: every snapshot 0 ULP; xt.Line end beam = TRAVEL's final beam bit for bit; centroids, rms and
 rms emittances (xtravel.stats, TRAVEL's formulas) of TRAVEL's and xtravel's particles identical, and
 equal to TRAVEL's printed AvgOut/RMSOut values. Writes docs/validation/m2_lattice/.
@@ -19,10 +19,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from xtravel.beams import proton_beam  # noqa: E402
-from xtravel.compare import write_report  # noqa: E402
-from xtravel.fortran import REFERENCE_DIR  # noqa: E402
+from xtravel.reference.compare import write_report  # noqa: E402
+from xtravel.reference.fortran import REFERENCE_DIR  # noqa: E402
 from xtravel.io import read_dat, write_dat  # noqa: E402
-from xtravel.validate import DUMP_BUILD, run_m2_case, write_deck  # noqa: E402
+from xtravel.reference.validate import DUMP_BUILD, run_m2_case, write_deck  # noqa: E402
 
 ROOT = REFERENCE_DIR.parent
 sys.path.insert(0, str(ROOT / "tests"))

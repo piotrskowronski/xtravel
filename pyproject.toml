@@ -12,15 +12,15 @@ license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "numpy",
-    "scipy",
     "xobjects>=0.8.0",
     "xtrack>=0.122.0",
     "xfields>=0.28.2",
 ]
 
 [project.optional-dependencies]
-tests = ["pytest", "pytest-xdist", "matplotlib"]
+tests = ["pytest", "pytest-xdist", "matplotlib", "scipy"]
 reports = ["matplotlib"]
+reference = ["scipy", "matplotlib"]   # xtravel.reference (M7): comparison with Fortran TRAVEL
 
 [project.entry-points.xobjects]
 include = "xtravel"

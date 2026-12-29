@@ -16,7 +16,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-from xtravel.fortran import REFERENCE_DIR, run_travel, travel_executable
+from xtravel.reference.fortran import REFERENCE_DIR, run_travel, travel_executable
 from xtravel.io import read_dat
 
 ROOT = REFERENCE_DIR.parent

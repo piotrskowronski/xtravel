@@ -14,10 +14,10 @@ from xtravel.beams import aperture_beam, handpicked_beam
 from xtravel.deck import read_deck
 from xtravel.fieldmap import write_test_maps
 from xtravel.lattice import execution_order
-from xtravel.fortran import travel_executable
+from xtravel.reference.fortran import travel_executable
 from xtravel.io import flag_dead, read_dat, write_dat
 from xtravel.lattice import elements_from_deck
-from xtravel.validate import run_case, write_deck
+from xtravel.reference.validate import run_case, write_deck
 
 DTL_BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
 
@@ -202,11 +202,11 @@ RANDOM_STAT = {
 def test_random_statistical(key, beams, tmp_path):
     """Random cards (D39, D42): TRAVEL's generator is seeded from the OS (Q50), so the beams are
     compared by moments (5 standard errors); a 5 % (decay: 10 % longer drifts) change must fail."""
-    from xtravel.compare import snapshots_from_trackdump
+    from xtravel.reference.compare import snapshots_from_trackdump
     from xtravel.coords import particles_from_beam
-    from xtravel.fortran import read_trackdump
+    from xtravel.reference.fortran import read_trackdump
     from xtravel.lattice import track_cards
-    from xtravel.validate import compare_statistical, run_statistical
+    from xtravel.reference.validate import compare_statistical, run_statistical
     body, altered = RANDOM_STAT[key]
     beam_file = beams["dtl"]
     if key == "decay":                         # half pions, half muons (DTL coordinates)

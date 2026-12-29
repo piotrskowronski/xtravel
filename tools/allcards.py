@@ -38,11 +38,11 @@ from xtravel.beam_elements import AvgOutTrv
 from xtravel.constants import MASSH
 from xtravel.coords import beam_from_particles, particles_from_beam
 from xtravel.deck import read_deck
-from xtravel.fortran import REFERENCE_DIR
+from xtravel.reference.fortran import REFERENCE_DIR
 from xtravel.io import TravelBeam, write_dat
 from xtravel.fieldmap import write_test_maps
 from xtravel.lattice import elements_from_deck
-from xtravel.validate import write_deck
+from xtravel.reference.validate import write_deck
 
 ROOT = REFERENCE_DIR.parent
 OUT = ROOT / "docs/validation/allcards"
@@ -736,10 +736,10 @@ def validate():
     as one xt.Line; beam summary at the end. Writes docs/validation/allcards/report.md."""
     import shutil
     import time
-    from xtravel.compare import write_report
+    from xtravel.reference.compare import write_report
     from xtravel.io import read_dat
     from xtravel.stats import moments
-    from xtravel.validate import run_lattice_case
+    from xtravel.reference.validate import run_lattice_case
     wd = SCRATCH / "full"
     if wd.exists():
         shutil.rmtree(wd)

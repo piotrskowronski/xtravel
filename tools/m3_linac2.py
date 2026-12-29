@@ -8,7 +8,7 @@ Decks and beam from the user's copy of EOS HadronLinacs `Linac2/PATH/linac2/trav
 (LA1.QDN25 off, rematched), each on `travelBeam.dat` (50 000 protons). 2880 cards: 3 tanks,
 130 gaps with RF phase tracking (card 21), 133 quadrupoles, space charge.
 
-1. Bit-exact (xtravel.validate.run_lattice_case): TRAVEL d452ecc+dump against xtravel card by card
+1. Bit-exact (xtravel.reference.validate.run_lattice_case): TRAVEL d452ecc+dump against xtravel card by card
    at 0 ULP, the moments at every AvgOut/RMSOut row, and the deck as one xt.Line.
 2. Version cross-check: plain d452ecc against the stored outputs of the 2008 Windows TRAVEL 4.06
    runs (AvgOut/RMSOut printed with 15 digits; BEAMT.DAT of the Travel.bat deck).
@@ -25,11 +25,11 @@ from pathlib import Path
 
 import numpy as np
 
-from xtravel.compare import write_report
-from xtravel.fortran import REFERENCE_DIR, run_travel, travel_executable
+from xtravel.reference.compare import write_report
+from xtravel.reference.fortran import REFERENCE_DIR, run_travel, travel_executable
 from xtravel.io import read_dat
 from xtravel.stats import moments, read_avgout, read_rmsout
-from xtravel.validate import run_lattice_case
+from xtravel.reference.validate import run_lattice_case
 
 ROOT = REFERENCE_DIR.parent
 OUT = ROOT / "docs/validation/m6_linac2"

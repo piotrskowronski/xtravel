@@ -9,9 +9,9 @@ import pytest
 from m2_cases import CASES
 from xtravel import stats
 from xtravel.beams import proton_beam
-from xtravel.fortran import travel_executable
+from xtravel.reference.fortran import travel_executable
 from xtravel.io import read_dat, write_dat
-from xtravel.validate import run_m2_case, write_deck
+from xtravel.reference.validate import run_m2_case, write_deck
 
 DTL_BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
 

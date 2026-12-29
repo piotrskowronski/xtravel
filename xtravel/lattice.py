@@ -3,7 +3,7 @@
 ``elements_from_deck`` walks the cards in order and keeps RayRun's state (NS from card 23,
 TWOPIFREQ from the beam's FREQ). ``track_cards`` tracks card by card and returns snapshots
 keyed like TRAVEL's TRACKDUMP.BIN (initial beam, then after every card), so
-``xtravel.compare.compare_runs`` pairs them with a TRAVEL dump directly.
+``xtravel.reference.compare.compare_runs`` pairs them with a TRAVEL dump directly.
 
 Cards without a port raise NotImplementedError: a deck is never tracked partially.
 """
@@ -33,7 +33,7 @@ from .beam_elements.random_trv import RandomAddTrv, TrvRandom
 from .beam_elements.absorber_trv import EnergyLossTrv, MultiScatTrv, TwopifreqResetTrv
 from .beam_elements.fieldmap_abs_trv import FieldMapAbsTrv
 from .beam_elements.decay_trv import DecayFlagTrv, DecayTrv
-from .compare import Snapshot
+from .snapshot import Snapshot
 from .coords import beam_from_particles
 from .constants import TWOPI
 from .deck import Card, Deck, DeckError, card_data, nint

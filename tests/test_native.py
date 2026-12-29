@@ -13,7 +13,7 @@ from xtravel.deck import read_deck
 from xtravel.io import flag_dead, read_dat
 from xtravel.lattice import line_from_deck
 from xtravel.native import swap_line
-from xtravel.validate import write_deck
+from xtravel.reference.validate import write_deck
 
 DTL_BEAM = Path.home() / "cern/travel/tests/dtl/DTL_IN.DAT"
 pytestmark = pytest.mark.skipif(not DTL_BEAM.exists(), reason="TRAVEL test beam not available")

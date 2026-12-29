@@ -102,7 +102,7 @@ def test_properties_and_serialisation():
 
 # ---- Stage 2: gap physics (radial_model, transit_time_factor, update_p0c) -------------------
 
-from xtravel.rf_gap_reference import from_particles, thin_gap  # noqa: E402
+from xtravel.reference.rf_gap_reference import from_particles, thin_gap  # noqa: E402
 
 
 def _gap_particles(ions=False, n=4000, seed=5):

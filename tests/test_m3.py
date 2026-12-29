@@ -1,13 +1,13 @@
 """M3: LINAC4 MEBT, core and transfer-line decks against TRAVEL (opt-in: XTRAVEL_M3=1; about 15
-minutes and up to 3 GB of scratch per deck; needs the LINAC4 repository, see xtravel.repos)."""
+minutes and up to 3 GB of scratch per deck; needs the LINAC4 repository, see xtravel.reference.repos)."""
 import os
 import shutil
 
 import pytest
 
-from xtravel.fortran import REFERENCE_DIR
-from xtravel.repos import linac4_repository
-from xtravel.validate import run_lattice_case
+from xtravel.reference.fortran import REFERENCE_DIR
+from xtravel.reference.repos import linac4_repository
+from xtravel.reference.validate import run_lattice_case
 
 # deck, card-37 output, stored input (None: our previous section's output)
 SECTIONS = [("3.chopper/chopperoff.txt", "DTL_in.dat", "3.chopper/MEBT_IN.DAT"),

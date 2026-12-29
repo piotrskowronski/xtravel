@@ -7,7 +7,7 @@ import pytest
 
 from xtravel.constants import DEGREE
 from xtravel.deck import card_data, deck_data, nint, read_deck, DeckError
-from xtravel.fortran import REFERENCE_DIR, fortran_deck_data, travel_executable
+from xtravel.reference.fortran import REFERENCE_DIR, fortran_deck_data, travel_executable
 
 DATA = Path(__file__).parent / "data"
 SYNTH = DATA / "synthetic_deck.txt"

@@ -15,8 +15,8 @@ from pathlib import Path
 import numpy as np
 
 from xtravel.deck import NU, SUPPORTED, DeckError, card_data, read_deck
-from xtravel.fortran import REFERENCE_DIR, fortran_deck_data
-from xtravel.repos import linac4_repository
+from xtravel.reference.fortran import REFERENCE_DIR, fortran_deck_data
+from xtravel.reference.repos import linac4_repository
 
 ROOT = Path(__file__).resolve().parent.parent
 HOME = Path.home()

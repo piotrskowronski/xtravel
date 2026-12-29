@@ -175,7 +175,7 @@ the first cells of the existing Linac4 DTL deck, so the lattice is realistic and
 1. **LINAC4 core: Done 2026-12-21** (D21, `validation/m3_linac4/report.md`: 1,048 cards, every card
    0 ULP, 3,521 AvgOut and 3,521 RMSOut rows identical, each section as one xt.Line bit-identical).
    LINAC4 core: DTL -> CCDTL -> PIMS (3 -> 160 MeV, 62.44 mA), decks from
-   `/box/Public/L4/Model_Repository_al_oct2012` (`xtravel.repos`). Needs only card 16 beyond M1.
+   `/box/Public/L4/Model_Repository_al_oct2012` (`xtravel.reference.repos`). Needs only card 16 beyond M1.
    Extensions, each through the M1 procedure: **MEBT (card 20): Done 2026-12-22** (D22, 121 cards
    0 ULP, card 20 as native `xt.Rotation`), **transfer line (4, 7, 17, 32, 70): Done 2026-12-22**
    (D23, every L4T deck of the repository 0 ULP, quirks Q21-Q23).
@@ -317,6 +317,8 @@ reads past DATUM refused (Q29). Next: 19 (solenoid), then Linac2 end to end (cop
 ### M7 - Split the package into core and reference (user, 2026-12-28)
 **When:** after ALLCARDS stage B is committed, and before the M5 presentation material (the talk shows
 the final layout). Not started until the user says so.
+
+**Status (2026-12-29):** done (D44), except the removal of the old-path aliases (after M5).
 
 * **Goal:** the modelling code (`beam_elements/`, `deck.py`, `lattice.py`, `native.py`, `coords.py`,
   `io.py`, `constants.py`, `stats.py`, `beams.py`) no longer depends on the Fortran tooling: xtravel

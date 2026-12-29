@@ -2,6 +2,26 @@
 
 Dated log of work and findings, newest first.
 
+
+## 2026-12-29 - M7: core / reference split
+
+Done:
+* `fortran`, `compare`, `validate`, `rf_gap_reference`, `repos` moved to `xtravel/reference/`;
+  `Snapshot` to the core module `xtravel/snapshot.py` (the only core import of the tooling). Old
+  paths kept as `sys.modules` aliases; tests, tools and docs use the new paths. scipy now an optional
+  extra (`reference`). D44.
+* `tests/test_core_standalone.py`: the package copied without `reference/` imports, reads a deck,
+  builds the line, swaps native drift and quadrupole and tracks, in a fresh interpreter.
+* Found while testing: a bare `from . import stats` in `validate.py` (fixed); an exact native drift
+  gives NaN when |y'| > 1 after an absurdly strong test quadrupole (expected, TRAVEL's slope drift
+  does not; test quadrupole weakened).
+
+State: full suite 767 tests: 758 passed + the 9 hit by the import bug rerun and passed, 4 skipped;
+ALLCARDS 0 ULP (59 card types).
+
+Next: M5 presentation material; remove the old-path aliases after M5; LINAC3 ITM waits for the
+expert (January 2027).
+
 ## 2026-12-28 - ALLCARDS stage B (B1-B5): 49 card types bit-exact; cards 9, 12, 14, 18, 25, 26, 84, 85, 90, 91, 95, 96, 98, 99, quadrupole fringes and output cards ported; M7 planned
 
 Done (home machine):

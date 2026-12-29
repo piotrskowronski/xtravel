@@ -92,7 +92,7 @@ def one_quad():
     from xtravel.deck import card_data, read_deck
     from xtravel.io import flag_dead, read_dat
     from xtravel.native import GradientQuadrupole
-    from xtravel.repos import linac4_repository
+    from xtravel.reference.repos import linac4_repository
     repo = linac4_repository()
     rows = []
     cases = (("MEBT input, 3 MeV", CHAIN_INPUT, CHAIN[0][1]), ("TL input, 160 MeV", TL[2], TL[1]))
@@ -133,7 +133,7 @@ def quad_inventory():
     from xtravel.deck import read_deck
     from xtravel.io import flag_dead, read_dat
     from xtravel.lattice import line_from_deck
-    from xtravel.repos import linac4_repository
+    from xtravel.reference.repos import linac4_repository
     repo = linac4_repository()
     inv = {}
     for name, deck, inp in [(n, d, CHAIN_INPUT) for n, d in CHAIN] + [TL]:

@@ -47,7 +47,7 @@ def one_drift():
     from xtravel.constants import CLIGHT
     from xtravel.coords import beam_from_particles, particles_from_beam
     from xtravel.io import flag_dead, read_dat
-    from xtravel.repos import linac4_repository
+    from xtravel.reference.repos import linac4_repository
     repo = linac4_repository()
     rows = []
     for label, f in (("MEBT input, 3 MeV", CHAIN_INPUT), ("TL input, 160 MeV", TL[2])):
@@ -92,7 +92,7 @@ def drift_inventory():
     from xtravel.deck import read_deck
     from xtravel.io import flag_dead, read_dat
     from xtravel.lattice import line_from_deck
-    from xtravel.repos import linac4_repository
+    from xtravel.reference.repos import linac4_repository
     repo = linac4_repository()
     inv = {}
     for name, deck, inp in [(n, d, CHAIN_INPUT) for n, d in CHAIN] + [TL]:
@@ -106,7 +106,7 @@ def drift_inventory():
 def input_angles():
     """rms x' and y' of the beam entering each section (travel variant)."""
     from xtravel.io import flag_dead, read_dat
-    from xtravel.repos import linac4_repository
+    from xtravel.reference.repos import linac4_repository
     repo = linac4_repository()
     beams = {"MEBT": flag_dead(read_dat(repo / CHAIN_INPUT)).cord}
     prev = "MEBT"

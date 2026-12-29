@@ -12,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 import numpy as np
 from xtravel.io import read_dat, write_dat
-from xtravel.fortran import run_travel
+from xtravel.reference.fortran import run_travel
 from xtravel.constants import GEVC, Q0
 W = Path.home() / 'cern/xSuite/xtravel/reference/runs/q22'
 shutil.rmtree(W, ignore_errors=True); W.mkdir(parents=True)

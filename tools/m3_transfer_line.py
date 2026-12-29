@@ -2,8 +2,8 @@
 
 usage: python3 tools/m3_transfer_line.py [--keep]
 
-Every transfer-line deck of the LINAC4 model repository (xtravel.repos, 7.TransferLine), unchanged,
-on the input beam its Run.bat uses. For each deck (xtravel.validate.run_lattice_case): TRAVEL
+Every transfer-line deck of the LINAC4 model repository (xtravel.reference.repos, 7.TransferLine), unchanged,
+on the input beam its Run.bat uses. For each deck (xtravel.reference.validate.run_lattice_case): TRAVEL
 d452ecc+dump dumps the beam after every card; xtravel tracks card by card and compares each card at
 0 ULP; moments at every AvgOut/RMSOut row (every physical card, every SC step and the two rows
 inside every bend) equal TRAVEL's printed values; the deck as one xt.Line ends bit-identical.
@@ -25,11 +25,11 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from xtravel import stats  # noqa: E402
-from xtravel.compare import write_report  # noqa: E402
+from xtravel.reference.compare import write_report  # noqa: E402
 from xtravel.deck import read_deck  # noqa: E402
-from xtravel.fortran import REFERENCE_DIR  # noqa: E402
-from xtravel.repos import linac4_repository  # noqa: E402
-from xtravel.validate import output_file, run_lattice_case  # noqa: E402
+from xtravel.reference.fortran import REFERENCE_DIR  # noqa: E402
+from xtravel.reference.repos import linac4_repository  # noqa: E402
+from xtravel.reference.validate import output_file, run_lattice_case  # noqa: E402
 
 ROOT = REFERENCE_DIR.parent
 OUT = ROOT / "docs/validation/m3_transfer_line"

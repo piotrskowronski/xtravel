@@ -13,6 +13,9 @@ the most complex models and studies.
 * `docs/00_PLAN.md` - implementation plan; `docs/decisions.md` - decision log
 * `docs/journal.md` - dated work log; `docs/presentation_notes.md` - points for the developers' meeting
 * `reference/` - build and run scripts for the Fortran TRAVEL reference
+* `xtravel/` - the modelling code (elements, deck reader, lattice builder, native swaps): needs
+  only xsuite; `xtravel/reference/` - the comparison with Fortran TRAVEL (running it, reading its
+  dumps, the validation harness), never imported by the modelling code (M7, D44)
 
 Install (no venv): `python3 -m pip install --user --no-build-isolation --no-deps -e .`
 
@@ -34,7 +37,7 @@ chosen interpreter at the required version, otherwise with `python3 -m pip insta
 |---|---|---|
 | python | 3.11 (< 3.15) | xtravel, xtrack, xsuite |
 | numpy | 2.0 | all; madng-tpsa uses `numpy.atan2` (numpy >= 2.0) without declaring it |
-| scipy | - (must be built for the numpy in use) | xobjects, xtrack, xfields |
+| scipy | - (must be built for the numpy in use) | xobjects, xtrack, xfields; `xtravel.reference.rf_gap_reference` |
 | pandas | 2.0 | xtrack |
 | cffi | - | xobjects, madng-tpsa |
 | setuptools | 77 | build of xtravel, xobjects, xtrack, xfields |
@@ -55,7 +58,7 @@ chosen interpreter at the required version, otherwise with `python3 -m pip insta
 | pytest-mock | - | tests (xobjects, xtrack) |
 | pytest-xdist | - | tests |
 | h5py | - | tests (xfields) |
-| matplotlib | - | xtravel validation reports (`xtravel.compare.write_report`, `tools/`) |
+| matplotlib | - | xtravel validation reports (`xtravel.reference.compare.write_report`, `tools/`) |
 
 The xsuite packages themselves, as pinned by xsuite v0.72.0 (2026-12-20): xobjects 0.8.0,
 xdeps 0.11.2, xtrack 0.122.0, xpart 0.23.26, xfields 0.28.2, xcoll 0.13.3; also xwakes 0.2.13.
@@ -110,7 +113,7 @@ Paths assume `~/cern` on every machine; keep them, because docs and scripts use 
 
 4. **Lattice models** (read-only): LINAC4 in `/box/Public/L4/Model_Repository_al_oct2012` (CERNBox;
    where it is synced to an external disk: `/mnt/boxext/Public/L4/...`; found by
-   `xtravel.repos.linac4_repository()`, override with `XTRAVEL_LINAC4_REPO`),
+   `xtravel.reference.repos.linac4_repository()`, override with `XTRAVEL_LINAC4_REPO`),
    LINAC3 in `~/cern/acc-models-linac3`.
 
 5. **Check** (from any folder outside `~/cern/xSuite`; `python3.11` where `python3` is older):

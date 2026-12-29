@@ -11,7 +11,7 @@ The two older decks have unquoted labels (`3 0.0612 drift-to-gap1;`), which TRAV
 d452ecc does not (list-directed READ error in CHKCARD, RdDeck.f90:509; quirk Q32): they run from
 copies with the labels quoted (written next to the TRAVEL scratch).
 
-1. Bit-exact (xtravel.validate.run_lattice_case) for the three decks.
+1. Bit-exact (xtravel.reference.validate.run_lattice_case) for the three decks.
 2. Plain d452ecc against the stored 2013 outputs (PATHAVG/PATHRMS, BEAMT.DAT) of the Travel.bat deck.
 Writes docs/validation/m6_linac3_ih/.
 """
@@ -27,11 +27,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from m3_linac2 import AVG_COLS, RMS_COLS, _table_diff  # noqa: E402
 
-from xtravel.compare import write_report  # noqa: E402
-from xtravel.fortran import REFERENCE_DIR, run_travel, travel_executable  # noqa: E402
+from xtravel.reference.compare import write_report  # noqa: E402
+from xtravel.reference.fortran import REFERENCE_DIR, run_travel, travel_executable  # noqa: E402
 from xtravel.io import read_dat  # noqa: E402
 from xtravel.stats import moments, read_avgout, read_rmsout  # noqa: E402
-from xtravel.validate import run_lattice_case  # noqa: E402
+from xtravel.reference.validate import run_lattice_case  # noqa: E402
 
 ROOT = REFERENCE_DIR.parent
 OUT = ROOT / "docs/validation/m6_linac3_ih"

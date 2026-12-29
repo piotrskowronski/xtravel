@@ -3,7 +3,7 @@
 usage: python3 tools/m1_elements.py [1a] [1b] [1c] [1d] [1e] [1f] [1g] [1h] [1i] [--keep]      (default: all)
 
 For every deck x beam: TRAVEL (d452ecc+dump) dumps the beam after every card; xtravel tracks
-the same deck card by card (xtravel.validate.run_case); every snapshot is compared.
+the same deck card by card (xtravel.reference.validate.run_case); every snapshot is compared.
 Writes docs/validation/<test>/report.md (summary) and one sub-report per case.
 Decks: tests/m1_cases.py.
 """
@@ -14,10 +14,10 @@ import sys
 from pathlib import Path
 
 from xtravel.beams import HANDPICKED, APERTURE_CM, aperture_beam, handpicked_beam
-from xtravel.compare import write_report
-from xtravel.fortran import REFERENCE_DIR
+from xtravel.reference.compare import write_report
+from xtravel.reference.fortran import REFERENCE_DIR
 from xtravel.io import read_dat, write_dat
-from xtravel.validate import DUMP_BUILD, run_case, write_deck
+from xtravel.reference.validate import DUMP_BUILD, run_case, write_deck
 
 ROOT = REFERENCE_DIR.parent
 sys.path.insert(0, str(ROOT / "tests"))
@@ -64,7 +64,7 @@ def run_test(key, beams, runs):
                          f"Deck:\n\n```\n{deck.read_bytes().decode().replace(chr(13), '')}```\n\n"
                          f"Reference: TRAVEL `{DUMP_BUILD}`, dump after every card"
                          f"{' and before/after every SC kick' if key in SC_TESTS else ''}. Test: "
-                         f"xtravel, card by card (`xtravel.validate.run_case`), TRAVEL frame (D12).",
+                         f"xtravel, card by card (`xtravel.reference.validate.run_case`), TRAVEL frame (D12).",
                          criterion={"max_ulp": 0}, plots=False)
             last = cmp.steps[-1]
             rows.append((cdesc, bdesc, len(cmp.steps), cmp.max_ulp, cmp.max_scalar_ulp,

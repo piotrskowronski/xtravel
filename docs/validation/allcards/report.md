@@ -9,7 +9,7 @@ beam `ALLCARDS_IN.DAT` (20000 protons, 1 MeV, 176.1 MHz), space charge 2.0 mA. C
 | per card, max ULP (x, x', y, y', phase, dp, P0, RFPHI, WC) | 0 |
 | AvgOut / RMSOut rows equal to TRAVEL's printed values | 1537 / 1544 (max rel 0.0e+00) |
 | deck as one xt.Line, max ULP | 0 |
-| run time: TRAVEL / xtravel card by card / xt.Line [s] | 38 / 124 / 16 (all 212) |
+| run time: TRAVEL / xtravel card by card / xt.Line [s] | 39 / 129 / 18 (all 221) |
 
 ## Lattice
 

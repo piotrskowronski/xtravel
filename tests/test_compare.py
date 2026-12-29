@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from xtravel.compare import (ATOL, RTOL, Snapshot, compare_runs, compare_snapshots, moments,
+from xtravel.reference.compare import (ATOL, RTOL, Snapshot, compare_runs, compare_snapshots, moments,
                              relative_difference, ulp_distance, ulp_histogram,
                              ulp_histogram_labels, write_report)
 
